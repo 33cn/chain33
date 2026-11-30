@@ -1,5 +1,14 @@
 changelog
 
+## [1.75.5](https://github.com/33cn/chain33/compare/v1.75.4...v1.75.5) (2026-11-30)
+
+
+### Bug Fixes
+
+* **p2p:** address the review notes on the dial classification ([a09e81f](https://github.com/33cn/chain33/commit/a09e81f0ac4d476526e07d68d667ac6371cd2d8c))
+* **p2p:** judge a dial permanent only when every address failed permanently ([4867dbf](https://github.com/33cn/chain33/commit/4867dbfb810789168c81dc4ab66e680a9758914f))
+* **p2p:** let the address verdicts decide, not the aggregate cause ([7aac412](https://github.com/33cn/chain33/commit/7aac41223e05a7603d2202d4dee6d9ab86b34643))
+
 ## [1.75.4](https://github.com/33cn/chain33/compare/v1.75.3...v1.75.4) (2026-11-27)
 
 
