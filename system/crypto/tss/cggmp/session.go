@@ -7,6 +7,7 @@ package cggmp
 import (
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/33cn/chain33/system/crypto/tss"
 	"github.com/getamis/alice/types"
@@ -50,6 +51,8 @@ func (s *sessionCore) isParticipant(peerID string) bool {
 type pendingMessage struct {
 	peerID string
 	msg    types.Message
+	// at is when the message was buffered. The first message of a buffer gives the buffer its age.
+	at time.Time
 }
 
 // The session registry is per-process: in a real deployment every TSS node is its own
@@ -61,6 +64,13 @@ var (
 	maxPendingSessions           = 100
 	pendingMessages              = make(map[string][]pendingMessage, maxPendingSessions)
 	maxPendingMessagesPerSession = 32
+	// pendingSessionTTL bounds how long a buffer for a session that no local Process* owns may sit
+	// unused. Such a buffer can only belong to a round that already ended (plugin-side signing
+	// session names are unique per attempt, so the overwritten name is never registered again and
+	// its late messages are never consumed). Without a bound these leftovers fill the map and new
+	// sessions are refused once maxPendingSessions is reached. Longer than the 5 minute refresh
+	// phase timeout, so a still-running refresh never expires its own buffer.
+	pendingSessionTTL = 10 * time.Minute
 
 	// runningSessions holds the protocol|sessionID keys with a Process* call in flight in this
 	// process. One session id names one round, so two concurrent attempts are never legitimate:
@@ -130,16 +140,54 @@ func addMessage(protocol, sessionID, peerID string, msg types.Message) error {
 	if len(pendingMessages[id]) >= maxPendingMessagesPerSession {
 		return fmt.Errorf("addMessage max pending messages reached")
 	}
-	// At the session cap, drop the incoming message instead of clearing the map: an unrelated
-	// peer sending random session ids would otherwise wipe the buffer of rounds that are still
-	// waiting for their local session to register.
-	if _, buffered := pendingMessages[id]; !buffered && len(pendingMessages) >= maxPendingSessions {
-		log.Warn("addMessage max pending sessions reached, drop message",
-			"session", sessionID, "peerID", peerID)
-		return fmt.Errorf("addMessage max pending sessions reached")
+	now := time.Now()
+	// Before opening a new buffer, drop the buffers of rounds that are over: an expired one, or —
+	// if the map is still full — the oldest one that no local Process* has in flight. A running
+	// session is never evicted; its registration may still flush the buffer.
+	if _, buffered := pendingMessages[id]; !buffered {
+		if n := evictPendingLocked(now); n > 0 {
+			log.Info("addMessage evicted pending sessions", "count", n, "pending", len(pendingMessages))
+		}
+		if len(pendingMessages) >= maxPendingSessions {
+			log.Warn("addMessage max pending sessions reached, drop message",
+				"session", sessionID, "peerID", peerID)
+			return fmt.Errorf("addMessage max pending sessions reached")
+		}
 	}
-	pendingMessages[id] = append(pendingMessages[id], pendingMessage{peerID: peerID, msg: msg})
+	pendingMessages[id] = append(pendingMessages[id], pendingMessage{peerID: peerID, msg: msg, at: now})
 	return nil
+}
+
+// evictPendingLocked drops pending buffers that can no longer belong to a live round. A buffer is
+// stale when it has outlived pendingSessionTTL (or, if the map is still full after that, when it is
+// the oldest remaining one) and no Process* is running for it. runningSessions is what makes an
+// entry active: a session that is still registering must keep its buffered messages. Evicting the
+// oldest non-running buffer under a flood of random session ids can drop the early messages of a
+// round whose local Process* has not started yet; that round fails and retries, whereas the
+// previous behaviour (refusing every new buffer once full) blocked all future rounds until restart.
+// sessionsMu must be held. Returns the number of buffers dropped.
+func evictPendingLocked(now time.Time) int {
+	evicted := 0
+	var oldestID string
+	var oldest time.Time
+	for id, msgs := range pendingMessages {
+		if _, running := runningSessions[id]; running {
+			continue
+		}
+		if now.Sub(msgs[0].at) >= pendingSessionTTL {
+			delete(pendingMessages, id)
+			evicted++
+			continue
+		}
+		if oldestID == "" || msgs[0].at.Before(oldest) {
+			oldestID, oldest = id, msgs[0].at
+		}
+	}
+	if len(pendingMessages) >= maxPendingSessions && oldestID != "" {
+		delete(pendingMessages, oldestID)
+		evicted++
+	}
+	return evicted
 }
 
 // add serialises AddMessage calls for one session. removeSession only drops the registry entry;

@@ -5,6 +5,7 @@
 package cggmp
 
 import (
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -458,4 +459,131 @@ func TestHandleDkgMsgUsesTransportPeerID(t *testing.T) {
 
 	require.Len(t, backend.calls, 1)
 	require.Equal(t, "peer-transport", backend.calls[0].senderID)
+}
+
+// resetPendingSessions starts a test from a clean pending buffer. The registry is process-global;
+// the tests in this file do not run in parallel, so resetting it here keeps the eviction tests
+// independent of whatever earlier tests buffered.
+func resetPendingSessions(t *testing.T) {
+	t.Helper()
+	sessionsMu.Lock()
+	pendingMessages = make(map[string][]pendingMessage, maxPendingSessions)
+	sessionsMu.Unlock()
+}
+
+func pendingSessionBuffered(sessionID string) bool {
+	sessionsMu.RLock()
+	defer sessionsMu.RUnlock()
+	_, ok := pendingMessages[tss.ComposeProtocol(DkgProtocol, sessionID)]
+	return ok
+}
+
+// TestAddMessageEvictsExpiredPendingSession covers the TTL bound: a buffer left behind by a round
+// that is over must not sit in the map for ever. A new session registers while the map is still
+// below the cap, so only the TTL can have cleared the stale entry.
+func TestAddMessageEvictsExpiredPendingSession(t *testing.T) {
+	resetPendingSessions(t)
+	const (
+		stale = "cggmp-session-expired-pending"
+		fresh = "cggmp-session-new-pending"
+	)
+	require.NoError(t, addMessage(DkgProtocol, stale, "peer-a", dkgMessage("peer-a")))
+	defer removeSession(DkgProtocol, stale)
+	defer removeSession(DkgProtocol, fresh)
+
+	staleID := tss.ComposeProtocol(DkgProtocol, stale)
+	sessionsMu.Lock()
+	require.Len(t, pendingMessages[staleID], 1)
+	pendingMessages[staleID][0].at = time.Now().Add(-pendingSessionTTL - time.Minute)
+	sessionsMu.Unlock()
+
+	require.NoError(t, addMessage(DkgProtocol, fresh, "peer-a", dkgMessage("peer-a")))
+	require.False(t, pendingSessionBuffered(stale), "an expired pending buffer must be evicted")
+	require.True(t, pendingSessionBuffered(fresh))
+
+	// The new session still registers and consumes its buffered message.
+	backend := &captureBackend{}
+	require.NoError(t, registerSession(DkgProtocol, fresh, backend, testParticipants()))
+	require.Len(t, backend.calls, 1)
+}
+
+// TestAddMessageEvictsOldestPendingSessionAtCap fills the buffer past maxPendingSessions. Every
+// insertion must succeed: once the map is full, the oldest buffer that no local Process* owns is
+// dropped instead of refusing the new session (which would permanently break signing after enough
+// leftover buffers accumulate).
+func TestAddMessageEvictsOldestPendingSessionAtCap(t *testing.T) {
+	resetPendingSessions(t)
+	names := make([]string, 0, maxPendingSessions+1)
+	for i := 0; i <= maxPendingSessions; i++ {
+		name := fmt.Sprintf("cggmp-session-cap-%d", i)
+		names = append(names, name)
+		defer removeSession(DkgProtocol, name)
+	}
+	for _, name := range names[:maxPendingSessions] {
+		require.NoError(t, addMessage(DkgProtocol, name, "peer-a", dkgMessage("peer-a")))
+	}
+
+	// Give the buffers a strict age order, still inside the TTL so only the cap rule can evict.
+	base := time.Now().Add(-pendingSessionTTL + time.Minute)
+	sessionsMu.Lock()
+	require.Len(t, pendingMessages, maxPendingSessions)
+	for i, name := range names[:maxPendingSessions] {
+		pendingMessages[tss.ComposeProtocol(DkgProtocol, name)][0].at = base.Add(time.Duration(i) * time.Second)
+	}
+	sessionsMu.Unlock()
+
+	newest := names[maxPendingSessions]
+	require.NoError(t, addMessage(DkgProtocol, newest, "peer-a", dkgMessage("peer-a")),
+		"a new session must still buffer once the map is full")
+	require.False(t, pendingSessionBuffered(names[0]), "the oldest pending buffer must be evicted")
+	require.True(t, pendingSessionBuffered(names[1]), "a newer pending buffer must survive")
+	require.True(t, pendingSessionBuffered(newest))
+	require.Equal(t, maxPendingSessions, len(pendingMessages))
+
+	backend := &captureBackend{}
+	require.NoError(t, registerSession(DkgProtocol, newest, backend, testParticipants()))
+	require.Len(t, backend.calls, 1, "the new session's buffered message must still be flushed")
+}
+
+// TestAddMessageDoesNotEvictRunningSession asserts the eviction guard: the pending buffer of a
+// session whose Process* is in flight is active and must never be dropped, even when it is the
+// oldest (indeed expired) buffer and the map is full.
+func TestAddMessageDoesNotEvictRunningSession(t *testing.T) {
+	resetPendingSessions(t)
+	const running = "cggmp-session-running-pending"
+	require.NoError(t, beginSessionRun(SignProtocol, running))
+	defer endSessionRun(SignProtocol, running)
+	require.NoError(t, addMessage(SignProtocol, running, "peer-a", dkgMessage("peer-a")))
+
+	runningID := tss.ComposeProtocol(SignProtocol, running)
+	sessionsMu.Lock()
+	pendingMessages[runningID][0].at = time.Now().Add(-2 * pendingSessionTTL)
+	sessionsMu.Unlock()
+
+	others := make([]string, 0, maxPendingSessions)
+	for i := 0; i < maxPendingSessions; i++ {
+		name := fmt.Sprintf("cggmp-session-running-other-%d", i)
+		others = append(others, name)
+		defer removeSession(DkgProtocol, name)
+		require.NoError(t, addMessage(DkgProtocol, name, "peer-a", dkgMessage("peer-a")))
+	}
+
+	sessionsMu.RLock()
+	_, stillBuffered := pendingMessages[runningID]
+	survivors := 0
+	for _, name := range others {
+		if _, ok := pendingMessages[tss.ComposeProtocol(DkgProtocol, name)]; ok {
+			survivors++
+		}
+	}
+	pending := len(pendingMessages)
+	sessionsMu.RUnlock()
+	require.True(t, stillBuffered, "a running session's pending buffer must not be evicted")
+	require.Less(t, survivors, len(others), "filling past the cap must have evicted a non-running buffer")
+	require.Equal(t, maxPendingSessions, pending)
+
+	// Its registration still flushes the buffered message into the core.
+	backend := &captureBackend{}
+	require.NoError(t, registerSession(SignProtocol, running, backend, testParticipants()))
+	require.Len(t, backend.calls, 1)
 }
