@@ -68,8 +68,9 @@ var (
 	// unused. Such a buffer can only belong to a round that already ended (plugin-side signing
 	// session names are unique per attempt, so the overwritten name is never registered again and
 	// its late messages are never consumed). Without a bound these leftovers fill the map and new
-	// sessions are refused once maxPendingSessions is reached. Longer than the 5 minute refresh
-	// phase timeout, so a still-running refresh never expires its own buffer.
+	// sessions are refused once maxPendingSessions is reached. A round that is still running is
+	// protected by the runningSessions check below, not by this value; the TTL only decides when
+	// leftovers stop being worth keeping.
 	pendingSessionTTL = 10 * time.Minute
 
 	// runningSessions holds the protocol|sessionID keys with a Process* call in flight in this
