@@ -493,9 +493,12 @@ func TestAddMessageEvictsExpiredPendingSession(t *testing.T) {
 
 	staleID := tss.ComposeProtocol(DkgProtocol, stale)
 	sessionsMu.Lock()
-	require.Len(t, pendingMessages[staleID], 1)
-	pendingMessages[staleID][0].at = time.Now().Add(-pendingSessionTTL - time.Minute)
+	aged := len(pendingMessages[staleID]) == 1
+	if aged {
+		pendingMessages[staleID][0].at = time.Now().Add(-pendingSessionTTL - time.Minute)
+	}
 	sessionsMu.Unlock()
+	require.True(t, aged, "the stale buffer must be present before aging it")
 
 	require.NoError(t, addMessage(DkgProtocol, fresh, "peer-a", dkgMessage("peer-a")))
 	require.False(t, pendingSessionBuffered(stale), "an expired pending buffer must be evicted")
@@ -526,11 +529,16 @@ func TestAddMessageEvictsOldestPendingSessionAtCap(t *testing.T) {
 	// Give the buffers a strict age order, still inside the TTL so only the cap rule can evict.
 	base := time.Now().Add(-pendingSessionTTL + time.Minute)
 	sessionsMu.Lock()
-	require.Len(t, pendingMessages, maxPendingSessions)
-	for i, name := range names[:maxPendingSessions] {
-		pendingMessages[tss.ComposeProtocol(DkgProtocol, name)][0].at = base.Add(time.Duration(i) * time.Second)
+	filled := len(pendingMessages)
+	if filled == maxPendingSessions {
+		for i, name := range names[:maxPendingSessions] {
+			if msgs := pendingMessages[tss.ComposeProtocol(DkgProtocol, name)]; len(msgs) > 0 {
+				msgs[0].at = base.Add(time.Duration(i) * time.Second)
+			}
+		}
 	}
 	sessionsMu.Unlock()
+	require.Equal(t, maxPendingSessions, filled)
 
 	newest := names[maxPendingSessions]
 	require.NoError(t, addMessage(DkgProtocol, newest, "peer-a", dkgMessage("peer-a")),
@@ -538,7 +546,10 @@ func TestAddMessageEvictsOldestPendingSessionAtCap(t *testing.T) {
 	require.False(t, pendingSessionBuffered(names[0]), "the oldest pending buffer must be evicted")
 	require.True(t, pendingSessionBuffered(names[1]), "a newer pending buffer must survive")
 	require.True(t, pendingSessionBuffered(newest))
-	require.Equal(t, maxPendingSessions, len(pendingMessages))
+	sessionsMu.RLock()
+	buffered := len(pendingMessages)
+	sessionsMu.RUnlock()
+	require.Equal(t, maxPendingSessions, buffered)
 
 	backend := &captureBackend{}
 	require.NoError(t, registerSession(DkgProtocol, newest, backend, testParticipants()))
@@ -557,8 +568,12 @@ func TestAddMessageDoesNotEvictRunningSession(t *testing.T) {
 
 	runningID := tss.ComposeProtocol(SignProtocol, running)
 	sessionsMu.Lock()
-	pendingMessages[runningID][0].at = time.Now().Add(-2 * pendingSessionTTL)
+	aged := len(pendingMessages[runningID]) == 1
+	if aged {
+		pendingMessages[runningID][0].at = time.Now().Add(-2 * pendingSessionTTL)
+	}
 	sessionsMu.Unlock()
+	require.True(t, aged, "the running session's buffer must be present before aging it")
 
 	others := make([]string, 0, maxPendingSessions)
 	for i := 0; i < maxPendingSessions; i++ {
