@@ -21,6 +21,10 @@ func (u *utxo) PubKeyToAddr(_ []byte) string {
 	panic("implement me")
 }
 
+// SupportsPubKeyToAddr implements address.PubKeyToAddrSupporter. A utxo outpoint is not
+// an account address, so this driver must not be used to derive a transaction sender.
+func (u *utxo) SupportsPubKeyToAddr() bool { return false }
+
 // ValidateAddr address validation
 func (u *utxo) ValidateAddr(addr string) error {
 
