@@ -64,13 +64,13 @@ var (
 	maxPendingSessions           = 100
 	pendingMessages              = make(map[string][]pendingMessage, maxPendingSessions)
 	maxPendingMessagesPerSession = 32
-	// pendingSessionTTL bounds how long a buffer for a session that no local Process* owns may sit
-	// unused. Such a buffer can only belong to a round that already ended (plugin-side signing
-	// session names are unique per attempt, so the overwritten name is never registered again and
-	// its late messages are never consumed). Without a bound these leftovers fill the map and new
-	// sessions are refused once maxPendingSessions is reached. A round that is still running is
-	// protected by the runningSessions check below, not by this value; the TTL only decides when
-	// leftovers stop being worth keeping.
+	// pendingSessionTTL bounds the age of the first message in a buffer for a session that no local
+	// Process* owns (it is the age, not the idle time: a buffer that keeps receiving messages still
+	// expires by its first one). Such a buffer can only belong to a round that already ended
+	// (plugin-side signing session names are unique per attempt, so the overwritten name is never
+	// registered again and its late messages are never consumed). Without a bound these leftovers
+	// fill the map and new sessions are refused once maxPendingSessions is reached. A round that is
+	// still running is protected by the runningSessions check below, not by this value.
 	pendingSessionTTL = 10 * time.Minute
 
 	// runningSessions holds the protocol|sessionID keys with a Process* call in flight in this
@@ -142,12 +142,20 @@ func addMessage(protocol, sessionID, peerID string, msg types.Message) error {
 		return fmt.Errorf("addMessage max pending messages reached")
 	}
 	now := time.Now()
-	// Before opening a new buffer, drop the buffers of rounds that are over: an expired one, or —
-	// if the map is still full — the oldest one that no local Process* has in flight. A running
-	// session is never evicted; its registration may still flush the buffer.
+	// Opening a new buffer sweeps expired ones: O(n), n <= maxPendingSessions. A buffer expires
+	// when its first message is older than pendingSessionTTL; a round that is still running owns a
+	// registration in runningSessions and is never swept. At the cap with nothing expired the new
+	// message is refused rather than evicting a fresh buffer: deleting a buffer that already
+	// accepted messages is remote-controllable silent data loss, while a refusal is visible to the
+	// caller and self-heals once the leftovers expire.
 	if _, buffered := pendingMessages[id]; !buffered {
-		if n := evictPendingLocked(now); n > 0 {
-			log.Info("addMessage evicted pending sessions", "count", n, "pending", len(pendingMessages))
+		if evicted := evictExpiredPendingLocked(now); len(evicted) > 0 {
+			sample := evicted
+			if len(sample) > 5 {
+				sample = sample[:5]
+			}
+			log.Info("addMessage evicted expired pending sessions", "count", len(evicted),
+				"sample", sample, "pending", len(pendingMessages))
 		}
 		if len(pendingMessages) >= maxPendingSessions {
 			log.Warn("addMessage max pending sessions reached, drop message",
@@ -159,34 +167,23 @@ func addMessage(protocol, sessionID, peerID string, msg types.Message) error {
 	return nil
 }
 
-// evictPendingLocked drops pending buffers that can no longer belong to a live round. A buffer is
-// stale when it has outlived pendingSessionTTL (or, if the map is still full after that, when it is
-// the oldest remaining one) and no Process* is running for it. runningSessions is what makes an
-// entry active: a session that is still registering must keep its buffered messages. Evicting the
-// oldest non-running buffer under a flood of random session ids can drop the early messages of a
-// round whose local Process* has not started yet; that round fails and retries, whereas the
-// previous behaviour (refusing every new buffer once full) blocked all future rounds until restart.
-// sessionsMu must be held. Returns the number of buffers dropped.
-func evictPendingLocked(now time.Time) int {
-	evicted := 0
-	var oldestID string
-	var oldest time.Time
+// evictExpiredPendingLocked drops pending buffers whose first message is older than
+// pendingSessionTTL and that no local Process* is running. runningSessions is what makes a buffer
+// active: a session that is still registering must keep its buffered messages. A fresh buffer is
+// never dropped, so a flood of random session ids can only fill the map, not delete accepted
+// messages. sessionsMu must be held. Returns the ids that were dropped.
+func evictExpiredPendingLocked(now time.Time) []string {
+	var evicted []string
 	for id, msgs := range pendingMessages {
 		if _, running := runningSessions[id]; running {
 			continue
 		}
-		if now.Sub(msgs[0].at) >= pendingSessionTTL {
+		// The slice is only ever appended to, so a zero length can only come from a future
+		// placeholder entry; drop it rather than indexing it below.
+		if len(msgs) == 0 || now.Sub(msgs[0].at) >= pendingSessionTTL {
 			delete(pendingMessages, id)
-			evicted++
-			continue
+			evicted = append(evicted, id)
 		}
-		if oldestID == "" || msgs[0].at.Before(oldest) {
-			oldestID, oldest = id, msgs[0].at
-		}
-	}
-	if len(pendingMessages) >= maxPendingSessions && oldestID != "" {
-		delete(pendingMessages, oldestID)
-		evicted++
 	}
 	return evicted
 }
