@@ -209,7 +209,7 @@ leanSPHINCS 本身不是 NIST 标准；它是以太坊在 Keccak-256 上实现�
 | 签名 | 2,420 B | 7,856 B | **7,740 B** |
 | 消息 | 任意 | 任意长度 + context | **固定 32 B** |
 | 验签成本 | 快（实测 ~35 µs） | 实现相关 | **EVM 约 82K gas；515 次 Keccak-f[1600]** |
-| 每密钥签名上限 | 无硬上限 | 2^64 | **2^30 硬上限；127-bit 安全至约 1.18×10⁹ 次** |
+| 每密钥签名上限 | 无硬上限 | 2^64 | **2^30 安全/建议用量上限；超过后 127-bit 安全证明降级，签名仍可验证** |
 | 与以太坊对齐 | 无 | 同族，非同一字节格式 | **EIP-8141 `key‖msg‖sig` 字节级布局** |
 
 **为什么只留一个算法**
@@ -224,7 +224,7 @@ leanSPHINCS 本身不是 NIST 标准；它是以太坊在 Keccak-256 上实现�
 - **不是 FIPS 205**：leanSPHINCS 是 Ethereum 的 Keccak-256 变体，不是 NIST 标准参数集。若监管/合规要求 FIPS 205，只能另开 CIP 讨论第二算法，本提案不覆盖。
 - **规范仍是 Draft**：EIP-8141/EIP-8288 未定稿；EthLib 在 2026-12-04 已移除 leanSPHINCS 实现，迁往 leanVM；leanVM 明确“not production ready”。
 - **实现不成熟**：SPHINCS- 是未审计的研究原型；safu 是 pre-audit；不能直接当生产依赖。
-- **2^30 签名上限**：钱包必须计数、在接近上限前轮换密钥；不能像 ECDSA 一样无限签。
+- **2^30 是安全/建议用量上限，不是硬性失效点**：超过后 127-bit 安全证明降级，签名仍可验证；钱包应做用量计数并在接近上限时提醒轮换。
 - **keygen/sign 成本**：keygen 约 231k 次 Keccak 调用（Python 约 0.9 s），签名约 1 s；移动端/硬件钱包要缓存顶层树或做优化。
 - **签名 7,740 B**：区块/带宽/存储代价见 4.9。
 
@@ -304,7 +304,7 @@ checksum(4)= keccak256(keccak256(version ‖ algoID ‖ hash))[:4]
 1. 固定 EthLib 规范 commit 与测试向量；
 2. 至少两个独立实现做 KAT 交叉验证；
 3. 第三方密码学 + 协议审计；
-4. 2^30 签名计数与密钥轮换；
+4. 2^30 用量计数与轮换提醒；
 5. 预留紧急停用/迁移的治理条款。
 
 如果未来监管要求 FIPS 205，另开 CIP 讨论是否引入第二算法；不在本提案范围。
@@ -312,6 +312,8 @@ checksum(4)= keccak256(keccak256(version ‖ algoID ‖ hash))[:4]
 #### 4.3.3 密钥派生
 
 leanSPHINCS 的密钥材料是一个 **32 B 种子 `S_0`**；公钥 32 B = `PK.seed(16) ‖ PK.root(16)`。
+
+> 字节序注意：EIP-8141/EIP-8288 最新文本是 `PK.seed ‖ PK.root`；SPHINCS-/safu 的 Solidity 接口目前按 `root ‖ P` 接收。Chain33 以 EIP-8141 为准；接 SPHINCS- verifier 时必须做字节序转换，并在 KAT 中固定。
 
 ```
 BIP39 助记词 → PBKDF2-HMAC-SHA512 → root secret
@@ -323,7 +325,7 @@ BIP39 助记词 → PBKDF2-HMAC-SHA512 → root secret
 - **不走 BIP32/ECC**：避免量子攻击者从 ECDSA 子钥反推种子，思路与 ERC-8499 一致；
 - 32 B 种子与现有 secp256k1 私钥同量级，加密存储、导入导出、二维码都兼容；
 - keygen 需要构建顶层树（约 231k 次 Keccak 调用，Python 约 0.9 s），钱包应缓存公钥/顶层树，不要每笔重算；
-- 每个密钥最多签 2^30 次；钱包必须持久化计数器，接近上限时提示轮换。
+- 2^30 是安全/建议用量上限，不是签名失效点；超过后 127-bit 安全证明降级。钱包应持久化计数器，接近上限时提示轮换。
 
 #### 4.3.4 代码改动点（参考）
 
@@ -340,6 +342,11 @@ BIP39 助记词 → PBKDF2-HMAC-SHA512 → root secret
 | [`system/mempool`](../../system/mempool) + `types/tx.go` | PQ 交易费率、单账户上限、大交易准入 | 7.7 KB 交易默认计 8 段费 |
 | EVM 插件（独立仓库） | `PQVERIFY` 预编译（输入 7,804 B） | 合约钱包/桥/订单系统使用 |
 
+**实现分期建议**
+
+- **阶段 A**：`leansphincs` crypto 驱动 + v2 地址 + `Ty` 绑定 + 钱包 32 B 种子。改动面最小、收益明确，不依赖 `PQVERIFY`、预登记或日落。
+- **阶段 B**：`PQVERIFY` 预编译 + `pq` 系统执行器的 Enroll/Migrate/Rotate + 日落/救援。
+- **独立修复**：`Ty` 重贴是既有设计问题，与量子无关；建议单独开 security issue/PR，先于 PQ 主网修复，不阻塞阶段 A。
 
 ### 4.4 上主网前必须修掉的两个硬问题
 
@@ -393,6 +400,8 @@ func (tx *Transaction) From() string {
 - **EVM 预编译**：给合约提供 `PQVERIFY`，否则合约钱包、跨链桥、订单系统无法在链上验证 PQ 签名；
 - **验签性能**：leanSPHINCS 验签以 Keccak 为主（EVM 约 82K gas、515 次 Keccak-f[1600]）；区块 1000 笔 PQ 交易的验签总耗时要实测，必要时并行验签（现有 `verifyTxsSignature` 已多 goroutine，确认 CPU 核数扩展性）；
 - **区块容量**：7.7 KB/笔签名下，20 MB 区块的笔数上限约 2,500（vs ECDSA 理论上万），按实际 TPS 需求评估 `maxTxNumber` 与出块间隔调整。
+
+> 注：`Ty` 重贴是既有设计问题，与 PQ 无关；建议单独开 security issue/PR，不要和 leanSPHINCS 实现绑在一个 PR 里。本提案的新类型会强制 canonical `Ty`，但旧类型的重贴面仍需独立评估。
 
 ### 4.5 迁移路线：双栈 → 预登记 → 日落 → 兜底
 
@@ -462,7 +471,7 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 
 | 角色 | 必须做的事 | 验收标准 |
 |---|---|---|
-| 钱包 | 生成/导入 leanSPHINCS 种子（32 B）；迁移/预登记入口；地址簿识别；2^30 计数 | 测试网全流程 + 恢复演练 |
+| 钱包 | 生成/导入 leanSPHINCS 种子（32 B）；迁移/预登记入口；地址簿识别；2^30 用量计数 | 测试网全流程 + 恢复演练 |
 | CLI/SDK | `account create -t 5`、`wallet sign -p 5`、`pq enroll/migrate` | 与钱包一致；错误码清晰 |
 | RPC/索引/浏览器 | 识别 `Ty`、算法 ID、PQ 地址、迁移状态 | 不把 PQ 地址当非法地址 |
 | 交易所/托管 | PQ 充值地址、提币、冷热钱包迁移、储备证明 | 至少 2 家完成联调后再定 H0 |
@@ -638,7 +647,7 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 |---|---|---|---|
 | ethereum/EthLib `Cryptography/Sphincs` | Lean 4 规范 + C export + Python bindings + KAT | **已实现**（PR #152，2026-11-03 合并）；**2026-12-04 从 EthLib 移除**（PR #5460） | 移除说明：leanVM 已迁到 `leanEthereum/leanVM`；EIP-8141 仍引用旧 commit 的规范 |
 | leanEthereum/leanVM | Rust/Lean，leanSPHINCS 聚合 + Python/Node/Java/Go/Zig/Nim bindings | **开发中，not production ready** | README：leanSPHINCS aggregation 约 690/s；形式化声明仍在 review，Rust 实现与规范的 faithfulness 证明仍 WIP |
-| nconsigny/SPHINCS- | Solidity EVM verifier（`leanSphincs-layered`） | **研究原型，未审计** | 7,740 B 签名，约 82K gas，2^30 签名上限；仅部署在 ethrex privacy testnet，未上 Sepolia |
+| nconsigny/SPHINCS- | Solidity EVM verifier（`leanSphincs-layered`） | **研究原型，未审计** | 7,740 B 签名，约 82K gas，2^30 安全上限；仅部署在 ethrex privacy testnet，未上 Sepolia |
 | safu（BermudaBay） | ERC-1271 PQ Safe，owner 为 leanSPHINCS 密钥 | **pre-audit** | 可在今天的以太坊上运行（不需要新 EIP）；AUDIT_RFQ 阶段 |
 | EIP-8141 / EIP-8288 | 协议层 frame / aggregation | **Draft，devnet** | `LEANSPHINCS_VERIFIER` 地址 `0x81a3` 为临时 devnet 分配 |
 
