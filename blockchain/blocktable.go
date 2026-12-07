@@ -455,11 +455,27 @@ func buildParaTxIndex(cfg *types.Chain33Config, detail *types.BlockDetail) (inde
 // saveParaTxIndexForBlock 构建并保存区块的平行链跨链交易索引
 // 未注册builder时不会产生任何数据
 func saveParaTxIndexForBlock(cfg *types.Chain33Config, db dbm.DB, detail *types.BlockDetail) ([]*types.KeyValue, error) {
+	if detail == nil || detail.Block == nil {
+		return nil, nil
+	}
 	indexes, err := buildParaTxIndex(cfg, detail)
 	if err != nil || len(indexes) == 0 {
 		return nil, err
 	}
-	return saveParaTxIndexTable(db, indexes)
+	// The table is keyed by height and DelBlock removes rows by height, so the
+	// height and hash must come from chain33's own view of the block. Trusting a
+	// builder-provided value would leave rows that rollback can never reach.
+	hash := detail.Block.Hash(cfg)
+	valid := indexes[:0]
+	for _, index := range indexes {
+		if index == nil {
+			continue
+		}
+		index.Height = detail.Block.Height
+		index.Hash = hash
+		valid = append(valid, index)
+	}
+	return saveParaTxIndexTable(db, valid)
 }
 
 // saveParaTxIndexTable 保存平行链跨链交易索引
