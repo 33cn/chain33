@@ -381,16 +381,21 @@ func getParaTxByIndex(db dbm.DB, indexName string, prefix []byte, primaryKey []b
 table  paratxindex
 data:  types.HeightParaIndex
 primary:heighttitle
-index: height,title
+index: height
 
-和paratx表使用相同的主键, 但只由注册了ParaTxIndexBuilder的插件写入,
-未注册时该表始终为空
+Rows are written only by the builder registered through RegParaTxIndexBuilder;
+the table stays empty while no builder is registered.
+
+The index stores the full tx bytes of para cross txs, so it can be large. It is
+not cleaned by reduceLocaldb or chunk pruning, and there is no backfill: blocks
+saved before a builder was registered get no row (a from-zero replay builds the
+index as it goes). DelBlock removes the rows of a rolled back height.
 */
 var paratxIndexOpt = &table.Option{
 	Prefix:  "CHAIN-paratx-index",
 	Name:    "paratxindex",
 	Primary: "heighttitle",
-	Index:   []string{"height", "title"},
+	Index:   []string{"height"},
 }
 
 // ParaTxIndexRow table meta 结构
@@ -433,8 +438,6 @@ func (paratxIndex *ParaTxIndexRow) Get(key string) ([]byte, error) {
 		return calcHeightTitleKey(paratxIndex.Height, paratxIndex.Title), nil
 	} else if key == "height" {
 		return calcHeightParaKey(paratxIndex.Height), nil
-	} else if key == "title" {
-		return []byte(paratxIndex.Title), nil
 	}
 	return nil, types.ErrNotFound
 }
@@ -466,7 +469,7 @@ func saveParaTxIndexForBlock(cfg *types.Chain33Config, db dbm.DB, detail *types.
 	// height and hash must come from chain33's own view of the block. Trusting a
 	// builder-provided value would leave rows that rollback can never reach.
 	hash := detail.Block.Hash(cfg)
-	valid := indexes[:0]
+	valid := make([]*types.HeightParaIndex, 0, len(indexes))
 	for _, index := range indexes {
 		if index == nil {
 			continue
@@ -502,7 +505,15 @@ func saveParaTxIndexTable(db dbm.DB, indexes []*types.HeightParaIndex) ([]*types
 func delParaTxIndexTable(db dbm.DB, height int64) ([]*types.KeyValue, error) {
 	kvdb := dbm.NewKVDB(db)
 	table := NewParaTxIndexTable(kvdb)
-	rows, _ := table.ListIndex("height", calcHeightParaKey(height), nil, 0, dbm.ListASC)
+	rows, err := table.ListIndex("height", calcHeightParaKey(height), nil, 0, dbm.ListASC)
+	if err != nil {
+		// ListIndex reports ErrNotFound when the height has no index rows, which
+		// is the normal case while no builder is registered.
+		if err == types.ErrNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
 	if len(rows) == 0 {
 		return nil, nil
 	}

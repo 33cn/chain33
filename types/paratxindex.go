@@ -4,6 +4,8 @@
 
 package types
 
+import "sync"
+
 // ParaTxIndexBuilder builds the para tx index of one main chain block.
 //
 // The index describes, for every para chain title in the block, where each
@@ -19,25 +21,41 @@ package types
 // the builder returns.
 type ParaTxIndexBuilder func(cfg *Chain33Config, detail *BlockDetail) ([]*HeightParaIndex, error)
 
-var paraTxIndexBuilder ParaTxIndexBuilder
+var (
+	paraTxIndexBuilderMu sync.RWMutex
+	paraTxIndexBuilder   ParaTxIndexBuilder
+)
 
 // RegParaTxIndexBuilder registers the para tx index builder.
 // A block is saved without any index when no builder is registered.
+//
+// Registration is expected during init, before the chain starts: the builder is
+// read concurrently while blocks are saved. Registering nil resets the builder;
+// tests use it to restore the previous state.
 func RegParaTxIndexBuilder(builder ParaTxIndexBuilder) {
+	paraTxIndexBuilderMu.Lock()
+	defer paraTxIndexBuilderMu.Unlock()
+	if paraTxIndexBuilder != nil && builder != nil {
+		panic("para tx index builder already registered")
+	}
 	paraTxIndexBuilder = builder
 }
 
 // GetParaTxIndexBuilder returns the registered para tx index builder, nil when
 // none is registered.
 func GetParaTxIndexBuilder() ParaTxIndexBuilder {
+	paraTxIndexBuilderMu.RLock()
+	defer paraTxIndexBuilderMu.RUnlock()
 	return paraTxIndexBuilder
 }
 
 // BuildParaTxIndex builds the para tx index of the block.
-// It returns no index when no builder is registered.
+// It returns no index when no builder is registered, and there is no backfill:
+// blocks saved before a builder was registered get no index.
 func BuildParaTxIndex(cfg *Chain33Config, detail *BlockDetail) ([]*HeightParaIndex, error) {
-	if paraTxIndexBuilder == nil {
+	builder := GetParaTxIndexBuilder()
+	if builder == nil {
 		return nil, nil
 	}
-	return paraTxIndexBuilder(cfg, detail)
+	return builder(cfg, detail)
 }
