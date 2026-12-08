@@ -66,6 +66,7 @@ func (l *LocalDB) resetTx() {
 	l.txcache.Reset()
 	l.keys = nil
 	l.hasbegin = false
+	l.kvs = nil
 }
 
 // StartTx reset state db keys
