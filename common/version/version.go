@@ -6,7 +6,7 @@
 package version
 
 // Version chain33 version
-var Version = "1.75.5"
+var Version = "1.75.6"
 
 // var version key
 var (

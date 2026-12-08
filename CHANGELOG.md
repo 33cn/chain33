@@ -1,5 +1,13 @@
 changelog
 
+## [1.75.6](https://github.com/33cn/chain33/compare/v1.75.5...v1.75.6) (2026-12-08)
+
+
+### Bug Fixes
+
+* **cggmp:** only evict expired pending buffers, never a fresh one ([59843dd](https://github.com/33cn/chain33/commit/59843ddedbf75df19b845fb74b891da0761984e0))
+* **tss:** bound the pending-session buffer with a TTL and oldest-first eviction ([3f6a7d0](https://github.com/33cn/chain33/commit/3f6a7d0abae65f1081699e8f5ffb7adac1600066))
+
 ## [1.75.5](https://github.com/33cn/chain33/compare/v1.75.4...v1.75.5) (2026-11-30)
 
 
