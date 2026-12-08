@@ -649,7 +649,11 @@ func (bs *BlockStore) DelBlock(storeBatch dbm.Batch, blockdetail *types.BlockDet
 			}
 		}
 		// 索引必须和区块一起删除, 否则回滚后重新执行同一高度会读到过期的索引
-		indexkvs, _ := delParaTxIndexTable(bs.db, height)
+		indexkvs, err := delParaTxIndexTable(bs.db, height)
+		if err != nil {
+			storeLog.Error("DelBlock:delParaTxIndexTable", "height", height, "hash", common.ToHex(hash), "err", err)
+			return lastSequence, err
+		}
 		for _, kv := range indexkvs {
 			if len(kv.GetKey()) != 0 && kv.GetValue() == nil {
 				storeBatch.Delete(kv.GetKey())

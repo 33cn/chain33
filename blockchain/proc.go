@@ -635,7 +635,11 @@ func (chain *BlockChain) getParaTxByTitle(msg *queue.Message) {
 
 // getParaTxIndex //通过区块高度和title获取平行链跨链交易索引
 func (chain *BlockChain) getParaTxIndex(msg *queue.Message) {
-	req := (msg.Data).(*types.ReqParaTxIndex)
+	req, ok := msg.GetData().(*types.ReqParaTxIndex)
+	if !ok || req == nil {
+		msg.Reply(chain.client.NewMessage("", types.EventReplyParaTxIndex, types.ErrInvalidParam))
+		return
+	}
 	reply, err := chain.GetParaTxIndex(req)
 	if err != nil {
 		//索引缺失是正常的, 调用方会回退到读取区块体, 只记debug日志

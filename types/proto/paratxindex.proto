@@ -26,8 +26,12 @@ message HeightParaIndex {
     repeated ParaTxIndexItem items = 5;
 }
 
-// ReqParaTxIndex 按高度和title请求平行链跨链交易索引
+// ReqParaTxIndex asks for the para tx index of one block by height and title.
+// When hash is non-empty the server checks it against the stored index and
+// returns ErrNotFound on mismatch, so the caller falls back to the block body.
 message ReqParaTxIndex {
     int64 height = 1;
     string title = 2;
+    // Block hash to verify; empty means the hash is not checked.
+    bytes hash = 3;
 }

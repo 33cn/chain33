@@ -192,8 +192,13 @@ func (chain *BlockChain) reIndexForTableOne(index int64, lastindex int64, isSeq 
 				newbatch.Delete(kv.GetKey())
 			}
 		}
-		// 重索引会重新执行区块, 旧索引必须一并删除, 否则会读到和新区块不一致的索引
-		delIndexKvs, _ := delParaTxIndexTable(chain.blockStore.db, height)
+		// Replaying a del record deletes the index of this height too; otherwise
+		// re-executing the same height after rollback would read the stale index.
+		delIndexKvs, err := delParaTxIndexTable(chain.blockStore.db, height)
+		if err != nil {
+			chainlog.Error("reindex:delParaTxIndexTable", "height", height, "err", err)
+			return err
+		}
 		for _, kv := range delIndexKvs {
 			if len(kv.GetKey()) != 0 && kv.GetValue() == nil {
 				newbatch.Delete(kv.GetKey())

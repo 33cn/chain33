@@ -6,7 +6,7 @@ package blockchain
 
 import (
 	"bytes"
-	"fmt"
+	"errors"
 	"io/ioutil"
 	"os"
 	"testing"
@@ -299,5 +299,124 @@ func TestSaveBlockForTableIndexDelta(t *testing.T) {
 		_, exist := with[key]
 		require.True(t, exist, "key %s missing when builder registered", key)
 	}
-	fmt.Println("keys without builder:", len(without), "with builder:", len(with))
+	t.Logf("keys without builder: %d, with builder: %d", len(without), len(with))
+}
+
+// TestParaTxIndexBuilderErrorWritesNothing builder返回错误时, saveParaTxIndexForBlock
+// 必须把错误返回给调用方, 并且不能写入任何索引数据
+func TestParaTxIndexBuilderErrorWritesNothing(t *testing.T) {
+	buildErr := errors.New("builder failed")
+	regParaTxIndexBuilder(t, func(cfg *types.Chain33Config, detail *types.BlockDetail) ([]*types.HeightParaIndex, error) {
+		return nil, buildErr
+	})
+
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	db := newParaTxIndexTestDB(t)
+	detail := &types.BlockDetail{Block: &types.Block{Height: paraTxIndexTestHeight}}
+
+	kvs, err := saveParaTxIndexForBlock(cfg, db, detail)
+	require.ErrorIs(t, err, buildErr)
+	require.Len(t, kvs, 0)
+	for _, key := range dumpDBKeys(t, db) {
+		require.False(t, bytes.HasPrefix(key, []byte(paraTxIndexTestPrefix)),
+			"index row %s written after builder error", string(key))
+	}
+}
+
+// TestParaTxIndexGetValidatesHashAndRequest 服务端必须校验请求参数和hash,
+// hash不一致时返回ErrNotFound, 调用方据此回退到读取区块体
+func TestParaTxIndexGetValidatesHashAndRequest(t *testing.T) {
+	chain := InitEnv()
+	blockStore := NewBlockStore(chain, newParaTxIndexTestDB(t), chain.client)
+	chain.blockStore = blockStore
+
+	storedHash := []byte("stored-block-hash")
+	kvs, err := saveParaTxIndexTable(blockStore.db, []*types.HeightParaIndex{{
+		Height: paraTxIndexTestHeight,
+		Title:  paraTxIndexTestTitle,
+		Hash:   storedHash,
+		Items:  []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 0}},
+	}})
+	require.NoError(t, err)
+	require.NotEmpty(t, kvs)
+	for _, kv := range kvs {
+		require.NoError(t, blockStore.db.Set(kv.GetKey(), kv.GetValue()))
+	}
+
+	// hash一致时返回索引
+	index, err := chain.GetParaTxIndex(&types.ReqParaTxIndex{
+		Height: paraTxIndexTestHeight, Title: paraTxIndexTestTitle, Hash: storedHash,
+	})
+	require.NoError(t, err)
+	require.Equal(t, storedHash, index.GetHash())
+
+	// hash为空表示不校验
+	index, err = chain.GetParaTxIndex(&types.ReqParaTxIndex{
+		Height: paraTxIndexTestHeight, Title: paraTxIndexTestTitle,
+	})
+	require.NoError(t, err)
+	require.Equal(t, storedHash, index.GetHash())
+
+	// hash不一致时返回ErrNotFound
+	_, err = chain.GetParaTxIndex(&types.ReqParaTxIndex{
+		Height: paraTxIndexTestHeight, Title: paraTxIndexTestTitle, Hash: []byte("other-hash"),
+	})
+	require.ErrorIs(t, err, types.ErrNotFound)
+
+	// 非法请求
+	_, err = chain.GetParaTxIndex(nil)
+	require.ErrorIs(t, err, types.ErrInvalidParam)
+	_, err = chain.GetParaTxIndex(&types.ReqParaTxIndex{Height: -1, Title: paraTxIndexTestTitle})
+	require.ErrorIs(t, err, types.ErrInvalidParam)
+	_, err = chain.GetParaTxIndex(&types.ReqParaTxIndex{Height: paraTxIndexTestHeight, Title: ""})
+	require.ErrorIs(t, err, types.ErrInvalidParam)
+}
+
+// TestParaTxIndexDelBlockWithoutIndex 未注册builder时索引表为空,
+// DelBlock不能把"本高度没有索引"当成错误
+func TestParaTxIndexDelBlockWithoutIndex(t *testing.T) {
+	regParaTxIndexBuilder(t, nil)
+
+	chain := InitEnv()
+	chain.isRecordBlockSequence = false
+	blockStore := NewBlockStore(chain, newParaTxIndexTestDB(t), chain.client)
+	require.NotNil(t, blockStore)
+
+	detail := &types.BlockDetail{Block: &types.Block{Height: paraTxIndexTestHeight}}
+	batch := blockStore.NewBatch(true)
+	_, err := blockStore.DelBlock(batch, detail, 0)
+	require.NoError(t, err)
+}
+
+// TestParaTxIndexDelBlockPropagatesDeleteError 索引读取失败时DelBlock必须返回错误,
+// 不能静默丢索引导致回滚后读到过期数据
+func TestParaTxIndexDelBlockPropagatesDeleteError(t *testing.T) {
+	regParaTxIndexBuilder(t, stubParaTxIndexBuilder)
+
+	chain := InitEnv()
+	chain.isRecordBlockSequence = false
+	db := newParaTxIndexTestDB(t)
+	blockStore := NewBlockStore(chain, db, chain.client)
+	require.NotNil(t, blockStore)
+
+	detail := &types.BlockDetail{
+		Block: &types.Block{
+			Height: paraTxIndexTestHeight,
+			Txs:    []*types.Transaction{{Execer: []byte("user.p.test.paracross"), Payload: []byte("tx1")}},
+		},
+		Receipts: []*types.ReceiptData{{Ty: types.ExecOk}},
+	}
+	batch := blockStore.NewBatch(true)
+	require.NoError(t, blockStore.saveBlockForTable(batch, detail, true, true))
+	require.NoError(t, batch.Write())
+
+	// 把索引数据行写坏, 让ListIndex读取该行时返回ErrDecode; 索引项本身仍在,
+	// 因此这不是"本高度没有索引"的正常空表情况
+	dataKey := append([]byte("CHAIN-paratx-index-paratxindex-d-"),
+		calcHeightTitleKey(paraTxIndexTestHeight, paraTxIndexTestTitle)...)
+	require.NoError(t, db.Set(dataKey, []byte{0x64, 0, 0, 0, 0, 0, 0, 0, 0}))
+
+	batch = blockStore.NewBatch(true)
+	_, err := blockStore.DelBlock(batch, detail, 0)
+	require.Error(t, err)
 }
