@@ -240,6 +240,7 @@ func TestLocalDBRollbackClearsKVs(t *testing.T) {
 	db := executor.NewLocalDB(mock33.GetClient(), mock33.GetAPI(), false)
 	defer db.(*executor.LocalDB).Close()
 
+	assert.Nil(t, db.Set([]byte("pending"), []byte("preserve")))
 	db.Begin()
 	assert.Nil(t, db.Set([]byte("rolled-back"), []byte("discard")))
 	db.Rollback()
@@ -253,4 +254,8 @@ func TestLocalDBRollbackClearsKVs(t *testing.T) {
 	value, err = db.Get([]byte("committed"))
 	assert.Nil(t, err)
 	assert.Equal(t, []byte("keep"), value)
+	values, err := db.List([]byte("pending"), nil, 0, 0)
+	assert.Nil(t, err)
+	assert.Equal(t, 1, len(values))
+	assert.Equal(t, []byte("preserve"), values[0])
 }
