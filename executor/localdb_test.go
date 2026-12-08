@@ -8,6 +8,7 @@ import (
 	"github.com/33cn/chain33/types"
 	"github.com/33cn/chain33/util/testnode"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestLocalDBGet(t *testing.T) {
@@ -249,7 +250,7 @@ func TestLocalDBRollbackClearsKVs(t *testing.T) {
 	assert.Nil(t, db.Set([]byte("committed"), []byte("keep")))
 	assert.Nil(t, db.Commit())
 	value, err := db.Get([]byte("rolled-back"))
-	assert.Equal(t, types.ErrNotFound, err)
+	require.Equal(t, types.ErrNotFound, err)
 	assert.Nil(t, value)
 	value, err = db.Get([]byte("committed"))
 	assert.Nil(t, err)
