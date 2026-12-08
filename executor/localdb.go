@@ -18,6 +18,7 @@ type LocalDB struct {
 	intx         bool
 	hasbegin     bool
 	kvs          []*types.KeyValue
+	txKvsBefore  []*types.KeyValue
 	txid         *types.Int64
 	client       queue.Client
 	api          client.QueueProtocolAPI
@@ -66,7 +67,13 @@ func (l *LocalDB) resetTx() {
 	l.txcache.Reset()
 	l.keys = nil
 	l.hasbegin = false
-	l.kvs = nil
+	l.txKvsBefore = nil
+}
+
+func (l *LocalDB) discardTxKVs() {
+	if l.intx {
+		l.kvs = append([]*types.KeyValue(nil), l.txKvsBefore...)
+	}
 }
 
 // StartTx reset state db keys
@@ -81,10 +88,13 @@ func (l *LocalDB) GetSetKeys() (keys []string) {
 
 // Begin 开始一个事务
 func (l *LocalDB) Begin() {
+	if !l.intx {
+		l.txKvsBefore = append([]*types.KeyValue(nil), l.kvs...)
+		l.hasbegin = false
+	}
 	l.intx = true
 	l.keys = nil
 	l.txcache.Reset()
-	l.hasbegin = false
 }
 
 func (l *LocalDB) begin() {
@@ -129,6 +139,7 @@ func (l *LocalDB) Commit() error {
 // Close 提交一个事务
 func (l *LocalDB) Close() error {
 	l.cache.Reset()
+	l.kvs = nil
 	l.resetTx()
 	err := l.api.LocalClose(l.txid)
 	return err
@@ -138,6 +149,7 @@ func (l *LocalDB) Close() error {
 // ResetCache evm 使用
 func (l *LocalDB) ResetCache() {
 	l.cache.Reset()
+	l.discardTxKVs()
 	l.resetTx()
 }
 
@@ -149,6 +161,7 @@ func (l *LocalDB) Rollback() {
 			panic(err)
 		}
 	}
+	l.discardTxKVs()
 	l.resetTx()
 }
 
