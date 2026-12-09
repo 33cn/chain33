@@ -18,7 +18,6 @@ type LocalDB struct {
 	intx         bool
 	hasbegin     bool
 	kvs          []*types.KeyValue
-	txKvsBefore  []*types.KeyValue
 	txid         *types.Int64
 	client       queue.Client
 	api          client.QueueProtocolAPI
@@ -67,13 +66,7 @@ func (l *LocalDB) resetTx() {
 	l.txcache.Reset()
 	l.keys = nil
 	l.hasbegin = false
-	l.txKvsBefore = nil
-}
-
-func (l *LocalDB) discardTxKVs() {
-	if l.intx {
-		l.kvs = append([]*types.KeyValue(nil), l.txKvsBefore...)
-	}
+	l.kvs = nil
 }
 
 // StartTx reset state db keys
@@ -86,15 +79,21 @@ func (l *LocalDB) GetSetKeys() (keys []string) {
 	return l.keys
 }
 
-// Begin 开始一个事务
+// Begin 开始一个事务。事务不能嵌套。
 func (l *LocalDB) Begin() {
-	if !l.intx {
-		l.txKvsBefore = append([]*types.KeyValue(nil), l.kvs...)
-		l.hasbegin = false
+	if l.intx {
+		panic("localdb: Begin called inside transaction")
+	}
+	// 事务外的写不可回滚，进入事务前先提交，包括已经 save 但尚未提交的写。
+	if l.kvs != nil || l.hasbegin {
+		if err := l.Commit(); err != nil {
+			panic(err)
+		}
 	}
 	l.intx = true
 	l.keys = nil
 	l.txcache.Reset()
+	l.hasbegin = false
 }
 
 func (l *LocalDB) begin() {
@@ -149,7 +148,11 @@ func (l *LocalDB) Close() error {
 // ResetCache evm 使用
 func (l *LocalDB) ResetCache() {
 	l.cache.Reset()
-	l.discardTxKVs()
+	if l.hasbegin {
+		if err := l.api.LocalRollback(l.txid); err != nil {
+			panic(err)
+		}
+	}
 	l.resetTx()
 }
 
@@ -161,7 +164,6 @@ func (l *LocalDB) Rollback() {
 			panic(err)
 		}
 	}
-	l.discardTxKVs()
 	l.resetTx()
 }
 
