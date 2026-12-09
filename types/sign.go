@@ -83,3 +83,23 @@ func GetSignType(execer string, name string) int {
 
 	return crypto.GetType(name)
 }
+
+// CheckSignAddress validates the sender address encoded in the signature type. The
+// signature does not cover Signature.Ty, so a third party can rewrite the address id
+// after signing. Reject the types that cannot derive an account address before the
+// sender is used, while leaving the legacy inputs that never panicked unchanged.
+func CheckSignAddress(sign *Signature) error {
+	if sign == nil {
+		// CheckSign rejects an unsigned transaction (except for the none driver); From
+		// keeps deriving address id 0 for it, as it always has.
+		return nil
+	}
+	id := ExtractAddressID(sign.Ty)
+	if !address.CanPubKeyToAddr(id) {
+		return ErrSign
+	}
+	if len(sign.Pubkey) == 0 && id == EthAddressID {
+		return ErrSign
+	}
+	return nil
+}
