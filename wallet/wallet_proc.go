@@ -55,6 +55,9 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 
 	var key crypto.PrivKey
 	addressID := unsigned.GetAddressID()
+	// A bound address format wins over the wallet-wide sign type: a pq-v2 address only
+	// ever signs with leanSPHINCS, so -p 5 alone selects the algorithm.
+	signType := signTypeForAddress(wallet.SignType, addressID)
 	if unsigned.GetAddr() != "" {
 		ok, err := wallet.checkWalletStatus()
 		if !ok {
@@ -68,7 +71,7 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 		if err != nil {
 			return "", types.ErrInvalidAddress
 		}
-
+		signType = signTypeForAddress(wallet.SignType, addressID)
 	} else if unsigned.GetPrivkey() != "" {
 		keyByte, err := common.FromHex(unsigned.GetPrivkey())
 		if err != nil {
@@ -77,7 +80,7 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 		if len(keyByte) == 0 {
 			return "", types.ErrPrivateKeyLen
 		}
-		cr, err := crypto.Load(types.GetSignName("", wallet.SignType), wallet.lastHeader.GetHeight())
+		cr, err := crypto.Load(types.GetSignName("", signType), wallet.lastHeader.GetHeight())
 		if err != nil {
 			return "", err
 		}
@@ -89,7 +92,7 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 		return "", types.ErrNoPrivKeyOrAddr
 	}
 	// signID integrate crypto ID with address ID
-	signID := types.EncodeSignID(int32(wallet.SignType), addressID)
+	signID := types.EncodeSignID(int32(signType), addressID)
 
 	txByteData, err := common.FromHex(unsigned.GetTxHex())
 	if err != nil {

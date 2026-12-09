@@ -129,7 +129,7 @@ func (wallet *Wallet) sendTransaction(payload types.Message, execer []byte, priv
 	}
 	tx.Fee = fee
 	tx.SetExpire(wallet.client.GetConfig(), time.Second*120)
-	signID := types.EncodeSignID(int32(wallet.SignType), addressID)
+	signID := types.EncodeSignID(int32(signTypeForAddress(wallet.SignType, addressID)), addressID)
 	tx.Sign(signID, priv)
 	reply, err := wallet.sendTx(tx)
 	if err != nil {
@@ -275,7 +275,7 @@ func (wallet *Wallet) sendToAddress(priv crypto.PrivKey, addressID int32, addrto
 	if err != nil {
 		return nil, err
 	}
-	signID := types.EncodeSignID(int32(wallet.SignType), addressID)
+	signID := types.EncodeSignID(int32(signTypeForAddress(wallet.SignType, addressID)), addressID)
 	tx.Sign(signID, priv)
 
 	reply, err := wallet.api.SendTx(tx)

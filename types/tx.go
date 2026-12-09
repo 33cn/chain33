@@ -474,6 +474,11 @@ func (tx *Transaction) Size() int {
 func (tx *Transaction) Sign(ty int32, priv crypto.PrivKey) {
 	tx.Signature = nil
 	data := Encode(tx)
+	// PQ transactions sign a 32-byte domain-separated digest that binds Ty and chainID,
+	// so a signature cannot be replayed under another address type or chain.
+	if IsPQCryptoID(ty) {
+		data = PQTxMsg(ty, tx.ChainID, data)
+	}
 	pub := priv.PubKey()
 	sign := priv.Sign(data)
 	tx.Signature = &Signature{
@@ -494,10 +499,19 @@ func (tx *Transaction) checkSign(blockHeight int64) bool {
 	copytx.Signature = nil
 	data := Encode(copytx)
 	FreeTx(copytx)
-	if tx.GetSignature() == nil {
+	sign := tx.GetSignature()
+	if sign == nil {
 		return false
 	}
-	return CheckSign(data, string(tx.Execer), tx.GetSignature(), blockHeight)
+	// PQ types are only valid in their canonical leanSPHINCS + pq-v2 form, and their
+	// signature covers the 32-byte message from Sign rather than the raw encoding.
+	if IsPQCryptoID(sign.Ty) {
+		if !IsCanonicalPQSignID(sign.Ty) {
+			return false
+		}
+		data = PQTxMsg(sign.Ty, tx.ChainID, data)
+	}
+	return CheckSign(data, string(tx.Execer), sign, blockHeight)
 }
 
 // Check 交易检测
