@@ -33,9 +33,7 @@ func codeword(d node) []byte {
 		return nil
 	}
 	out := make([]byte, V)
-	for i := range x {
-		out[i] = x[i]
-	}
+	copy(out, x[:])
 	return out
 }
 
