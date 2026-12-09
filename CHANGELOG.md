@@ -1,5 +1,12 @@
 changelog
 
+## [1.75.7](https://github.com/33cn/chain33/compare/v1.75.6...v1.75.7) (2026-12-09)
+
+
+### Bug Fixes
+
+* **types,mempool,executor:** harden signature type handling ([#1430](https://github.com/33cn/chain33/issues/1430)) ([c194e91](https://github.com/33cn/chain33/commit/c194e91e182124a7eda2bac25c019ec70d7a6de2))
+
 ## [1.75.6](https://github.com/33cn/chain33/compare/v1.75.5...v1.75.6) (2026-12-08)
 
 
