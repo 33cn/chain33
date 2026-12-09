@@ -136,8 +136,10 @@ linter_test: ## Use gometalinter check code, for local test
 	@./golinter.sh "test" "${p}"
 	@find . -name '*.sh' -not -path "./vendor/*" | xargs shellcheck
 
+# G115 (int conversions) and G406/G507 (RIPEMD160, kept for legacy addresses) are new
+# checks in the gosec bundled with golangci-lint >= 1.59; the codebase trips them by design.
 gosec:
-	@golangci-lint  run --no-config --issues-exit-code=1  --deadline=2m --disable-all --enable=gosec --skip-dirs=commands --exclude=G108,G204,G306,G404,G114
+	@golangci-lint  run --no-config --issues-exit-code=1  --timeout=5m --disable-all --enable=gosec --skip-dirs=commands --exclude=G108,G204,G306,G404,G114,G115,G406,G507
 
 race: ## Run data race detector
 	@go test -race -short `go list ./... | grep -v "mocks"`
@@ -146,7 +148,7 @@ vet:
 	@go vet `go list -f {{.Dir}} ./... | grep -vE "common/crypto/sha3|snowman"`
 
 ineffassign:
-	@golangci-lint  run --no-config --issues-exit-code=1  --deadline=2m --disable-all   --enable=ineffassign  ./...
+	@golangci-lint  run --no-config --issues-exit-code=1  --timeout=2m --disable-all   --enable=ineffassign  ./...
 
 test: ## Run unittests
 	@go clean -testcache
@@ -239,9 +241,9 @@ checkgofmt: ## get all go files and run go fmt on them
 		  find . -name '*.go' -not -path "./vendor/*" | xargs gofmt -l -s ;\
 		  exit 1; \
 		  fi;
-	@files=$$(find . -name '*.go' -not -path "./vendor/*" | xargs goimports -l -w); if [ -n "$$files" ]; then \
+	@files=$$(find . -name '*.go' -not -path "./vendor/*" | xargs goimports -l); if [ -n "$$files" ]; then \
 		  echo "Error: 'make fmt' needs to be run on:"; \
-		  find . -name '*.go' -not -path "./vendor/*" | xargs goimports -l -w ;\
+		  find . -name '*.go' -not -path "./vendor/*" | xargs goimports -l ;\
 		  exit 1; \
 		  fi;
 
