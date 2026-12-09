@@ -174,6 +174,27 @@ func (wallet *Wallet) GetSignType() int {
 	return wallet.SignType
 }
 
+// signTypeForAddress returns the crypto ID bound to addressID, or def when the
+// address format does not declare one. The pq-v2 format of CIP-002 (address ID 5)
+// is bound to leanSPHINCS, so signing from a PQ address does not need the
+// wallet-wide sign type to be switched.
+func signTypeForAddress(def int, addressID int32) int {
+	if cryptoID := address.GetCryptoID(addressID); cryptoID > 0 {
+		return int(cryptoID)
+	}
+	return def
+}
+
+// signTypeForAddrString resolves the address format of addr and returns the crypto
+// ID it is bound to, or def when the format is unknown or does not declare one.
+func signTypeForAddrString(def int, addr string) int {
+	addressID, err := address.GetAddressType(addr)
+	if err != nil {
+		return def
+	}
+	return signTypeForAddress(def, addressID)
+}
+
 // GetCoinType 获取币种类型
 func (wallet *Wallet) GetCoinType() uint32 {
 	return wallet.CoinType
@@ -352,7 +373,11 @@ func (wallet *Wallet) getPrivKeyByAddr(addr string) (crypto.PrivKey, error) {
 		return nil, err
 	}
 	//通过privkey生成一个pubkey然后换算成对应的addr
-	cr, err := crypto.Load(types.GetSignName("", wallet.SignType), wallet.lastHeader.GetHeight())
+	// A pq-v2 address stores a leanSPHINCS seed and must be loaded with its driver no
+	// matter what the wallet-wide sign type is: a 32-byte seed is also a valid
+	// secp256k1 key, so guessing wrong would silently derive another address.
+	signType := signTypeForAddrString(wallet.SignType, addr)
+	cr, err := crypto.Load(types.GetSignName("", signType), wallet.lastHeader.GetHeight())
 	if err != nil {
 		walletlog.Error("getPrivKeyByAddr", "err", err)
 		return nil, err

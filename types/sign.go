@@ -94,6 +94,12 @@ func CheckSignAddress(sign *Signature) error {
 		// keeps deriving address id 0 for it, as it always has.
 		return nil
 	}
+	// A PQ signature type must be the canonical leanSPHINCS + pq-v2 pair. The signed
+	// message binds Ty, so a rewritten Ty already fails verification; this rejects the
+	// rewritten type before the sender address is derived from it.
+	if IsPQCryptoID(sign.Ty) && !IsCanonicalPQSignID(sign.Ty) {
+		return ErrSign
+	}
 	id := ExtractAddressID(sign.Ty)
 	if !address.CanPubKeyToAddr(id) {
 		return ErrSign
