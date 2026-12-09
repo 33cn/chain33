@@ -167,14 +167,6 @@ func (e *executor) checkTx(tx *types.Transaction, index int) error {
 	if err := tx.CheckAtBlockTime(e.cfg, e.height, e.cfg.GetMinTxFeeRate(), e.cfg.GetMaxTxFee(e.height), e.envelopeBlockTime()); err != nil {
 		return err
 	}
-	// The signature type is not covered by the signature. Reject a signed transaction
-	// whose type cannot derive a sender before execution reads From(); the mempool guard
-	// rejects these earlier, and this keeps a block producer from smuggling one in.
-	if sign := tx.GetSignature(); sign != nil {
-		if err := types.CheckSignAddress(sign); err != nil {
-			return err
-		}
-	}
 	//允许重写的情况
 	//看重写的名字 name, 是否被允许执行
 	if !types.IsAllowExecName(e.getRealExecName(tx, index), tx.Execer) {

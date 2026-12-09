@@ -625,26 +625,10 @@ func (tx *Transaction) GetTxFee() int64 {
 	return group.Txs[0].Fee
 }
 
-// From returns the sender address encoded by the signature type. The signature type is
-// not covered by the signature, so a third party can rewrite it; From must therefore not
-// panic when the type names an unknown or non-account address driver. Inputs that used to
-// panic return an empty address; every input that used to produce an address keeps its
-// legacy result, including the unsigned genesis transaction.
+// From 交易from地址
 func (tx *Transaction) From() string {
-	sig := tx.GetSignature()
-	if sig == nil {
-		// Historical unsigned transactions derive address id 0 from an empty public key.
-		return address.PubKeyToAddr(0, nil)
-	}
-	id := ExtractAddressID(sig.Ty)
-	if !address.CanPubKeyToAddr(id) {
-		return ""
-	}
-	if len(sig.Pubkey) == 0 && id == EthAddressID {
-		// The eth address driver slices the public key at [1:].
-		return ""
-	}
-	return address.PubKeyToAddr(id, sig.Pubkey)
+	return address.PubKeyToAddr(ExtractAddressID(tx.GetSignature().GetTy()),
+		tx.GetSignature().GetPubkey())
 }
 
 // 检查交易是否过期，过期返回true，未过期返回false

@@ -23,41 +23,6 @@ func TestCheckSignAddress(t *testing.T) {
 	require.NoError(t, types.CheckSignAddress(nil))
 }
 
-func TestFromDoesNotPanicOnInvalidSignAddress(t *testing.T) {
-	cases := []struct {
-		name   string
-		ty     int32
-		pubkey []byte
-	}{
-		{"utxo address id", types.EncodeSignID(types.SECP256K1, 3), []byte{0x02, 0x01}},
-		{"unregistered address id", types.EncodeSignID(types.SECP256K1, 4), []byte{0x02, 0x01}},
-		{"max address id", types.EncodeSignID(types.SECP256K1, 7), []byte{0x02, 0x01}},
-		{"empty pubkey with eth address id", types.EncodeSignID(types.SECP256K1, 2), nil},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			tx := &types.Transaction{Signature: &types.Signature{Ty: tc.ty, Pubkey: tc.pubkey}}
-			require.NotPanics(t, func() { require.Empty(t, tx.From()) })
-		})
-	}
-
-	valid := &types.Transaction{Signature: &types.Signature{
-		Ty:     types.EncodeSignID(types.SECP256K1, 0),
-		Pubkey: []byte{0x02, 0x01},
-	}}
-	require.NotEmpty(t, valid.From())
-
-	// The unsigned genesis transaction and an empty key with address id 0 keep their
-	// historical sender; only inputs that used to panic changed.
-	unsigned := &types.Transaction{}
-	require.NotPanics(t, func() { require.NotEmpty(t, unsigned.From()) })
-
-	legacyEmptyKey := &types.Transaction{Signature: &types.Signature{
-		Ty: types.EncodeSignID(types.SECP256K1, 0),
-	}}
-	require.NotPanics(t, func() { require.NotEmpty(t, legacyEmptyKey.From()) })
-}
-
 func TestCheckSignRecoversFromDriverPanic(t *testing.T) {
 	// A 33-byte compressed key that is not a valid SM2 point makes the SM2 driver panic
 	// inside tjfoc/gmsm. A modified Ty can point at that driver, so CheckSign must turn
