@@ -9,7 +9,6 @@
 //go:build !appengine
 // +build !appengine
 
-// Package term provides terminal helpers for the log15 handler.
 package term
 
 import "syscall"
