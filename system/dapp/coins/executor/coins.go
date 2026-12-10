@@ -78,7 +78,7 @@ func (c *Coins) GetDriverName() string {
 }
 
 // CheckTx check transaction amount 必须不能为负数
-func (c *Coins) CheckTx(tx *types.Transaction, index int) error {
+func (c *Coins) CheckTx(tx *types.Transaction, _ int) error {
 
 	//TODO 数额在账户操作中会做检测, 此处不需要(提升性能), 需要确认在现有链中是否有分叉
 	if !subCfg.DisableCheckTxAmount {

@@ -72,9 +72,8 @@ func RegistorExecutor(exec string, util ExecutorType) {
 	}
 	if _, exist := executorMap[exec]; exist {
 		panic("DupExecutorType")
-	} else {
-		executorMap[exec] = util
 	}
+	executorMap[exec] = util
 }
 
 // LoadExecutorType 加载执行器
@@ -389,12 +388,12 @@ func (base *ExecTypeBase) GetForks() *Forks {
 }
 
 // GetCryptoDriver  获取Crypto驱动
-func (base *ExecTypeBase) GetCryptoDriver(ty int) (string, error) {
+func (base *ExecTypeBase) GetCryptoDriver(_ int) (string, error) {
 	return "", ErrNotSupport
 }
 
 // GetCryptoType  获取Crypto类型
-func (base *ExecTypeBase) GetCryptoType(name string) (int, error) {
+func (base *ExecTypeBase) GetCryptoType(_ string) (int, error) {
 	return 0, ErrNotSupport
 }
 

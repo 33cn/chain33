@@ -104,7 +104,7 @@ func parseSsdbNode(url string) (nodes []*SsdbNode) {
 }
 
 // NewGoSSDB new
-func NewGoSSDB(name string, dir string, cache int) (*GoSSDB, error) {
+func NewGoSSDB(_ string, dir string, _ int) (*GoSSDB, error) {
 	database := &GoSSDB{}
 	database.nodes = parseSsdbNode(dir)
 
@@ -260,7 +260,7 @@ type ssDBIt struct {
 	pageNo int
 }
 
-func newSSDBIt(begin, end string, prefix, itend []byte, keys []string, reverse bool, db *GoSSDB) *ssDBIt {
+func newSSDBIt(_, _ string, prefix, itend []byte, keys []string, reverse bool, db *GoSSDB) *ssDBIt {
 	return &ssDBIt{
 		itBase:  itBase{prefix, itend, reverse},
 		index:   -1,
@@ -345,10 +345,9 @@ func (dbit *ssDBIt) findInPage(key string) int {
 		}
 		if dbit.checkKeyCmp(key, v, dbit.reverse) {
 			continue
-		} else {
-			pos = i
-			break
 		}
+		pos = i
+		break
 	}
 	return pos
 }
@@ -438,7 +437,7 @@ type ssDBBatch struct {
 }
 
 // NewBatch new
-func (db *GoSSDB) NewBatch(sync bool) Batch {
+func (db *GoSSDB) NewBatch(_ bool) Batch {
 	return &ssDBBatch{db: db, batchset: make(map[string][]byte), batchdel: make(map[string]bool)}
 }
 
@@ -502,5 +501,5 @@ func (db *ssDBBatch) Reset() {
 	db.size = 0
 }
 
-func (db *ssDBBatch) UpdateWriteSync(sync bool) {
+func (db *ssDBBatch) UpdateWriteSync(_ bool) {
 }

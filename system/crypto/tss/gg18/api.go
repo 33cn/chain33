@@ -1,3 +1,4 @@
+// Package gg18 implements the GG18 threshold signature protocol.
 package gg18
 
 import (

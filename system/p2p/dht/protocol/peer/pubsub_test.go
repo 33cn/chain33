@@ -127,7 +127,7 @@ func testFetchTopics(t *testing.T, protocol *Protocol) []string {
 }
 
 // 测试推送订阅的消息内容
-func testSendTopicData(t *testing.T, protocol *Protocol) {
+func testSendTopicData(_ *testing.T, protocol *Protocol) {
 	//发送收到的订阅消息,预期mempool,blockchain模块都会收到 hello,world 1
 	//protocol.msgChan <- &types.TopicData{Topic: "bzTest", From: "123435555", Data: []byte("hello,world 1")}
 	msg := &pubsub.Message{Message: &pubsub_pb.Message{Data: []byte("hello,world 1")}, ReceivedFrom: "123435555"}
@@ -136,7 +136,7 @@ func testSendTopicData(t *testing.T, protocol *Protocol) {
 }
 
 // 测试删除某一个module的topic
-func testRemoveModuleTopic(t *testing.T, p *Protocol, topic, module string) {
+func testRemoveModuleTopic(_ *testing.T, p *Protocol, topic, module string) {
 	//删除topic
 	removetopic := p.QueueClient.NewMessage("p2p", types.EventRemoveTopic, &types.RemoveTopic{
 		Topic:  topic,

@@ -136,7 +136,7 @@ func TestBlockChain(t *testing.T) {
 	testAddChunkBlockMsg(t, mock33, blockchain)
 }
 
-func testGetChunkRecordMsg(t *testing.T, mock33 *testnode.Chain33Mock, blockchain *blockchain.BlockChain) {
+func testGetChunkRecordMsg(t *testing.T, mock33 *testnode.Chain33Mock, _ *blockchain.BlockChain) {
 	chainlog.Debug("testGetChunkRecordMsg begin --------------------")
 
 	records := &types.ReqChunkRecords{
@@ -151,7 +151,7 @@ func testGetChunkRecordMsg(t *testing.T, mock33 *testnode.Chain33Mock, blockchai
 	chainlog.Debug("testGetChunkRecordMsg end --------------------")
 }
 
-func testAddChunkRecordMsg(t *testing.T, mock33 *testnode.Chain33Mock, chain *blockchain.BlockChain) {
+func testAddChunkRecordMsg(t *testing.T, mock33 *testnode.Chain33Mock, _ *blockchain.BlockChain) {
 	chainlog.Debug("testAddChunkRecordMsg begin --------------------")
 
 	records := &types.ChunkRecords{
@@ -567,7 +567,7 @@ func testGetSeqByHash(t *testing.T, blockchain *blockchain.BlockChain) {
 	chainlog.Debug("testGetSeqByHash end --------------------")
 }
 
-func testPrefixCount(t *testing.T, mock33 *testnode.Chain33Mock, blockchain *blockchain.BlockChain) {
+func testPrefixCount(t *testing.T, mock33 *testnode.Chain33Mock, _ *blockchain.BlockChain) {
 	chainlog.Debug("testPrefixCount begin --------------------")
 
 	msgGen := mock33.GetClient().NewMessage("blockchain", types.EventLocalPrefixCount, &types.ReqKey{Key: []byte("TxAddrHash:14KEKbYtKKQm4wMthSK9J4La4nAiidGozt:")})
@@ -580,7 +580,7 @@ func testPrefixCount(t *testing.T, mock33 *testnode.Chain33Mock, blockchain *blo
 	chainlog.Debug("testPrefixCount end --------------------")
 }
 
-func testAddrTxCount(t *testing.T, mock33 *testnode.Chain33Mock, blockchain *blockchain.BlockChain) {
+func testAddrTxCount(t *testing.T, mock33 *testnode.Chain33Mock, _ *blockchain.BlockChain) {
 	chainlog.Debug("testAddrTxCount begin --------------------")
 	cfg := mock33.GetClient().GetConfig()
 	var reqkey types.ReqKey
@@ -840,7 +840,7 @@ func testProcGetBlockBySeqMsg(t *testing.T, mock33 *testnode.Chain33Mock, blockc
 	chainlog.Debug("testProcGetBlockBySeqMsg end --------------------")
 }
 
-func testProcBlockChainFork(t *testing.T, blockchain *blockchain.BlockChain) {
+func testProcBlockChainFork(_ *testing.T, blockchain *blockchain.BlockChain) {
 	chainlog.Debug("testProcBlockChainFork begin --------------------")
 
 	curheight := blockchain.GetBlockHeight()
@@ -874,7 +874,7 @@ func testProcDelChainBlockMsg(t *testing.T, mock33 *testnode.Chain33Mock, blockc
 
 	chainlog.Debug("testProcDelChainBlockMsg end --------------------")
 }
-func testGetsynBlkHeight(t *testing.T, chain *blockchain.BlockChain) {
+func testGetsynBlkHeight(_ *testing.T, chain *blockchain.BlockChain) {
 	chainlog.Debug("testGetsynBlkHeight begin --------------------")
 	curheight := chain.GetBlockHeight()
 	chain.UpdatesynBlkHeight(curheight)
@@ -928,7 +928,7 @@ func testFaultPeer(t *testing.T, cfg *types.Chain33Config, chain *blockchain.Blo
 	chain.RemoveFaultPeer("self")
 	chainlog.Debug("testFaultPeer end ---------------------")
 }
-func testCheckBlock(t *testing.T, chain *blockchain.BlockChain) {
+func testCheckBlock(_ *testing.T, chain *blockchain.BlockChain) {
 	curheight := chain.GetBlockHeight()
 	//chain.CheckHeightNoIncrease()
 	chain.FetchBlockHeaders(0, curheight, "self")
@@ -953,7 +953,7 @@ func testCheckBlock(t *testing.T, chain *blockchain.BlockChain) {
 	chain.ProcAddBlockHeadersMsg(&blockheaders, "self")
 	chain.ProcBlockHeaders(&blockheaders, "self")
 }
-func testReadBlockToExec(t *testing.T, chain *blockchain.BlockChain) {
+func testReadBlockToExec(_ *testing.T, chain *blockchain.BlockChain) {
 	chainlog.Debug("testReadBlockToExec begin ---------------------")
 	curheight := chain.GetBlockHeight()
 	chain.ReadBlockToExec(curheight+1, false)
@@ -986,14 +986,14 @@ func testWriteBlockToDbTemp(t *testing.T, chain *blockchain.BlockChain) {
 	chainlog.Debug("WriteBlockToDbTemp end ---------------------")
 }
 
-func testReExecBlock(t *testing.T, chain *blockchain.BlockChain) {
+func testReExecBlock(_ *testing.T, chain *blockchain.BlockChain) {
 	chainlog.Debug("ReExecBlock begin ---------------------")
 	curheight := chain.GetBlockHeight()
 	chain.ReExecBlock(0, curheight)
 	chainlog.Debug("ReExecBlock end ---------------------")
 }
 
-func testUpgradeStore(t *testing.T, chain *blockchain.BlockChain) {
+func testUpgradeStore(_ *testing.T, chain *blockchain.BlockChain) {
 	chainlog.Debug("UpgradeStore begin ---------------------")
 	chain.UpgradeStore()
 	chainlog.Debug("UpgradeStore end ---------------------")
@@ -1056,10 +1056,10 @@ func TestSetValueByKey(t *testing.T) {
 	var kvs types.LocalDBSet
 	var kv types.KeyValue
 	//ConsensusParaTxsPrefix = []byte("LODB:Consensus:Para:")
-	key_1 := []byte("LODBP:Consensus:Parakey-1")
-	value_1 := []byte("value-1")
-	kv.Key = key_1
-	kv.Value = value_1
+	key1 := []byte("LODBP:Consensus:Parakey-1")
+	value1 := []byte("value-1")
+	kv.Key = key1
+	kv.Value = value1
 	kvs.KV = append(kvs.KV, &kv)
 
 	err := blockchain.SetValueByKey(&kvs)
@@ -1072,16 +1072,16 @@ func TestSetValueByKey(t *testing.T) {
 	keys.Keys = append(keys.Keys, key)
 	values := blockchain.GetValueByKey(&keys)
 	for _, value := range values.Values {
-		if bytes.Equal(value, value_1) {
+		if bytes.Equal(value, value1) {
 			t.Error("TestSetValueByKey:GetValueByKey1", "value", string(value))
 		}
 	}
 	//设置kv对到数据库
 	var kvs2 types.LocalDBSet
 	var kv2 types.KeyValue
-	key_1 = types.CalcConsensusParaTxsKey([]byte("key-1"))
-	kv2.Key = key_1
-	kv2.Value = value_1
+	key1 = types.CalcConsensusParaTxsKey([]byte("key-1"))
+	kv2.Key = key1
+	kv2.Value = value1
 	kvs2.KV = append(kvs2.KV, &kv2)
 
 	err = blockchain.SetValueByKey(&kvs2)
@@ -1090,23 +1090,23 @@ func TestSetValueByKey(t *testing.T) {
 	}
 	//读取数据ok
 	var keys2 types.LocalDBGet
-	var key_1_exist bool
-	keys2.Keys = append(keys2.Keys, key_1)
+	var key1Exist bool
+	keys2.Keys = append(keys2.Keys, key1)
 	values = blockchain.GetValueByKey(&keys2)
 	for _, value := range values.Values {
-		if bytes.Equal(value, value_1) {
-			key_1_exist = true
+		if bytes.Equal(value, value1) {
+			key1Exist = true
 		} else {
 			t.Error("TestSetValueByKey:GetValueByKey", "value", string(value))
 		}
 	}
-	if !key_1_exist {
-		t.Error("TestSetValueByKey:GetValueByKey:key_1", "key_1", string(key_1))
+	if !key1Exist {
+		t.Error("TestSetValueByKey:GetValueByKey:key1", "key1", string(key1))
 	}
 
 	//删除key_1对应的数据,set时设置key_1对应的value为nil
 	for _, kv := range kvs2.KV {
-		if bytes.Equal(kv.GetKey(), key_1) {
+		if bytes.Equal(kv.GetKey(), key1) {
 			kv.Value = nil
 		}
 	}
@@ -1116,7 +1116,7 @@ func TestSetValueByKey(t *testing.T) {
 	}
 	values = blockchain.GetValueByKey(&keys2)
 	for _, value := range values.Values {
-		if bytes.Equal(value, value_1) {
+		if bytes.Equal(value, value1) {
 			t.Error("TestSetValueByKey:GetValueByKey4", "value", string(value))
 		}
 	}
@@ -1124,19 +1124,19 @@ func TestSetValueByKey(t *testing.T) {
 	//插入多个kv对到数据库并获取
 	var kvs3 types.LocalDBSet
 	var kv3 types.KeyValue
-	key_1 = types.CalcConsensusParaTxsKey([]byte("key-1"))
-	value_1 = []byte("test-1")
-	key_2 := types.CalcConsensusParaTxsKey([]byte("key-2"))
-	value_2 := []byte("test-2")
-	key_3 := types.CalcConsensusParaTxsKey([]byte("key-3"))
-	value_3 := []byte("test-3")
+	key1 = types.CalcConsensusParaTxsKey([]byte("key-1"))
+	value1 = []byte("test-1")
+	key2 := types.CalcConsensusParaTxsKey([]byte("key-2"))
+	value2 := []byte("test-2")
+	key3 := types.CalcConsensusParaTxsKey([]byte("key-3"))
+	value3 := []byte("test-3")
 
-	kv.Key = key_1
-	kv.Value = value_1
-	kv2.Key = key_2
-	kv2.Value = value_2
-	kv3.Key = key_3
-	kv3.Value = value_3
+	kv.Key = key1
+	kv.Value = value1
+	kv2.Key = key2
+	kv2.Value = value2
+	kv3.Key = key3
+	kv3.Value = value3
 
 	kvs3.KV = append(kvs2.KV, &kv, &kv2, &kv3)
 

@@ -40,12 +40,12 @@ func (u *utxo) GetName() string {
 }
 
 // ToString trans to string format
-func (u *utxo) ToString(addr []byte) string {
+func (u *utxo) ToString(_ []byte) string {
 	panic("implement me")
 }
 
 // FromString trans to byte format
-func (u *utxo) FromString(addr string) ([]byte, error) {
+func (u *utxo) FromString(_ string) ([]byte, error) {
 	panic("implement me")
 }
 

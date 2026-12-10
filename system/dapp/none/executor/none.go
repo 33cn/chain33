@@ -22,7 +22,7 @@ var (
 )
 
 // Init register newnone
-func Init(name string, cfg *types.Chain33Config, sub []byte) {
+func Init(name string, cfg *types.Chain33Config, _ []byte) {
 	if name != driverName {
 		panic("system dapp can't be rename")
 	}
@@ -60,7 +60,7 @@ func (n *None) GetDriverName() string {
 }
 
 // IsFriend 控制none合约db key修改权限
-func (n *None) IsFriend(self, dbKey []byte, checkTx *types.Transaction) bool {
+func (n *None) IsFriend(_, _ []byte, checkTx *types.Transaction) bool {
 
 	execName := types.GetParaExecName(checkTx.Execer)
 	// 延时存证交易需要在主链和平行链同时执行(#1262)

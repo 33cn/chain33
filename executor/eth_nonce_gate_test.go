@@ -250,7 +250,7 @@ func (d *nonceBumpDriver) GetDriverName() string { return "evm" }
 
 func (d *nonceBumpDriver) ExecutorOrder() int64 { return drivers.ExecLocalSameTime }
 
-func (d *nonceBumpDriver) ExecLocal(tx *types.Transaction, receipt *types.ReceiptData, index int) (*types.LocalDBSet, error) {
+func (d *nonceBumpDriver) ExecLocal(_ *types.Transaction, _ *types.ReceiptData, _ int) (*types.LocalDBSet, error) {
 	key := secp256k1eth.CaculCoinsEvmAccountKey(d.addr)
 	nonce := int64(0)
 	if raw, err := d.GetLocalDB().Get(key); err == nil {
@@ -279,9 +279,9 @@ func newProxyInnerDriver() *proxyInnerDriver {
 
 func (d *proxyInnerDriver) GetDriverName() string { return "proxyinner" }
 
-func (d *proxyInnerDriver) CheckTx(tx *types.Transaction, index int) error { return nil }
+func (d *proxyInnerDriver) CheckTx(_ *types.Transaction, _ int) error { return nil }
 
-func (d *proxyInnerDriver) Exec(tx *types.Transaction, index int) (*types.Receipt, error) {
+func (d *proxyInnerDriver) Exec(_ *types.Transaction, _ int) (*types.Receipt, error) {
 	return &types.Receipt{Ty: types.ExecOk}, nil
 }
 

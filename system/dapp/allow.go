@@ -53,7 +53,7 @@ func (d *DriverBase) AllowIsUserDot2(execer []byte) bool {
 }
 
 // Allow default behavior: same name  or  parallel chain
-func (d *DriverBase) Allow(tx *types.Transaction, index int) error {
+func (d *DriverBase) Allow(tx *types.Transaction, _ int) error {
 	if d.AllowIsSame(tx.Execer) {
 		return nil
 	}
@@ -61,6 +61,6 @@ func (d *DriverBase) Allow(tx *types.Transaction, index int) error {
 }
 
 // IsFriend defines a isfriend function
-func (d *DriverBase) IsFriend(myexec, writekey []byte, othertx *types.Transaction) bool {
+func (d *DriverBase) IsFriend(_ []byte, _ []byte, _ *types.Transaction) bool {
 	return false
 }

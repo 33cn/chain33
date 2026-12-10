@@ -58,7 +58,7 @@ func addConfigTxFlags(cmd *cobra.Command) {
 
 }
 
-func configTx(cmd *cobra.Command, args []string) {
+func configTx(cmd *cobra.Command, _ []string) {
 	paraName, _ := cmd.Flags().GetString("paraName")
 	key, _ := cmd.Flags().GetString("config_key")
 	op, _ := cmd.Flags().GetString("operation")
@@ -99,7 +99,7 @@ func addConfigApplyFlags(cmd *cobra.Command) {
 
 }
 
-func configApply(cmd *cobra.Command, args []string) {
+func configApply(cmd *cobra.Command, _ []string) {
 	key, _ := cmd.Flags().GetString("config_key")
 	op, _ := cmd.Flags().GetString("operation")
 	opAddr, _ := cmd.Flags().GetString("value")
@@ -137,7 +137,7 @@ func addConfigApproveFlags(cmd *cobra.Command) {
 
 }
 
-func configApprove(cmd *cobra.Command, args []string) {
+func configApprove(cmd *cobra.Command, _ []string) {
 	id, _ := cmd.Flags().GetString("config_id")
 	approveID, _ := cmd.Flags().GetString("approve_id")
 
@@ -172,7 +172,7 @@ func addQueryConfigFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("key")
 }
 
-func queryConfig(cmd *cobra.Command, args []string) {
+func queryConfig(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	paraName, _ := cmd.Flags().GetString("paraName")
 	key, _ := cmd.Flags().GetString("key")
@@ -205,7 +205,7 @@ func addQueryConfigIDFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("id")
 }
 
-func queryConfigID(cmd *cobra.Command, args []string) {
+func queryConfigID(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	paraName, _ := cmd.Flags().GetString("paraName")
 	key, _ := cmd.Flags().GetString("id")
@@ -242,7 +242,7 @@ func listConfigItemflags(cmd *cobra.Command) {
 	cmd.Flags().Int32P("index", "i", -1, "index, default is -1")
 }
 
-func listConfigItem(cmd *cobra.Command, args []string) {
+func listConfigItem(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	status, _ := cmd.Flags().GetUint32("status")
 	addr, _ := cmd.Flags().GetString("addr")

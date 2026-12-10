@@ -34,7 +34,7 @@ func initTestCoins(t *testing.T) (string, *Coins) {
 	return dbDir, c.(*Coins)
 }
 
-func closeTestCoins(t *testing.T, dbDir string, c *Coins) {
+func closeTestCoins(_ *testing.T, dbDir string, c *Coins) {
 	util.CloseTestDB(dbDir, c.GetStateDB().(db.DB))
 }
 

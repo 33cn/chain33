@@ -278,9 +278,8 @@ func (c *Chain33Config) chain33CfgInit(cfg *Config) {
 		} else {
 			if c.isPara() {
 				panic("must config CoinSymbol in para chain")
-			} else {
-				c.coinSymbol = DefaultCoinsSymbol
 			}
+			c.coinSymbol = DefaultCoinsSymbol
 		}
 
 		//配置coinPrecision支持0~8, 最大8,也就是1e8
@@ -489,9 +488,8 @@ func (c *Chain33Config) S(key string, value interface{}) {
 	if strings.HasPrefix(key, "config.") {
 		if !c.isLocal() && !c.isTestPara() { //only local and test para can modify for test
 			panic("prefix config. is readonly")
-		} else {
-			tlog.Error("modify " + key + " is only for test")
 		}
+		tlog.Error("modify " + key + " is only for test")
 	}
 	c.setChainConfig(key, value)
 }

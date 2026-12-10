@@ -37,7 +37,7 @@ func NewSyncURL(url string) string {
 type syncBuilder struct{}
 
 // Build 为给定目标创建一个新的`resolver`，当调用`grpc.Dial()`时执行
-func (*syncBuilder) Build(target resolver.Target, cc resolver.ClientConn, opts resolver.BuildOptions) (resolver.Resolver, error) {
+func (*syncBuilder) Build(target resolver.Target, cc resolver.ClientConn, _ resolver.BuildOptions) (resolver.Resolver, error) {
 	r := &syncResolver{
 		cc:    cc,
 		stopC: make(chan struct{}, 1),
@@ -80,7 +80,7 @@ func (s *syncResolver) start() {
 }
 
 // ResolveNow 监视目标更新
-func (s *syncResolver) ResolveNow(rn resolver.ResolveNowOptions) {}
+func (s *syncResolver) ResolveNow(_ resolver.ResolveNowOptions) {}
 
 // Close 关闭
 func (s *syncResolver) Close() {
@@ -117,7 +117,7 @@ func (s *syncResolver) SetServiceList(key string, val int) {
 // GetServices 获取服务地址
 func (s *syncResolver) getServices() []resolver.Address {
 	addrs := make([]resolver.Address, 0, 10)
-	s.serverList.Range(func(k, v interface{}) bool {
+	s.serverList.Range(func(_, v interface{}) bool {
 		addrs = append(addrs, v.(resolver.Address))
 		return true
 	})

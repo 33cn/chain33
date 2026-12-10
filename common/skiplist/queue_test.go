@@ -132,7 +132,7 @@ func (s *scoreint) Hash() []byte {
 	return []byte(fmt.Sprint(s.data))
 }
 
-func (s *scoreint) Compare(b Scorer) int {
+func (s *scoreint) Compare(_ Scorer) int {
 	return Big
 }
 

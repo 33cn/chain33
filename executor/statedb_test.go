@@ -52,8 +52,8 @@ func testStateDBGet(t *testing.T, db dbm.KV) {
 
 func TestStateDBTxGetOld(t *testing.T) {
 	str := types.GetDefaultCfgstring()
-	new := strings.Replace(str, "Title=\"local\"", "Title=\"chain33\"", 1)
-	cfg := types.NewChain33Config(new)
+	cfgStr := strings.Replace(str, "Title=\"local\"", "Title=\"chain33\"", 1)
+	cfg := types.NewChain33Config(cfgStr)
 
 	q := queue.New("channel")
 	q.SetConfig(cfg)

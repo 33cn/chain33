@@ -38,9 +38,9 @@ func TestInit(t *testing.T) {
 
 type mockDriver struct{}
 
-func (m *mockDriver) PubKeyToAddr(pubKey []byte) string { return "" }
+func (m *mockDriver) PubKeyToAddr(_ []byte) string { return "" }
 
-func (m *mockDriver) ValidateAddr(addr string) error { return nil }
+func (m *mockDriver) ValidateAddr(_ string) error { return nil }
 
 func (m *mockDriver) GetName() string { return "mock" }
 
@@ -48,7 +48,7 @@ func (m *mockDriver) ToString([]byte) string { return "" }
 
 func (m *mockDriver) FromString(string) ([]byte, error) { return nil, nil }
 
-func (m *mockDriver) FormatAddr(addr string) string { return "" }
+func (m *mockDriver) FormatAddr(_ string) string { return "" }
 
 func Test_RegisterDriver(t *testing.T) {
 

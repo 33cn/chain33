@@ -19,6 +19,8 @@ function filterLinter() {
             --enable=unconvert \
             --enable=goimports \
             --enable=misspell \
+            --enable=unused \
+            --enable=revive \
             --exclude=underscores \
             --exclude-use-default=false \
             $LINT_DIRS 2>&1
@@ -62,6 +64,8 @@ function testLinter() {
         --enable=unconvert \
         --enable=goimports \
         --enable=misspell \
+        --enable=unused \
+        --enable=revive \
         --exclude=underscores \
         --exclude-use-default=false
 

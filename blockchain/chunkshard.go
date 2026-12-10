@@ -343,7 +343,7 @@ func calcChunkInfo(cfg *types.BlockChain, height int64) (chunkNum, start, end in
 }
 
 // genChunkRecord 生成归档索引 1:blockhash--->chunkhash 2:blockHeight--->chunkhash
-func genChunkRecord(chunk *types.ChunkInfo, bodys *types.BlockBodys) []*types.KeyValue {
+func genChunkRecord(chunk *types.ChunkInfo, _ *types.BlockBodys) []*types.KeyValue {
 	var kvs []*types.KeyValue
 	kvs = append(kvs, &types.KeyValue{Key: calcChunkNumToHash(chunk.ChunkNum), Value: types.Encode(chunk)})
 	kvs = append(kvs, &types.KeyValue{Key: calcChunkHashToNum(chunk.ChunkHash), Value: types.Encode(chunk)})

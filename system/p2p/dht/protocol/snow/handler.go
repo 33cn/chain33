@@ -1,3 +1,4 @@
+// Package snow implements the snowman protocol over the DHT.
 package snow
 
 import (

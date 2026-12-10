@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
+// Package rpc implements the gRPC and JSON-RPC servers of chain33.
 package rpc
 
 import (
@@ -124,26 +125,6 @@ func (g *Grpc) hashTopic(topic string) *subInfo {
 		return &cinfo
 	}
 	return nil
-}
-
-func (g *Grpc) listSubInfo() []*subInfo {
-	g.cachelock.Lock()
-	defer g.cachelock.Unlock()
-	var infos []*subInfo
-	for _, info := range g.subCache {
-		infos = append(infos, info)
-	}
-	return infos
-}
-
-func (g *Grpc) getSubUsers(topic string) uint32 {
-	g.cachelock.Lock()
-	defer g.cachelock.Unlock()
-	info, ok := g.subCache[topic]
-	if ok {
-		return uint32(len(info.subChan))
-	}
-	return 0
 }
 
 // NewGrpcServer new  GrpcServer object

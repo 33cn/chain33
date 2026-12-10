@@ -258,7 +258,7 @@ func TestSameTx(t *testing.T) {
 	assert.Equal(t, types.ErrTxDup, err)
 }
 
-func TestExecBlock(t *testing.T) {
+func TestExecBlock(_ *testing.T) {
 	mock33 := newMockNode()
 	defer mock33.Close()
 	cfg := mock33.GetClient().GetConfig()
@@ -315,7 +315,7 @@ func (demo *demoApp) ExecutorOrder() int64 {
 	return orderflag
 }
 
-func (demo *demoApp) Exec(tx *types.Transaction, index int) (receipt *types.Receipt, err error) {
+func (demo *demoApp) Exec(tx *types.Transaction, _ int) (receipt *types.Receipt, err error) {
 	addr := tx.From()
 	id := common.ToHex(tx.Hash())
 	values, err := demo.GetLocalDB().List(demoCalcLocalKey(addr, ""), nil, 0, 0)
@@ -352,7 +352,7 @@ func (demo *demoApp) Exec(tx *types.Transaction, index int) (receipt *types.Rece
 	return receipt, nil
 }
 
-func (demo *demoApp) ExecLocal(tx *types.Transaction, receipt *types.ReceiptData, index int) (localkv *types.LocalDBSet, err error) {
+func (demo *demoApp) ExecLocal(_ *types.Transaction, receipt *types.ReceiptData, _ int) (localkv *types.LocalDBSet, err error) {
 	localkv = &types.LocalDBSet{}
 	var count types.Int64
 	err = types.Decode(receipt.Logs[0].Log, &count)

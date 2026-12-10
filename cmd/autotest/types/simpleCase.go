@@ -41,7 +41,7 @@ func (testCase *SimpleCase) SendCommand(packID string) (PackFunc, error) {
 }
 
 // CheckResult simple case needn't check
-func (pack *SimplePack) CheckResult(handlerMap interface{}) (bCheck bool, bSuccess bool) {
+func (pack *SimplePack) CheckResult(_ interface{}) (bCheck bool, bSuccess bool) {
 
 	bCheck = true
 	bSuccess = true

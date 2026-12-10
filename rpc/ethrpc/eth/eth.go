@@ -1,3 +1,4 @@
+// Package eth implements the ethrpc eth namespace.
 package eth
 
 import (
@@ -66,7 +67,7 @@ func NewEthAPI(cfg *ctypes.Chain33Config, c queue.Client, api client.QueueProtoc
 }
 
 // GetBalance eth_getBalance  tag:"latest", "earliest" or "pending"
-func (e *ethHandler) GetBalance(address string, tag *string) (hexutil.Big, error) {
+func (e *ethHandler) GetBalance(address string, _ *string) (hexutil.Big, error) {
 	var req ctypes.ReqBalance
 	var balance hexutil.Big
 	req.AssetSymbol = e.cli.GetConfig().GetCoinSymbol()
@@ -282,7 +283,7 @@ func (e *ethHandler) Accounts() ([]string, error) {
 }
 
 // Call eth_call evm合约相关操作,合约相关信息查询
-func (e *ethHandler) Call(msg types.CallMsg, tag *string) (interface{}, error) {
+func (e *ethHandler) Call(msg types.CallMsg, _ *string) (interface{}, error) {
 	log.Debug("eth_call", "msg", msg)
 	var param rpctypes.Query4Jrpc
 	var evmResult struct {
@@ -493,7 +494,7 @@ func (e *ethHandler) Mining() (bool, error) {
 // GetTransactionCount 获取nonce
 //
 //method:eth_getTransactionCount
-func (e *ethHandler) GetTransactionCount(address, tag string) (hexutil.Uint64, error) {
+func (e *ethHandler) GetTransactionCount(address, _ string) (hexutil.Uint64, error) {
 	log.Debug("GetTransactionCount", "eth_getTransactionCount address", address)
 	exec := e.cfg.ExecName("evm")
 	execty := ctypes.LoadExecutorType(exec)
@@ -705,7 +706,7 @@ func (e *ethHandler) GetContractorAddress(from common.Address, nonce hexutil.Uin
 }
 
 // GetCode eth_getCode 获取部署合约的合约代码
-func (e *ethHandler) GetCode(addr *common.Address, tag string) (*hexutil.Bytes, error) {
+func (e *ethHandler) GetCode(addr *common.Address, _ string) (*hexutil.Bytes, error) {
 
 	exec := e.cfg.ExecName("evm")
 	log.Info("eth_GetCode", "addr", addr, "exec", exec)
@@ -764,7 +765,7 @@ type HistoryParam struct {
 }
 
 // FeeHistory eth_feeHistory feehistory
-func (e *ethHandler) FeeHistory(BlockCount, tag string, options []interface{}) (interface{}, error) {
+func (e *ethHandler) FeeHistory(BlockCount, _ string, _ []interface{}) (interface{}, error) {
 	log.Debug("eth_feeHistory", "FeeHistory blockcout", BlockCount)
 	header, err := e.cli.GetLastHeader()
 	if err != nil {
