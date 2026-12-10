@@ -76,6 +76,12 @@ func (mem *Mempool) checkExpireValid(tx *types.Transaction) bool {
 // CheckTx 初步检查并筛选交易消息
 func (mem *Mempool) checkTx(msg *queue.Message) *queue.Message {
 	tx := msg.GetData().(types.TxGroup).Tx()
+	// The signature type is not covered by the signature. Validate the sign address before
+	// anything derives or uses the sender.
+	if err := types.CheckSignAddress(tx.GetSignature()); err != nil {
+		msg.Data = err
+		return msg
+	}
 	// An over-long execer makes address.ExecAddress/ExecPubKey panic, and signature
 	// verification runs after this check, so reject it before any address is derived.
 	if len(tx.Execer) > address.MaxExecNameLength {

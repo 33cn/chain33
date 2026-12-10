@@ -59,6 +59,16 @@ func Test_RegisterDriver(t *testing.T) {
 	require.Panics(t, func() { address.RegisterDriver(address.MaxID-1, m, 0) })
 }
 
+func Test_CanPubKeyToAddr(t *testing.T) {
+	require.True(t, address.CanPubKeyToAddr(btc.NormalAddressID))
+	require.True(t, address.CanPubKeyToAddr(btc.MultiSignAddressID))
+	require.True(t, address.CanPubKeyToAddr(eth.ID))
+	// utxo registers a driver at id 3, but an outpoint is not an account address.
+	require.False(t, address.CanPubKeyToAddr(3))
+	// 4 is not registered in the test binary.
+	require.False(t, address.CanPubKeyToAddr(4))
+}
+
 func Test_LoadDriver(t *testing.T) {
 
 	_, err := address.LoadDriver(-1, 0)

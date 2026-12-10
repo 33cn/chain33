@@ -134,6 +134,27 @@ func RegisterDriver(id int32, driver Driver, enableHeight int64) {
 	}
 }
 
+// PubKeyToAddrSupporter is implemented by address drivers that can report whether they
+// support deriving an account address from a public key. Drivers that do not implement
+// it keep the legacy behavior and are treated as supported.
+type PubKeyToAddrSupporter interface {
+	SupportsPubKeyToAddr() bool
+}
+
+// CanPubKeyToAddr reports whether id names a registered address driver that can derive
+// an account address from a public key. It returns false instead of panicking for unknown
+// ids, and drivers such as the utxo outpoint driver can opt out.
+func CanPubKeyToAddr(id int32) bool {
+	d, err := LoadDriver(id, -1)
+	if err != nil {
+		return false
+	}
+	if s, ok := d.(PubKeyToAddrSupporter); ok {
+		return s.SupportsPubKeyToAddr()
+	}
+	return true
+}
+
 // MustLoadDriver 根据ID加载插件, 出错panic
 func MustLoadDriver(id int32) Driver {
 
