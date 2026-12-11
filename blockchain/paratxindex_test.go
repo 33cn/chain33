@@ -117,7 +117,7 @@ func TestParaTxIndexSaveReadDelete(t *testing.T) {
 
 // TestParaTxIndexBuilderPanic 构建器panic不能影响区块保存
 func TestParaTxIndexBuilderPanic(t *testing.T) {
-	regParaTxIndexBuilder(t, func(cfg *types.Chain33Config, detail *types.BlockDetail) ([]*types.HeightParaIndex, error) {
+	regParaTxIndexBuilder(t, func(_ *types.Chain33Config, _ *types.BlockDetail) ([]*types.HeightParaIndex, error) {
 		panic("builder boom")
 	})
 
@@ -137,7 +137,7 @@ func TestParaTxIndexBuilderPanic(t *testing.T) {
 // TestParaTxIndexOverridesBuilderHeightHash chain33必须用自己看到的height/hash覆盖builder的返回值,
 // 否则索引行会落在错误的高度上, 回滚时删除不到, 读路径也可能返回错误的区块
 func TestParaTxIndexOverridesBuilderHeightHash(t *testing.T) {
-	regParaTxIndexBuilder(t, func(cfg *types.Chain33Config, detail *types.BlockDetail) ([]*types.HeightParaIndex, error) {
+	regParaTxIndexBuilder(t, func(_ *types.Chain33Config, _ *types.BlockDetail) ([]*types.HeightParaIndex, error) {
 		return []*types.HeightParaIndex{
 			{
 				Height: 999,
@@ -306,7 +306,7 @@ func TestSaveBlockForTableIndexDelta(t *testing.T) {
 // 必须把错误返回给调用方, 并且不能写入任何索引数据
 func TestParaTxIndexBuilderErrorWritesNothing(t *testing.T) {
 	buildErr := errors.New("builder failed")
-	regParaTxIndexBuilder(t, func(cfg *types.Chain33Config, detail *types.BlockDetail) ([]*types.HeightParaIndex, error) {
+	regParaTxIndexBuilder(t, func(_ *types.Chain33Config, _ *types.BlockDetail) ([]*types.HeightParaIndex, error) {
 		return nil, buildErr
 	})
 
