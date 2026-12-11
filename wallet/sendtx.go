@@ -123,13 +123,14 @@ func (wallet *Wallet) sendTransaction(payload types.Message, execer []byte, priv
 	if err != nil {
 		return nil, err
 	}
-	fee, err := tx.GetRealFee(proper.ProperFee)
+	signID := types.EncodeSignID(int32(wallet.SignType), addressID)
+	// 手续费在签名前确定且被签名覆盖, 必须按驱动实际产出的签名长度估算。
+	fee, err := tx.GetRealFeeBySignID(signID, proper.ProperFee)
 	if err != nil {
 		return nil, err
 	}
 	tx.Fee = fee
 	tx.SetExpire(wallet.client.GetConfig(), time.Second*120)
-	signID := types.EncodeSignID(int32(wallet.SignType), addressID)
 	tx.Sign(signID, priv)
 	reply, err := wallet.sendTx(tx)
 	if err != nil {

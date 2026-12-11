@@ -186,6 +186,7 @@ ForkAccountBlacklistV2=-1
 ForkGenesisOnlyAtHeightZero=0
 ForkEthSignEnvelope=-1
 ForkEthSignEnvelopeV2=-1
+ForkCheckSignAddress=-1
 [fork.sub.coins]
 Enable=0
 

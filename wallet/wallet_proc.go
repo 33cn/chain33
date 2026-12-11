@@ -114,7 +114,9 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 	if err != nil {
 		return "", err
 	}
-	fee, err := tx.GetRealFee(proper.ProperFee)
+	// 手续费在签名前确定且被签名覆盖, 必须按驱动实际产出的签名长度估算;
+	// 固定 300 字节的预留只够 ECDSA 签名, 签名后会被 mempool 判为手续费不足。
+	fee, err := tx.GetRealFeeBySignID(signID, proper.ProperFee)
 	if err != nil {
 		return "", err
 	}

@@ -13,6 +13,22 @@ type Crypto interface {
 	Validate(msg, pub, sig []byte) error
 }
 
+// SignTyBinder is implemented by crypto drivers that only accept specific signature type
+// values. CheckSign consults it before Validate, so a driver can bind the address id
+// carried in Ty to its crypto id and reject a signature whose type was rewritten.
+type SignTyBinder interface {
+	ValidSignTy(ty int32) bool
+}
+
+// SignSizeReporter is implemented by crypto drivers that can tell, without signing
+// anything, how long the signature and public key they produce are. GetRealFee has to
+// charge a transaction before it is signed, and the fixed allowance it uses is far too
+// small for a hash-based post-quantum signature.
+type SignSizeReporter interface {
+	SignatureSize() int
+	PubkeySize() int
+}
+
 // AggregateCrypto 聚合签名
 type AggregateCrypto interface {
 	Aggregate(sigs []Signature) (Signature, error)

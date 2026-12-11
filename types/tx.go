@@ -592,6 +592,35 @@ func (tx *Transaction) GetRealFee(minFee int64) (int64, error) {
 	return realFee, nil
 }
 
+// GetRealFeeBySignID is GetRealFee for a transaction that has not been signed yet. The
+// fee is signed data, so it has to be fixed before the signature exists; the fixed 300
+// byte allowance GetRealFee adds is only enough for an ECDSA signature. A driver that
+// reports its sizes is charged for the signature it will actually produce, which keeps
+// the transaction above the mempool's own check of the same fee once signed.
+// Transactions that are already signed, and drivers that report nothing, fall back to
+// GetRealFee.
+func (tx *Transaction) GetRealFeeBySignID(signID int32, minFee int64) (int64, error) {
+	if tx.Signature != nil {
+		return tx.GetRealFee(minFee)
+	}
+	sigLen, pubLen, ok := SignSizeHint(string(tx.Execer), signID)
+	if !ok {
+		return tx.GetRealFee(minFee)
+	}
+	copytx := CloneTx(tx)
+	copytx.Signature = &Signature{
+		Ty:        signID,
+		Pubkey:    make([]byte, pubLen),
+		Signature: make([]byte, sigLen),
+	}
+	txSize := Size(copytx)
+	FreeTx(copytx)
+	if txSize > MaxTxSize {
+		return 0, ErrTxMsgSizeTooBig
+	}
+	return int64(txSize/1000+1) * minFee, nil
+}
+
 // SetRealFee 设置交易真实费用
 func (tx *Transaction) SetRealFee(minFee int64) error {
 	if tx.Fee == 0 {
