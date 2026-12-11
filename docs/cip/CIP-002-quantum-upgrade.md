@@ -11,7 +11,7 @@
 | 适用对象 | Chain33 框架及其账户模型平行链（兼容 EVM） |
 | 参考实现 | [EthLib leanSPHINCS 规范（PR #152）](https://github.com/ethereum/EthLib/pull/152)、[leanVM](https://github.com/leanEthereum/leanVM)、[SPHINCS-](https://github.com/nconsigny/SPHINCS-)；Dilithium 测试网原型见 [chain33 quantum 分支](https://github.com/andyYuanFZM/chain33/tree/quantum) |
 
-> **一句话结论**：比特币用“新输出类型 + 旧签名日落”把迁移压力交给市场；以太坊用“账户抽象 + 哈希签名（leanSPHINCS 系）”把迁移拆成多年工程；**本提案建议 Chain33 只保留一个后量子签名算法：以太坊版 leanSPHINCS（leanSPHINCS-layered，Keccak-256，公钥 32 B、私钥 32 B 种子、签名 7,740 B）**。它与 EIP-8141 的 `LEANSPHINCS_VERIFIER` 字节布局一致，便于和以太坊生态互操作；代价是它不是 NIST FIPS 205 标准、规范仍是 Draft、实现尚不成熟（见 4.1、4.10）。主网前仍要修地址强度与签名类型绑定两个硬问题，再按“双栈共存 → 预登记 → 分阶段日落 → 救援/快照兜底”推进。
+> **一句话结论**：比特币用“新输出类型 + 旧签名日落”把迁移压力交给市场；以太坊用“账户抽象 + 哈希签名（leanSPHINCS 系）”把迁移拆成多年工程；**本提案建议 Chain33 只保留一个后量子签名算法：以太坊版 leanSPHINCS（leanSPHINCS-layered，Keccak-256，公钥 32 B、私钥 32 B 种子、签名 7,740 B）**。它与 EIP-8141 的 `LEANSPHINCS_VERIFIER` 字节布局一致，可复用同一套验证器；代价是它不是 NIST FIPS 205 标准、规范仍是 Draft、实现尚不成熟（见 4.1、4.10）。主网前仍要修地址强度与签名类型绑定两个硬问题，再按“双栈共存 → 预登记 → 分阶段日落 → 救援/快照兜底”推进。
 
 ---
 
@@ -19,8 +19,8 @@
 
 1. **比特币**：BIP-360 的 P2MR（`bc1z`）只解决“公钥长期暴露”，不引入后量子签名；BIP-361 再用“+3 年禁止转入旧地址、+5 年旧签名加救援约束”的日落时间表逼生态迁移。核心是**软分叉、可选、不强制换地址**，代价是短期暴露仍未解决。
 2. **以太坊**：把量子迁移拆成四块（共识 BLS、DA 的 KZG、EOA 的 ECDSA、应用层 ZK）。执行层用 EIP-8141/账户抽象 + **leanSPHINCS 哈希签名**让用户“换签名不换账户”；共识层因 BLS 聚合架构必须另起 leanXMSS + leanVM 工程，目标 2029 年完成核心 L1。
-3. **Chain33**：账户签名建议只采用 **leanSPHINCS-layered（以太坊版，Keccak-256）**：公钥 32 B、私钥 32 B 种子、签名 7,740 B。**单一算法**，不保留 Dilithium / FIPS 205 SLH-DSA / 混合签名。使用账户签名的共识（出块/验证）与账户签名走**同一个可插拔 crypto 驱动**（`signType` 配置 + `EncodeSignID` 路由）；自带验证人密钥的共识按该共识轮换。两条线都**不需要 leanXMSS/leanVM 那套聚合工程**。测试网的 Dilithium 原型只保留为参考实现与基准对照，不再作为主网算法。
-4. **升级前保护资产**：唯一真正的保护是**现在就把资产转到后量子地址，或至少完成“旧地址 → 后量子公钥”的预登记**；只转到新的 ECDSA 地址、等主网升级、或把币留在已暴露公钥的旧地址，都不构成保护。个人、交易所、节点、基金会的动作清单见第 5 节。
+3. **Chain33**：账户签名建议只采用 **leanSPHINCS-layered（以太坊版，Keccak-256）**：公钥 32 B、私钥 32 B 种子、签名 7,740 B。**单一算法**，不保留 Dilithium / FIPS 205 SLH-DSA / 混合签名。使用账户签名的共识（出块/验证）与账户签名走**同一个可插拔 crypto 驱动**（`signType` 配置 + `EncodeSignID` 路由）；自带验证人密钥的共识按该共识轮换。这些**不需要 leanXMSS/leanVM 那套聚合工程**，但 ticket、para/paracross、rollup 等插件共识仍有硬编码的签名/VRF/BLS 链路，要按 4.11 单独排期。测试网的 Dilithium 原型只保留为参考实现与基准对照，不再作为主网算法。
+4. **升级前保护资产**：唯一真正的保护是**现在就把资产转到后量子地址**；来不及搬的，必须在预期 Q-day 之前完成“旧地址 → 后量子公钥”的预登记，且预登记窗口要在那之前关闭。预登记**不是花费锁**：P3 之前旧密钥仍能花掉余额，它保住的是日落后的迁移/救援权。只转到新的 ECDSA 地址、等主网升级、或把币留在已暴露公钥的旧地址，都不构成保护。个人、交易所、节点、基金会的动作清单见第 5 节。
 
 ---
 
@@ -59,16 +59,17 @@
 
 Chain33 的结构不同：
 
-1. **出块签名由可插拔 crypto 驱动验证**：使用账户签名的共识（solo、ticket 等）通过 [`types.CheckSign`](../../types/block.go) 按 `Signature.Ty` 路由，与用户交易走完全相同的代码路径；
+1. **出块签名由可插拔 crypto 驱动验证**：使用账户签名的共识（如 solo）通过 [`types.CheckSign`](../../types/block.go) 按 `Signature.Ty` 路由，与用户交易走完全相同的代码路径；ticket 的区块签名也走 `CheckSign`，但矿工交易与 VRF 另有硬编码（4.11.2）；
 2. **算法可配置**：`[exec] signType`（当前 `secp256k1`）和 crypto 插件的 `EnableTypes/EnableHeight`（[`common/crypto`](../../common/crypto/crypto.go)）已经是现成的切换开关；
-3. **不依赖 BLS 聚合**：Chain33 没有“把几十万验证人签名压成一个聚合签名”的共识骨架；验证人规模、出块间隔、区块签名体积由具体链的共识参数决定。采用自带验证人密钥的共识（如 Tendermint/ed25519）时，验证人密钥按该共识体系单独轮换；不采用账户签名的共识则不受 `Ty` 路由影响。
+3. **框架层不依赖 BLS 聚合，但插件生态里有**：上游 chain33 本体没有“把几十万验证人签名压成一个聚合签名”的共识骨架；验证人规模、出块间隔、区块签名体积由具体链的共识参数决定。但 `33cn/plugin` 里的 para/paracross（`plugin/consensus/para/parablssign.go` 用 `crypto.Load("bls", -1)`）、rollup（`plugin/consensus/rollup/validator.go`）、qbft/tendermint（`AuthBLS = 259`）都使用 BLS 聚合签名。这些链路不能靠“换 crypto 驱动”迁移，必须单列（见 4.11）。
 
 因此，Chain33 的迁移工作量是**按共识类型分支**的，而不是以太坊那种“整个共识层重建”：
 
 - 账户签名 + 依赖账户签名的共识：走同一套预登记/日落，一次升级覆盖两层；
-- 自带验证人密钥的共识：按该共识的密钥体系做轮换，不需要 BLS 聚合工程。
+- 自带验证人密钥、但签名路径可插拔的共识：按该共识的密钥体系做轮换；
+- 把签名/VRF/BLS 硬编码进共识的（ticket 的 VRF、para/paracross/rollup 的 BLS）：需要改共识代码，不是配置动作（4.11）。
 
-结论：Chain33 不需要 leanXMSS/leanVM 那套聚合工程，但也**不能笼统说“所有共识层都没有量子问题”**——具体链要按自己的共识类型列出验证人密钥清单，分别迁移。本提案第 4 节的预登记机制对账户型验证人同样适用。
+结论：Chain33 不需要 leanXMSS/leanVM 那套聚合工程，但**不能笼统说“Chain33 不依赖 BLS”**，也不能说“共识层只需轮换密钥”——具体链要先列出自己的共识类型、验证人密钥清单和硬编码签名点，再判断是配置动作还是代码改动。本提案第 4 节的预登记机制对账户型验证人同样适用。
 
 ---
 
@@ -158,7 +159,7 @@ Chain33 的结构不同：
 - 公私钥极小（32 B 公钥、32 B 种子），签名 7,740 B；EIP-8141 协议验签 13,200 gas，纯 EVM verifier 约 82K gas，靠 EIP-8288 链下聚合压成本；
 - 配合 **EIP-8141（Frame Transactions）** 的签名敏捷框架，账户可以自行声明验证逻辑，“换签名不换账户”。
 
-leanSPHINCS 本身不是 NIST 标准；它是以太坊在 Keccak-256 上实现的 SLH-DSA 变体（7,740 B 签名、32 B 公钥、固定 32 B 消息）。NIST 的标准化同族是 **FIPS 205 SLH-DSA**（SHA2/SHAKE，128s 签名 7,856 B），两者同族但非同一参数集。**本提案选择 leanSPHINCS，以换取与以太坊 EIP-8141 的字节级互操作；这不等同于 FIPS 205 合规（见 4.1、4.10）。**
+leanSPHINCS 本身不是 NIST 标准；它是以太坊在 Keccak-256 上实现的 SLH-DSA 变体（7,740 B 签名、32 B 公钥、固定 32 B 消息）。NIST 的标准化同族是 **FIPS 205 SLH-DSA**（SHA2/SHAKE，128s 签名 7,856 B），两者同族但非同一参数集。**本提案选择 leanSPHINCS，以换取与以太坊 EIP-8141 的验证器布局一致与工具链复用；这不等同于 FIPS 205 合规，也不是交易级跨链互操作（见 4.1、4.10）。**
 
 ### 3.3 共识层：leanXMSS + leanVM（Chain33 不需要对应物）
 
@@ -215,7 +216,7 @@ leanSPHINCS 本身不是 NIST 标准；它是以太坊在 Keccak-256 上实现�
 **为什么只留一个算法**
 
 1. **减少双栈成本**：地址、钱包、审计、测试矩阵只维护一套；不会出现“两个 PQ 地址格式、两套 KAT、两套费率”。
-2. **以太坊互操作**：EIP-8141 的 `LEANSPHINCS_VERIFIER` 输入就是 `key(32) ‖ msg(32) ‖ signature(7,740)`，共 7,804 B；采用同一布局后，签名可以跨链互验（前提是 `msg` 构造一致，见 4.10）。
+2. **与以太坊验证器布局对齐**：EIP-8141 的 `LEANSPHINCS_VERIFIER` 输入就是 `key(32) ‖ msg(32) ‖ signature(7,740)`，共 7,804 B；采用同一布局后，**同一个 verifier 可以验证两边的签名**，但两边 `msg` 构造不同（见 4.10），交易级跨链互验做不到。
 3. **密钥最小**：32 B 种子、32 B 公钥，和现有 secp256k1 私钥/压缩公钥同量级；Dilithium 的 2.5 KB 私钥是钱包基础设施的倒退。
 4. **纯哈希**：只依赖 Keccak-256，Shor 免疫，Grover 只有平方加速。
 
@@ -228,9 +229,19 @@ leanSPHINCS 本身不是 NIST 标准；它是以太坊在 Keccak-256 上实现�
 - **keygen/sign 成本**：keygen 约 231k 次 Keccak 调用（Python 约 0.9 s），签名约 1 s；移动端/硬件钱包要缓存顶层树或做优化。
 - **签名 7,740 B**：区块/带宽/存储代价见 4.9。
 
-**结论**：本提案接受上述 tradeoff，用“单一算法 + 以太坊字节布局”换“更小的密钥、更简单的地址体系、与以太坊互操作”。主网上线前必须固定 EthLib 规范 commit、做跨实现 KAT、第三方审计，并准备 leanSPHINCS 被攻破时的紧急迁移预案。
+**结论**：本提案接受上述 tradeoff，用“单一算法 + 以太坊验证器布局”换“更小的密钥、更简单的地址体系、可复用以太坊工具链”。主网上线前必须固定 EthLib 规范 commit、做跨实现 KAT、第三方审计，并准备 leanSPHINCS 被攻破时的紧急迁移预案。
 
 **测试网 Dilithium 原型的处置**：保留为性能基准与参考实现，主网不激活 crypto ID 261；测试网可重置。
+
+**选型前提与 go/no-go（主网前必须满足）**
+
+本提案押注的是以太坊 lean 路线：能拿到的实际收益是**验证器输入布局与 EIP-8141 一致**（可复用验证器、工具链和 KAT），**不是交易级跨链互操作**——两边 `msg` 构造不同（4.10.1），签名不能直接跨链重放。因此主网前设三道门槛：
+
+1. **规范冻结**：EthLib/leanVM 的 leanSPHINCS 规范固定到不可再变的 commit，KAT 可复现；
+2. **双实现 + 审计**：至少两个独立实现在 KAT 上逐字节一致（如 leanVM Go bindings、SPHINCS- EVM verifier、本仓 Go 实现），且其中至少一个通过第三方审计；
+3. **布局稳定**：EIP-8141/EIP-8288 的 `key‖msg‖sig` 输入布局与 `msg` 构造不再有 breaking change。
+
+任一条在 P1 前不满足就触发 no-go，另开 CIP 换算法。**体积上最直接的替代是 FIPS 205 SLH-DSA-128s**：公钥同为 32 B、签名 7,856 B（只比 leanSPHINCS 大 116 B / 约 1.5%），代价是放弃以太坊布局、改用 SHA2/SHAKE；地址的 `algoID` 和 crypto ID 已为切换留位，但仍坚持“单一算法”，不做双算法并存。若 leanSPHINCS 在运行期出现可信伪造或实现高危漏洞，按 4.6 紧急条款停用新 PQ 交易并迁移到新算法/新地址版本。
 
 ### 4.2 设计原则
 
@@ -238,7 +249,7 @@ leanSPHINCS 本身不是 NIST 标准；它是以太坊在 Keccak-256 上实现�
 2. **双栈长期共存，但旧签名有明确日落**；没有日落的“共存”等于永远不迁移。
 3. **算法敏捷 + 地址版本化**：新算法用新 crypto ID、新地址版本，绝不改旧地址含义。
 4. **先修安全，再上主网**：地址强度、签名类型绑定两项不过关，不上主网。
-5. **共识与账户按类型分支**：账户型共识与用户账户走同一条迁移路径；自带验证人密钥的共识按该共识单独轮换，不引入 BLS 聚合工程。
+5. **共识与账户按类型分支**：账户型共识与用户账户走同一条迁移路径；自带验证人密钥的共识按该共识单独轮换，不照搬以太坊的 leanXMSS+leanVM 聚合工程；已有 BLS 聚合链路按 4.11 单列。
 6. **资产不因升级而丢失**：预登记、救援窗口、快照、治理多签，至少有一条路。
 7. **公开时间表和可验证快照**：所有截止高度、快照、迁移合约地址都要签名公告。
 
@@ -247,13 +258,13 @@ leanSPHINCS 本身不是 NIST 标准；它是以太坊在 Keccak-256 上实现�
 | 层 | 现状 | CIP-002 目标 | 是否硬分叉 |
 |---|---|---|---|
 | 账户签名算法 | secp256k1（ECDSA） | **leanSPHINCS-layered（唯一算法），crypto ID 262**；不设 263/264，不保留第二算法 | 是（新类型激活） |
-| 共识/出块签名 | 视共识类型：账户签名或独立验证人密钥 | **账户型共识**随账户迁到 PQ 地址；**独立验证人密钥**按该共识轮换；均不需要 BLS 聚合工程 | 视共识类型 |
+| 共识/出块签名 | 视共识类型：账户签名或独立验证人密钥 | **账户型共识**随账户迁到 PQ 地址；**可插拔的验证人密钥**按该共识轮换；**BLS 聚合链路**（para/paracross、rollup、qbft/tendermint）单列迁移（4.11.3） | 视共识类型 |
 | 地址 | RIPEMD160/keccak，20 B | **地址 ID 5（需确认未被占用），版本 9，32 字节 Keccak 哈希 + 算法 ID + 4 字节 checksum** | 是 |
 | 交易签名 | `Ty = (addressID << 12) \| cryptoID`，`Ty` 不参与签名 | PQ 交易强制 canonical `Ty`，并把 `Ty`/`chainID` 纳入 32 B `msg`；旧交易保持兼容 | 是（仅新类型） |
 | 钱包 | `-p <id>` 推导签名算法 | BIP39 → HKDF → **32 B 种子**；CLI/RPC/SDK 全套；缓存公钥/顶层树 | 否（客户端） |
 | EVM | ECDSA `ecrecover` | 新增 `PQVERIFY` 预编译（输入 7,804 B，与 EIP-8141 布局一致） | 是（新预编译） |
-| 手续费/mempool | 按字节 `size/1000+1` 计费；MaxTxSize 100 KB | 7.7 KB 交易默认计 8 段最低费；PQ 折扣/单账户上限按治理定 | 是/参数 |
-| 区块容量 | MaxBlockSize 20 MB；maxTxNumber 10,000 | 7.7 KB/笔 → 20 MB 满块约 2,500 笔；按字节约为 ECDSA 的 1/40，按 `maxTxNumber` 计容量降约 4×；见 4.9 | 参数 |
+| 手续费/mempool | 按字节 `size/1000+1` 计费；MaxTxSize 100 KB | 约 8 KB 交易按 `size/1000+1` 计 **9 段**最低费；钱包必须先按签名类型预估长度（4.11.5）；PQ 折扣/单账户上限按治理定 | 是/参数 |
+| 区块容量 | MaxBlockSize 20 MB；maxTxNumber 默认 10,000（目标链可能不同） | 7.7 KB/笔 → 20 MB 按字节约 2,500 笔；`maxTxNumber=10,000` 时笔数降约 4×，比特元现网 `maxTxNumber=1,500` 时笔数不变、字节放大 40×；见 4.9、4.11.1 | 参数 |
 | 索引/浏览器 | 主要识别 `0x`/`1...` | 识别 PQ 地址、算法 ID、迁移状态 | 否（服务） |
 
 #### 4.3.1 签名与地址编码
@@ -339,14 +350,14 @@ BIP39 助记词 → PBKDF2-HMAC-SHA512 → root secret
 | [`wallet/wallet_proc.go`](../../wallet/wallet_proc.go) | `-t/-p` 通过 `CryptoID()` 选择算法；HKDF 派生 32 B 种子；缓存公钥 | 兼容现有 CLI |
 | `system/crypto/init` + 构建脚本 | 把新插件编进节点/钱包 | 主网节点必须带该插件 |
 | 新 `pq` 系统执行器 | `Enroll` / `Migrate` / `Rotate` | 需要状态存储与权限设计 |
-| [`system/mempool`](../../system/mempool) + `types/tx.go` | PQ 交易费率、单账户上限、大交易准入 | 7.7 KB 交易默认计 8 段费 |
+| [`system/mempool`](../../system/mempool) + `types/tx.go` | PQ 交易费率、单账户上限、大交易准入 | 约 8 KB 交易计 9 段费；钱包 `GetRealFee` 需按签名类型预估长度（4.11.5） |
 | EVM 插件（独立仓库） | `PQVERIFY` 预编译（输入 7,804 B） | 合约钱包/桥/订单系统使用 |
 
 **实现分期建议**
 
 - **阶段 A**：`leansphincs` crypto 驱动 + v2 地址 + `Ty` 绑定 + 钱包 32 B 种子。改动面最小、收益明确，不依赖 `PQVERIFY`、预登记或日落。
 - **阶段 B**：`PQVERIFY` 预编译 + `pq` 系统执行器的 Enroll/Migrate/Rotate + 日落/救援。
-- **独立修复**：`Ty` 重贴是既有设计问题，与量子无关；建议单独开 security issue/PR，先于 PQ 主网修复，不阻塞阶段 A。
+- **独立修复**：`Ty` 重贴是既有设计问题，与量子无关；第一层加固已由 #1430 合入（拒绝未知 address ID、`CheckSign` recover panic、mempool 入口前置校验），PQ canonical `Ty` 绑定随 #1433 落地；旧类型之间的重贴面仍需单独评估，不阻塞阶段 A。
 
 ### 4.4 上主网前必须修掉的两个硬问题
 
@@ -384,8 +395,10 @@ func (tx *Transaction) From() string {
 这意味着：
 
 - 新 PQ 类型如果不在验签层强制 canonical `Ty`，攻击者可以把“PQ 地址发出的交易”重贴成同一公钥派生出的其他地址；
-- 交易体（收款方、金额、执行器参数）仍被签名保护，攻击者改不了，所以问题不是“直接改收款地址”，而是**发送方身份错位**：执行器/合约按 `tx.From()` 扣款或授权时，可能扣到另一个派生地址，或把权限判给错误主体；若该地址有余额、Token 或权限，最坏可造成资金损失；
+- 交易体（收款方、金额、执行器参数）仍被签名保护，攻击者改不了，所以问题不是“直接改收款地址”，而是**发送方身份错位**：执行器/合约按 `tx.From()` 扣款或授权时，可能扣到同一把私钥派生出的另一个地址，或把权限判给错误主体。影响主要是身份/语义错位，需要逐执行器核对；因为交易体不能改、`tx.Hash()` 又会清空 Signature 且 mempool 按哈希去重，攻击者拿不到直接收益，“最坏造成资金损失”不是已证实的路径，不能夸大；
 - 这不是 PQ 独有的问题，旧类型之间（如 btc normal ↔ btcMultiSign）理论上也有同样的重贴面，建议单独做一次安全评审，按执行器逐一评估影响。
+
+**现状（2026-12）**：#1430 已合入第一层加固——`CheckSign` 对未知 address ID 返回失败并 recover panic，mempool 入口在派生发送方之前调用 `CheckSignAddress`；但 `CheckSignAddress` 只拒绝“无法派生地址”的 ID，**同一 crypto ID 下多个合法 address ID 之间**（btc normal ↔ btcMultiSign）仍可重贴。PQ 新类型由 #1433 强制 canonical `Ty == EncodeSignID(262, 5)`，并在签名域里绑定 `Ty`。
 
 修复建议：
 
@@ -399,9 +412,9 @@ func (tx *Transaction) From() string {
 - **多签/门限**：现有 multisig 若基于 ECDSA，需要 leanSPHINCS 多签；本提案不设 ECDSA+PQ 混合多签；
 - **EVM 预编译**：给合约提供 `PQVERIFY`，否则合约钱包、跨链桥、订单系统无法在链上验证 PQ 签名；
 - **验签性能**：leanSPHINCS 验签以 Keccak 为主（EVM 约 82K gas、515 次 Keccak-f[1600]）；区块 1000 笔 PQ 交易的验签总耗时要实测，必要时并行验签（现有 `verifyTxsSignature` 已多 goroutine，确认 CPU 核数扩展性）；
-- **区块容量**：7.7 KB/笔签名下，20 MB 区块的笔数上限约 2,500（vs ECDSA 理论上万），按实际 TPS 需求评估 `maxTxNumber` 与出块间隔调整。
+- **区块容量**：7.7 KB/笔签名下，20 MB 区块按字节的笔数上限约 2,500（vs ECDSA 理论上万）；但最终笔数还受目标链 `maxTxNumber` 限制，**要按目标链实际配置单独算**（4.9.1、4.11.1），不要套用默认 10,000。
 
-> 注：`Ty` 重贴是既有设计问题，与 PQ 无关；建议单独开 security issue/PR，不要和 leanSPHINCS 实现绑在一个 PR 里。本提案的新类型会强制 canonical `Ty`，但旧类型的重贴面仍需独立评估。
+> 注：`Ty` 重贴是既有设计问题，与 PQ 无关。第一层加固已由 #1430 单独合入；本提案的新类型会强制 canonical `Ty`，旧类型的重贴面仍需独立评估，不要和 leanSPHINCS 主网绑定。
 
 ### 4.5 迁移路线：双栈 → 预登记 → 日落 → 兜底
 
@@ -411,11 +424,11 @@ func (tx *Transaction) From() string {
 |---|---|---|---|---|
 | **P0 准备** | 现在 – H0 | 测试网实现 leanSPHINCS 插件 + v2 地址 + `Ty` 绑定；审计；钱包/交易所联调；公开演练 | 生成 PQ 地址、小额试转、备份 | 不上主网；测试网可重置 |
 | **P1 双栈** | H0 起 | 激活 leanSPHINCS-layered、pq-v2 地址、`pq` 系统执行器；旧 ECDSA 仍可用；**账户型验证人可开始迁移出块账户** | 迁移资产；可做**预登记**；交易所支持 PQ 提币 | 双栈共存；限额/监控；保留回滚 |
-| **P2 迁移激励** | H0 + 12 个月 | PQ 交易费率优惠；新转入旧地址给出强提醒/限制（可选）；交易所截止日公告 | 完成迁移或预登记 | 不关闭预登记；不立即冻结 |
-| **P3 旧签名日落** | H0 + 24–36 个月 | `ForkQuantumSunset`：拒绝旧椭圆曲线签名的新交易（按治理清单，含 secp256k1/ed25519/sm2）；预登记在 P3 前 3 个月截止；已登记地址可用 PQ 救援；**账户型验证人完成出块账户迁移；独立验证人密钥完成轮换** | 迁移/救援；未登记地址进入治理救援流程 | 救援窗口、治理多签、法律评估 |
+| **P2 迁移激励** | H0 + 12 个月 | PQ 交易费率优惠；新转入旧地址给出强提醒/限制（可选）；交易所截止日公告 | 完成迁移或预登记 | 预登记仍开放（直到 Q-day 前关闭）；不立即冻结 |
+| **P3 旧签名日落** | H0 + 24–36 个月 | `ForkQuantumSunset`：拒绝旧椭圆曲线签名的新交易（按治理清单，含 secp256k1/ed25519/sm2）；预登记已在预期 Q-day 前关闭，最晚不晚于 P3；已登记地址可用 PQ 救援；**账户型验证人完成出块账户迁移；ticket/BLS 等硬编码链路按 4.11 完成改造** | 迁移/救援；未登记地址进入治理救援流程 | 救援窗口、治理多签、法律评估 |
 | **兜底** | 任意 | 若 CRQC 提前或共识无法达成：按快照启动 PQ 新链/兑付 | 按公告领取 | 只作为最后手段；合约状态难迁移 |
 
-> 时间是相对值，具体高度由治理提案确定。**不要在没有测试网演练和交易所确认的情况下定死主网高度。** 预登记窗口应尽量开到 P3 前 3 个月，而不是提前一年关闭——早关没有安全收益，只会减少受保护的人。
+> 时间是相对值，具体高度由治理提案确定。**不要在没有测试网演练和交易所确认的情况下定死主网高度。** 预登记窗口必须在**预期 Q-day 之前硬关闭**，不是等到 P3：Q-day 之后旧密钥已被攻破，晚关只会让攻击者有机会抢先登记或轮换（4.5.2）。关闭时间由治理按威胁情报决定，关闭后只保留已登记地址的迁移通道。
 
 #### 4.5.2 预登记（Enrollment）：给“来不及搬”的人一条命
 
@@ -431,13 +444,14 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 
 规则：
 
-1. **只能由旧地址签名发起**，在 ECDSA 还安全时完成；
-2. 一旦写入，**不可被旧密钥单方面修改**；轮换需要“旧密钥 + 新 PQ 密钥”双签；
-3. 旧地址被量子攻破后，攻击者不能用旧密钥覆盖登记（因为修改需要 PQ 签名）；
-4. 日落后，已登记地址可由 PQ 密钥发起 `Migrate`，把原生币/已知 Token 转到 PQ 地址（Token 需要 Token 执行器配合，不能只靠一个通用执行器）；
-5. 未登记地址在日落后冻结，进入治理救援（多签 + 时间锁 + 公开清单），不承诺一定救回。
+1. **只能由旧地址签名发起**，且必须在**预期 Q-day 之前**完成；窗口在 Q-day 前硬关闭，之后不再接受新的首次登记。
+2. 首次写入 **first-wins，不可覆盖**；已登记项只能由**当前登记的 PQ 密钥**发起 `Rotate`，旧 ECDSA 密钥只参与首次登记。这样 Q-day 后攻击者即使拿到旧私钥，也只能抢登尚未登记的地址，不能替换已登记项。
+3. 旧地址被量子攻破后，攻击者不能用旧密钥覆盖或轮换已登记项（覆盖/轮换都需要已登记 PQ 私钥）。
+4. **预登记不是花费锁**：P3 之前旧密钥仍然能花掉余额，攻击者拿到旧私钥也能盗取；预登记保住的是日落后的迁移/救援权，不阻止盗取。
+5. 日落后，已登记地址可由 PQ 密钥发起 `Migrate`，把原生币/已知 Token 转到 PQ 地址（Token 需要 Token 执行器配合，不能只靠一个通用执行器）；
+6. 未登记地址在日落后冻结，进入治理救援（多签 + 时间锁 + 公开清单），不承诺一定救回；Q-day 之后才处理的地址无法与攻击者区分，只能走同一套治理流程。
 
-这相当于给每个地址发一张“量子保险单”：**登记不需要马上搬币，但必须在 Q-day 前登记。** 32 B 的 leanSPHINCS 公钥让预登记交易本身只有几十字节，不构成链上负担。
+这相当于给每个地址发一张“量子保险单”：**登记不需要马上搬币，但必须在 Q-day 前登记——而且它只保日落后的迁移权，不保 Q-day 到日落这段窗口。** 32 B 的 leanSPHINCS 公钥让预登记交易本身只有几十字节，不构成链上负担。
 
 #### 4.5.3 日落与救援
 
@@ -445,7 +459,7 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 - **救援窗口**：建议至少 6–12 个月，期间 PQ 密钥可迁移；窗口结束后未登记余额进入“冻结/治理”状态；
 - **治理救援**：多签 + 时间锁 + 公开地址清单 + 法律意见；只对能提供历史控制证明（如早期签名消息、交易所 KYC、继承文件）的案例开放；
 - **合约资产**：通用救援不适用于合约内部状态；dApp 必须自行迁移/兑付，用户应提前撤出流动性；
-- **验证人**：账户型共识在 P3 前完成出块账户迁移；自带验证人密钥的共识按该共识完成密钥轮换；两者都是运营/配置动作，不需要 BLS 聚合工程（1.3 节）。
+- **验证人**：账户型共识在 P3 前完成出块账户迁移（运营动作）；自带验证人密钥、签名路径可插拔的共识按该共识完成密钥轮换。ticket 的 VRF、para/paracross/rollup 的 BLS 是硬编码链路，需要代码改造，不能按配置动作处理（4.11）。
 
 #### 4.5.4 备选方案与取舍
 
@@ -475,7 +489,7 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 | CLI/SDK | `account create -t 5`、`wallet sign -p 5`、`pq enroll/migrate` | 与钱包一致；错误码清晰 |
 | RPC/索引/浏览器 | 识别 `Ty`、算法 ID、PQ 地址、迁移状态 | 不把 PQ 地址当非法地址 |
 | 交易所/托管 | PQ 充值地址、提币、冷热钱包迁移、储备证明 | 至少 2 家完成联调后再定 H0 |
-| 验证人 | 升级节点；**账户型共识迁出块账户，独立验证人密钥按共识轮换**；监控区块签名体积 | 出块/传播不退化 |
+| 验证人 | 升级节点；**账户型共识迁出块账户，独立验证人密钥按共识轮换；ticket 迁矿工签名/VRF/票绑定；para/paracross/rollup 等 BLS 链路单列迁移（4.11）**；监控区块签名体积 | 出块/传播不退化；ticket 能连续出块 |
 | dApp/合约 | 迁移合约；接入 `PQVERIFY`；公告用户撤资 | 迁移前后状态可对账 |
 | Token 发行方 | 快照/兑付/迁移方案 | 持币人可验证 |
 | 跨链桥 | 两端签名方案升级；暂停/恢复流程 | 不因单端升级丢币 |
@@ -495,7 +509,9 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 - 单测：地址编解码、checksum、`EncodeSignID`/`ExtractAddressID`、`CheckSign`；
 - 集成：testnode 上创建 PQ 账户、转账、Token、EVM 调用、多签、交易组；
 - 恶意用例：改 `Ty`、改 `chainID`、截断签名、重放、跨地址类型重贴；
-- 共识：激活高度前后区块重放一致；旧节点分叉检测；**账户型验证人 PQ 出块账户 + 独立验证人密钥轮换的全周期演练**。
+- 共识：激活高度前后区块重放一致；旧节点分叉检测；**账户型验证人 PQ 出块账户 + 独立验证人密钥轮换的全周期演练**；
+- 费率/入口：PQ 交易按实际签名长度计费，能通过节点 `CheckSign`/mempool 检查（不出现 `ErrTxFeeTooLow`）；PQ 地址调用 EVM 时要么按映射规则正常执行，要么返回明确错误，不能 panic；
+- 目标链基线：按目标链的 `maxTxNumber`、`poolCacheSize`、`disableLtBlock`、出块间隔跑满块演练（4.11.1）。
 
 **性能/运维**：
 
@@ -510,7 +526,8 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 2. 测试网连续 30 天无共识故障；
 3. 至少 2 家交易所 + 2 家钱包完成联调；
 4. 迁移演练覆盖 10 万地址、成功率 > 99.9%；
-5. 治理提案通过，激活高度提前 90 天公告。
+5. 治理提案通过，激活高度提前 90 天公告；
+6. 4.1 的 go/no-go 三道门槛全部满足（规范冻结、双实现 + 审计、布局稳定）。
 
 ### 4.9 区块体积：7,740 B 签名的代价与优化路径
 
@@ -521,13 +538,15 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 | 单笔签名 | 约 71 B | **7,740 B** | 约 109× |
 | 单笔交易（含 body/pubkey） | 约 200 B | **约 8.0 KB** | 约 40× |
 | 1,000 笔交易 | 约 200 KB | **约 8.0 MB** | 约 40× |
-| 20 MB 满块笔数 | 受 `maxTxNumber=10,000` 限制 | **约 2,500 笔** | 容量降约 4× |
-| 10 TPS 日增 | 约 170 MB | **约 6.9 GB** | 年增约 2.5 TB |
+| 20 MB 按字节满块 | 约 100,000 笔 | **约 2,500 笔** | 字节放大 40×；实际还受 `maxTxNumber` 限制 |
+| 满块（`maxTxNumber=10,000`，上游默认） | 10,000 笔 | **约 2,500 笔** | 取字节上限；笔数降约 4× |
+| 满块（`maxTxNumber=1,500`，比特元现网） | 1,500 笔 | **1,500 笔** | 笔数不变，块约 12 MB |
+| 10 TPS 日增 | 约 170 MB | **约 6.9 GB** | PQ 年增约 2.5 TB；170 MB 是 ECDSA 基线，别混用 |
 | 100 TPS 日增 | 约 1.7 GB | **约 69 GB** | 年增约 25 TB |
-| 10 TPS 带宽 | 约 2 KB/s | **约 80 KB/s** | 每 10s 块约 800 KB |
+| 10 TPS 带宽 | 约 2 KB/s | **约 80 KB/s** | 每 10s 块约 800 KB（默认配置） |
 | 100 TPS 带宽 | 约 20 KB/s | **约 800 KB/s** | 每 10s 块约 8 MB |
 
-结论：**真正的问题不是“20 MB 装不下”，而是“每个经济动作 8 KB”**。20 MB 上限（[`types/config.go`](../../types/config.go)、[`system/consensus/base.go`](../../system/consensus/base.go)）在 10–50 TPS 下并不紧；紧的是平均带宽、存储和手续费。因此优化目标是**摊薄每笔签名**，不是简单调大区块上限。下表按 10s 出块估算，实际以目标链主网出块间隔为准。
+结论：**真正的问题不是“20 MB 装不下”，而是“每个经济动作 8 KB”**。20 MB 上限（[`types/config.go`](../../types/config.go)、[`system/consensus/base.go`](../../system/consensus/base.go)）在 10–50 TPS 下并不紧；紧的是平均带宽、存储和手续费。因此优化目标是**摊薄每笔签名**，不是简单调大区块上限。**但“笔数降 4×”只在 `maxTxNumber=10,000` 的默认配置成立**：比特元现网 `maxTxNumber=1,500`，PQ 不减少每块笔数，只把块从约 300 KB 放大到约 12 MB。下表按 10s 出块估算，实际以目标链配置和出块间隔为准（4.11.1）。
 
 优化分三类：不改签名/块结构、改共识、换算法。
 
@@ -539,17 +558,19 @@ Enroll 交易（由旧 ECDSA 地址签名）:
    - 注意：**现有交易组不省签名**——`types/tx.go` 的 `CreateTxGroup` 会对组内每笔交易分别 `Sign`；要省签名必须新增“一个签名覆盖多个动作”的信封，不能只靠 tx group。
    - EVM 场景可用 multicall 合约达到同样效果：一次调用、一个签名、多个内部动作。
 
-2. **LightBlock 轻广播（已有能力，默认就会触发）**
-   - `system/p2p/dht/protocol/broadcast` 在区块大于 `minLtBlockSize`（默认 100 KB）时，只广播 header + miner tx + 交易哈希，其余交易让对端从 mempool 取（[`broadcast.go`](../../system/p2p/dht/protocol/broadcast/broadcast.go)、[`lightbroadcast.go`](../../system/p2p/dht/protocol/broadcast/lightbroadcast.go)）。
-   - PQ 区块几乎必然超过 100 KB，所以该机制会自动生效；它**省的是区块传播，不省交易 gossip**（交易本身仍要广播一次 8 KB）。
-   - 建议确认 `disableLtBlock=false`，并根据 PQ 区块大小调整 `minLtBlockSize`。
+2. **LightBlock 轻广播（上游默认开启，但目标链可能关掉）**
+   - `system/p2p/dht/protocol/broadcast` 在 `disableLtBlock=false` 且区块大于 `minLtBlockSize`（默认 100 KB）时，只广播 header + miner tx + 交易哈希，其余交易让对端从 mempool 取（[`broadcast.go`](../../system/p2p/dht/protocol/broadcast/broadcast.go)、[`lightbroadcast.go`](../../system/p2p/dht/protocol/broadcast/lightbroadcast.go)）。
+   - PQ 区块几乎必然超过 100 KB；上游默认会触发，但比特元现网配置是 `disableLtBlock=true`，12 MB 满块会整块广播。**PQ 上线前必须先确认目标链 `disableLtBlock=false`，并按 PQ 区块大小调 `minLtBlockSize`**，否则 P1 就会遇到带宽问题。
+   - 它**省的是区块传播，不省交易 gossip**（交易本身仍要广播一次 8 KB）。
 
 3. **手续费与 mempool 参数**
-   - `GetRealFee` 按 `size/1000+1` 计费（[`types/tx.go`](../../types/tx.go)）：8 KB 交易是最低费的 8–9 倍。若 `minFee` 不为 0，PQ 用户会被动多付；可考虑**按字节的统一费率**或阶段性 PQ 折扣（配单账户上限，防止刷量）。
-   - mempool 默认 10,240 笔 × 8 KB ≈ 80 MB；按目标 TPS 评估 `poolCacheSize`、`maxTxNumPerAccount`，避免大交易挤爆缓存。
+   - `GetRealFee` 按 `size/1000+1` 计费（[`types/tx.go`](../../types/tx.go)）：约 8 KB 交易是 **9 段**最低费，不是 8 段。若 `minFee` 不为 0，PQ 用户会被动多付；可考虑**按字节的统一费率**或阶段性 PQ 折扣（配单账户上限，防止刷量）。
+   - mempool 上游默认 10,240 笔 × 8 KB ≈ 80 MB；比特元现网 `poolCacheSize=102400` → **约 819 MB**。按目标链 TPS 评估 `poolCacheSize`、`maxTxNumPerAccount`，避免大交易挤爆缓存。
 
-4. **存储分层**
-   - `chunkblockNum`/`disableShard`/分片比例已支持归档与裁剪；10 TPS 下 6.9 GB/天、2.5 TB/年，必须明确“全归档节点 / 裁剪节点 / 轻节点”的存储策略。
+4. **存储分层（全节点增长是硬约束）**
+   - 按 10 TPS、8 KB/笔，PQ 交易本身**年增约 2.5 TB**；这还只是交易体，不含签名独立存储/索引。所有全量保存交易体的节点（全归档、交易所、浏览器索引）都要承担这个量级；若目标链现有全节点数据在数百 GB 量级，一年内就可能翻倍甚至更多。
+   - `chunkblockNum`/`disableShard`/分片比例已支持归档与裁剪；上线前必须明确“全归档节点 / 裁剪节点（最终性后丢 witness → 4.9.3）/ 轻节点（只存 header）”各自保留什么，交易所和浏览器用归档索引，而不是每台业务节点都存全量。
+   - 存储策略要和 4.9.3 的 witness 分离排期绑定：**不能默认所有节点都永久保存 8 KB 签名**。
 
 #### 4.9.3 改共识：能真正减小“块”的只有两类
 
@@ -588,7 +609,7 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 #### 4.10.1 先结论
 
 - **不能**把 leanSPHINCS 做成以太坊 ECDSA 的 65 字节 `(v,r,s)` 可恢复签名，也不能用 `ecrecover` 验证：leanSPHINCS 是哈希签名，签名约 7,740 B，公钥 32 B，消息固定 32 B，没有恢复位。
-- **可以**采用以太坊已经定义的 leanSPHINCS **proof/frame 格式**：EIP-8141 的 `LEANSPHINCS_VERIFIER` 输入是 `key(32) || msg(32) || signature(7740)`，共 7,804 B；如果 Chain33 按同样字节布局实现，签名可以跨链互验。
+- **可以**采用以太坊已经定义的 leanSPHINCS **proof/frame 格式**：EIP-8141 的 `LEANSPHINCS_VERIFIER` 输入是 `key(32) || msg(32) || signature(7740)`，共 7,804 B；如果 Chain33 按同样字节布局实现，**同一个 verifier 可以验证两边的签名**。但两边 `msg` 构造不同（Chain33 用 `C33-PQ-TX-v1` 域），交易本身不能跨链互验，也不能跨链重放。
 - **可以**在应用层做到“以太坊兼容”：20 字节地址 + ERC-1271 `isValidSignature(bytes32,bytes)` + EIP-712/EIP-191 摘要；现有 dApp 只要支持 ERC-1271 就能验证。
 - **不能**让现有 EOA / `eth_sign` / `personal_sign` / `ecrecover` 工具链无感兼容；这需要 EIP-8141 这类原生账户抽象，而 EIP-8141 仍是 Draft。
 
@@ -653,11 +674,88 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 
 结论：**有代码实现，但还没有“主网级、已审计、最终标准”的实现。** 对 Chain33 来说，可以参考 EthLib 规范、leanVM 的 Go bindings 和 SPHINCS- 的 EVM verifier，但必须自己做审计、参数冻结和跨实现 KAT，不能把研究原型直接当生产依赖。
 
+### 4.11 各链落地前提：框架结论不能直接套到每条链
+
+1.3 说“不需要 leanXMSS/leanVM 那套聚合工程”，指的是**上游 chain33 框架**。生产链大量使用 `33cn/plugin` 里的共识/dApp，这些代码不在本仓库，也不能靠“换 crypto 驱动 + 轮换密钥”完成迁移。合入前请把下面几条写进目标链的实施清单。
+
+#### 4.11.1 先锁定目标链的配置基线
+
+| 参数 | 上游默认 | 比特元现网（v6.9.6，据 #1429 评论） | 影响 |
+|---|---|---|---|
+| `maxTxNumber` | 10,000 | 1,500 | 满块笔数上限；PQ 下按字节约 2,500 笔，但最终取 `min(字节上限, maxTxNumber)` |
+| `poolCacheSize` | 10,240 | 102,400 | 8 KB/笔时约 80 MB vs 约 819 MB |
+| `disableLtBlock` | false | true | PQ 满块 12 MB 会整块广播 |
+| 出块间隔 | 视链 | 5 s | 带宽/验签窗口 |
+
+**4.9 的结论必须按这两列分别代入**：比特元现网是“1,500 笔 / 12 MB”，笔数不变、字节放大 40×；上游默认配置才是“2,500 笔 / 20 MB，笔数降 4×”。“按 maxTxNumber 容量降 4×”只对 `maxTxNumber=10,000` 成立。
+
+#### 4.11.2 ticket 共识：不是“账户签名可插拔”
+
+`plugin/consensus/ticket` 把 secp256k1 写死在签名和 VRF 里：
+
+- `createMinerTx`：`tx.Sign(types.EncodeSignID(types.SECP256K1, addressID), priv)`，矿工交易永远是 secp256k1 Ty；
+- VRF：`secp256k1.PrivKeyFromBytes(priv.Bytes())` + `vrf.PrivateKey`，是 ECVRF；
+- `genPrivHash` 与票/矿工地址绑定，矿工迁到 PQ 地址后 `getPrivMap` 找不到私钥、票也对不上。
+
+所以 ticket 链的迁移是**代码工作**：矿工交易签名 → PQ 驱动、票绑定地址 → pq-v2、VRF → 需要 PQ 可验证随机函数（哈希签名不能直接替代 ECVRF；目前没有成熟标准，属于未决问题），以及冻结期内的票处理。**不能归入“运营/配置动作”，否则 P3 会停链。**
+
+#### 4.11.3 BLS 聚合链路：para/paracross、rollup、qbft/tendermint
+
+- `plugin/consensus/para/parablssign.go`：`crypto.Load("bls", -1)`，paracross 用 BLS 聚合签名；
+- `plugin/consensus/rollup/validator.go`：验证人 BLS 公钥 + 聚合验签；
+- `plugin/consensus/qbft`、`tendermint`：`AuthBLS = 259`。
+
+BLS12-381 是配对曲线，Shor 可破；把 `crypto.Load("bls")` 换成哈希签名驱动**不会**自动工作，因为聚合签名是共识消息格式的一部分。迁移需要：单签改逐验证人 PQ 签名（体积/带宽重算），或引入 PQ 聚合方案（类似 leanXMSS + 证明，工程量大）。建议在 P3 前给这些链单独排期，不要假设“账户迁完就结束”。
+
+#### 4.11.4 EVM 入口：原生 PQ 地址会让 `getCaller` panic
+
+`plugin/dapp/evm/executor/exec.go` 的 `getCaller` 直接解引用：
+
+```go
+func getCaller(tx *types.Transaction) common.Address {
+    return *common.StringToAddress(tx.From())
+}
+```
+
+`StringToAddress` 用 btc 驱动 `FromString` 解析，而 btc 驱动要求 25 B（`len(raw) != 25` 直接报错）；pq-v2 地址是 38 B，解析失败返回 nil，`*nil` 直接 panic → `ErrExecPanic`，**手续费已扣**。`PQVERIFY` 只解决合约内验证，救不了调用入口。
+
+上线前必须二选一并写进规范：
+
+- **映射**：定义 pq-v2 → 20 B 的确定性映射（例如 `keccak256(algoID‖pubkey)[:20]`），EVM 账户状态挂在这个 20 B 地址上，PQ 签名验签在入口完成；或
+- **隔离**：明确“PQ 账户不直接调用 EVM”，只允许通过合约钱包（ERC-1271 / `PQVERIFY`）参与。
+
+无论选哪种，都要加一条集成用例：pq-v2 地址发起 EVM 调用，不得 panic。
+
+#### 4.11.5 钱包费率：先算费、后签名，会少算 7.4 KB
+
+`wallet/sendtx.go` 的 `sendTransaction` 先 `tx.GetRealFee(proper.ProperFee)` 再 `tx.Sign(...)`；`types/tx.go` 的 `GetRealFee` 在 `tx.Signature == nil` 时只加 300 B：
+
+```go
+if tx.Signature == nil {
+    txSize += 300
+}
+realFee := int64(txSize/1000+1) * minFee
+```
+
+PQ 签名 7,740 B 实际需要 9 段费，钱包只按 1 段左右报价 → 签名后交易体积变大，节点 `size/1000+1` 校验不过，返回 `ErrTxFeeTooLow`，**按文档生成的交易发不出去**（`CreateTxGroup` 同理）。
+
+修复方向：`GetRealFee`/钱包按 `Ty` 预估签名长度（或签名后重算并二次报价），并补一条验收用例：“钱包生成的 PQ 交易能通过节点 `checkTx`/mempool 费率检查”。
+
+#### 4.11.6 落地前提清单
+
+| 链路 | 改动类型 | 最小验证 |
+|---|---|---|
+| 目标链配置基线 | 配置/参数 | 满块 12 MB 演练；LightBlock 开启 |
+| ticket 签名 + VRF + 票绑定 | 共识代码 | PQ 矿工连续出块；票迁移演练 |
+| para/paracross/rollup BLS | 共识代码/协议 | 跨链结算在 PQ 验证人下完成 |
+| EVM 入口 | 代码/规范二选一 | pq 地址调用 EVM 不 panic |
+| 钱包费率 | 客户端 + 节点 | PQ 交易通过 checkTx |
+
 ---
 
 ## 5. 升级前如何保护资产
 
-> 先给结论：**不要等主网升级。** 现在能做的保护只有两类：把资产转到后量子地址，或把旧地址预登记到后量子公钥。其他动作都是辅助。
+> 先给结论：**不要等主网升级。** 现在能做的保护只有两类：把资产转到后量子地址，或把旧地址预登记到后量子公钥（必须在预期 Q-day 前完成且窗口关闭，且预登记只保日落后的迁移权，4.5.2）。其他动作都是辅助。
 
 ### 5.1 个人持币者
 
@@ -765,6 +863,10 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 7. 与跨链桥/其他链的互操作：对方不支持 leanSPHINCS 时怎么办？
 8. Dilithium 测试网原型是否彻底移除，只保留历史分支/基准数据？
 9. 若监管要求 FIPS 205，是否另开 CIP 引入第二算法？本提案默认不引入。
+10. ticket 等依赖 ECVRF 的共识：PQ VRF 用哪个方案（哈希签名 + 后处理 / ZK），还是冻结这类共识？
+11. para/paracross/rollup 的 BLS 聚合：改逐验证人 PQ 单签，还是做 PQ 聚合？
+12. 原生 PQ 地址进 EVM：采用 20 B 映射，还是只允许合约钱包路径？
+13. 各目标链的 `maxTxNumber`/`poolCacheSize`/`disableLtBlock` 基线由谁维护、何时冻结？
 
 ---
 
@@ -851,6 +953,10 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 - [ ] 验签吞吐与满块 PQ 交易实测（容量/出块参数定案）
 - [ ] 钱包/CLI/SDK/RPC/浏览器/交易所联调
 - [ ] 账户型验证人出块账户迁移 + 独立验证人密钥轮换方案与全周期演练
+- [ ] 目标链配置基线确认（`maxTxNumber`/`poolCacheSize`/`disableLtBlock`）
+- [ ] ticket 等插件共识的签名/VRF/BLS 迁移方案（4.11.2/4.11.3）
+- [ ] PQ 地址 EVM 入口不 panic（映射或隔离，4.11.4）
+- [ ] 钱包按签名类型预估费率，PQ 交易能过 checkTx（4.11.5）
 - [ ] EVM `PQVERIFY` 预编译（如合约场景需要）
 - [ ] 预登记 + 救援 + 日落 + 快照兜底方案
 - [ ] 第三方密码学/协议审计 + 漏洞赏金
