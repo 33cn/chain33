@@ -164,6 +164,7 @@ ForkAccountBlacklistV2=-1
 ForkGenesisOnlyAtHeightZero=0
 ForkEthSignEnvelope=-1
 ForkEthSignEnvelopeV2=-1
+ForkEthSignEnvelopeV3=-1
 [fork.sub.manage]
 Enable=120000
 ForkV11ManageExec= 400000

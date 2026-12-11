@@ -413,3 +413,329 @@ func TestProxyExecSuccessfulCarrierBumpsNonce(t *testing.T) {
 	require.Equal(t, int64(1), readEvmNonce(t, ldb, carrier.From()),
 		"a successful carrier must still advance the EVM nonce")
 }
+
+// ctxAtEnvelopeBuildTime returns an executor context whose block time is the second the
+// carrier was assembled in. The envelope rule rebuilds Expire from the block time, so the
+// context has to use the build second for the carrier to verify; AssembleChain33Tx sets
+// Expire to build time plus the fixed envelope lifetime.
+func ctxAtEnvelopeBuildTime(carrier *types.Transaction) *executorCtx {
+	return &executorCtx{
+		height:     1,
+		blocktime:  carrier.Expire - int64(3*time.Hour/time.Second),
+		difficulty: 1,
+	}
+}
+
+// failedExecDriver stands in for the EVM executor on the failure path: it accepts the
+// transaction and reports an execution error, which execTx folds into the receipt while
+// keeping the transaction in the block. It performs no local bookkeeping.
+type failedExecDriver struct {
+	*drivers.DriverBase
+}
+
+func newFailedExecDriver() *failedExecDriver {
+	d := &failedExecDriver{DriverBase: &drivers.DriverBase{}}
+	d.SetChild(d)
+	return d
+}
+
+func (d *failedExecDriver) GetDriverName() string { return "evm" }
+
+func (d *failedExecDriver) CheckTx(tx *types.Transaction, index int) error { return nil }
+
+func (d *failedExecDriver) Exec(tx *types.Transaction, index int) (*types.Receipt, error) {
+	return nil, errors.New("execution failed")
+}
+
+// successNoBumpDriver reports a successful execution but performs no local bookkeeping. It
+// isolates the chain33-side bump: a successful transaction must leave the advance to the
+// executor, so this driver must see the stored nonce unchanged.
+type successNoBumpDriver struct {
+	*drivers.DriverBase
+}
+
+func newSuccessNoBumpDriver() *successNoBumpDriver {
+	d := &successNoBumpDriver{DriverBase: &drivers.DriverBase{}}
+	d.SetChild(d)
+	return d
+}
+
+func (d *successNoBumpDriver) GetDriverName() string { return "evm" }
+
+func (d *successNoBumpDriver) CheckTx(tx *types.Transaction, index int) error { return nil }
+
+func (d *successNoBumpDriver) Exec(tx *types.Transaction, index int) (*types.Receipt, error) {
+	return &types.Receipt{Ty: types.ExecOk}, nil
+}
+
+// plainEthDriver accepts the transaction but performs no local bookkeeping: its ExecLocal
+// returns an empty set, the shape of an EVM executor that leaves the nonce alone for a
+// failed receipt.
+type plainEthDriver struct {
+	*drivers.DriverBase
+}
+
+func newPlainEthDriver() *plainEthDriver {
+	d := &plainEthDriver{DriverBase: &drivers.DriverBase{}}
+	d.SetChild(d)
+	return d
+}
+
+func (d *plainEthDriver) GetDriverName() string { return "evm" }
+
+// successEthDriver reports a successful execution and performs the EVM local bookkeeping:
+// advance the sender's stored EVM nonce. Its ExecutorOrder makes execTxOne run it inline.
+type successEthDriver struct {
+	*drivers.DriverBase
+	addr string
+}
+
+func newSuccessEthDriver(addr string) *successEthDriver {
+	d := &successEthDriver{DriverBase: &drivers.DriverBase{}, addr: addr}
+	d.SetChild(d)
+	return d
+}
+
+func (d *successEthDriver) GetDriverName() string { return "evm" }
+
+func (d *successEthDriver) ExecutorOrder() int64 { return drivers.ExecLocalSameTime }
+
+func (d *successEthDriver) CheckTx(tx *types.Transaction, index int) error { return nil }
+
+func (d *successEthDriver) Exec(tx *types.Transaction, index int) (*types.Receipt, error) {
+	return &types.Receipt{Ty: types.ExecOk}, nil
+}
+
+func (d *successEthDriver) ExecLocal(tx *types.Transaction, receipt *types.ReceiptData, index int) (*types.LocalDBSet, error) {
+	key := secp256k1eth.CaculCoinsEvmAccountKey(d.addr)
+	nonce := int64(0)
+	if raw, err := d.GetLocalDB().Get(key); err == nil {
+		rec := &types.EvmAccountNonce{}
+		if types.Decode(raw, rec) == nil {
+			nonce = rec.GetNonce()
+		}
+	}
+	return &types.LocalDBSet{KV: []*types.KeyValue{{
+		Key:   key,
+		Value: types.Encode(&types.EvmAccountNonce{Addr: d.addr, Nonce: nonce + 1}),
+	}}}, nil
+}
+
+// nonceKV returns the entry for addr from a LocalDBSet, or nil when it is absent.
+func nonceKV(set *types.LocalDBSet, addr string) *types.KeyValue {
+	key := secp256k1eth.CaculCoinsEvmAccountKey(addr)
+	for _, kv := range set.GetKV() {
+		if string(kv.GetKey()) == string(key) {
+			return kv
+		}
+	}
+	return nil
+}
+
+// nonceKVCount counts the entries for addr in a LocalDBSet.
+func nonceKVCount(set *types.LocalDBSet, addr string) int {
+	key := secp256k1eth.CaculCoinsEvmAccountKey(addr)
+	count := 0
+	for _, kv := range set.GetKV() {
+		if string(kv.GetKey()) == string(key) {
+			count++
+		}
+	}
+	return count
+}
+
+// TestExecTxFailedEnvelopeBumpsNonceAndGatesNextVariant pins the defect fix: the first failing
+// variant of an eth-signed transaction is kept (and pays its fee), advances the stored EVM
+// nonce, and the next Expire variant of the same embedded Ethereum transaction is rejected by
+// the pre-fee gate without paying a second fee.
+func TestExecTxFailedEnvelopeBumpsNonceAndGatesNextVariant(t *testing.T) {
+	exec, _ := initEnv(types.GetDefaultCfgstring())
+	cfg := exec.client.GetConfig()
+	cfg.SetTxFeeConfig(1, 1e7, 1e9)
+	cfg.SetDappFork("evm", "ForkEvmExecNonceV2", 0)
+	allowEthExecer(t)
+
+	to := ecommon.HexToAddress("0x2222222222222222222222222222222222222222")
+	first := newEthSignedCarrier(t, cfg, to, 0, nil)
+	second := newEthSignedCarrier(t, cfg, to, 0, nil)
+
+	ldb := newNonceLocalDB(t, first.From(), 0)
+	execute := newExecutor(ctxAtEnvelopeBuildTime(first), exec, ldb, nil, nil)
+	seedDriver(execute, "evm", newFailedExecDriver())
+
+	fees := 0
+	execute.feeCharger = func(*types.Transaction, int) (*types.Receipt, error) {
+		fees++
+		return &types.Receipt{Ty: types.ExecPack}, nil
+	}
+
+	receipt, err := execute.execTx(nil, first, 0)
+	require.NoError(t, err, "the failing transaction is kept in the block")
+	require.NotNil(t, receipt, "a kept transaction still has a receipt")
+	require.Equal(t, 1, fees)
+	require.Equal(t, int64(1), readEvmNonce(t, ldb, first.From()),
+		"a kept but failed envelope transaction must advance the stored EVM nonce")
+
+	_, err = execute.execTx(nil, second, 0)
+	require.ErrorIs(t, err, types.ErrLowNonce,
+		"the next variant carries the nonce the first one just consumed")
+	require.Equal(t, 1, fees, "the rejected variant must not pay a fee")
+}
+
+// TestExecTxEnvelopeFeeFailureKeepsNonce pins the other side: a transaction that fails before
+// it is kept in the block - here at the fee step - must not advance the nonce, otherwise the
+// signer loses a nonce to a transaction the block never contained.
+func TestExecTxEnvelopeFeeFailureKeepsNonce(t *testing.T) {
+	exec, _ := initEnv(types.GetDefaultCfgstring())
+	cfg := exec.client.GetConfig()
+	cfg.SetTxFeeConfig(1, 1e7, 1e9)
+	cfg.SetDappFork("evm", "ForkEvmExecNonceV2", 0)
+	allowEthExecer(t)
+
+	carrier := newEthSignedCarrier(t, cfg, ecommon.HexToAddress("0x3333333333333333333333333333333333333333"), 0, nil)
+	ldb := newNonceLocalDB(t, carrier.From(), 0)
+	execute := newExecutor(ctxAtEnvelopeBuildTime(carrier), exec, ldb, nil, nil)
+	seedDriver(execute, "evm", newPlainEthDriver())
+	execute.feeCharger = func(*types.Transaction, int) (*types.Receipt, error) {
+		return nil, errors.New("fee failed")
+	}
+
+	_, err := execute.execTx(nil, carrier, 0)
+	require.Error(t, err)
+	require.Equal(t, int64(0), readEvmNonce(t, ldb, carrier.From()),
+		"a transaction that never entered the block must not move the nonce")
+}
+
+// TestExecLocalTxFailedEnvelopePersistsNonce pins the persistence path: the block-level
+// ExecLocal loop has to write the advance for a kept but failed envelope transaction into the
+// returned LocalDBSet, which is what the block commits. The driver here emits no nonce entry,
+// so the advance comes from the chain33 side.
+func TestExecLocalTxFailedEnvelopePersistsNonce(t *testing.T) {
+	exec, _ := initEnv(types.GetDefaultCfgstring())
+	cfg := exec.client.GetConfig()
+	cfg.SetTxFeeConfig(1, 1e7, 1e9)
+	cfg.SetDappFork("evm", "ForkEvmExecNonceV2", 0)
+
+	carrier := newEthSignedCarrier(t, cfg, ecommon.HexToAddress("0x5555555555555555555555555555555555555555"), 0, nil)
+	ldb := newNonceLocalDB(t, carrier.From(), 0)
+	execute := newExecutor(ctxAtEnvelopeBuildTime(carrier), exec, ldb, nil, nil)
+	seedDriver(execute, "evm", newPlainEthDriver())
+
+	kv, err := execute.execLocalTx(carrier, &types.ReceiptData{Ty: types.ExecPack}, 0)
+	require.NoError(t, err)
+	require.NotNil(t, nonceKV(kv, carrier.From()),
+		"the block-level ExecLocal result must carry the nonce advance")
+	require.Equal(t, int64(1), readEvmNonce(t, ldb, carrier.From()),
+		"the advance must reach the LocalDB that the block commits")
+}
+
+// TestExecLocalTxSuccessfulEnvelopeDoesNotDoubleBump pins the success path: when the executor
+// already emits the nonce entry (as the EVM executor does for a successful transaction), the
+// chain33 side must not append a second one.
+func TestExecLocalTxSuccessfulEnvelopeDoesNotDoubleBump(t *testing.T) {
+	exec, _ := initEnv(types.GetDefaultCfgstring())
+	cfg := exec.client.GetConfig()
+	cfg.SetTxFeeConfig(1, 1e7, 1e9)
+	cfg.SetDappFork("evm", "ForkEvmExecNonceV2", 0)
+
+	carrier := newEthSignedCarrier(t, cfg, ecommon.HexToAddress("0x6666666666666666666666666666666666666666"), 0, nil)
+	ldb := newNonceLocalDB(t, carrier.From(), 0)
+	execute := newExecutor(ctxAtEnvelopeBuildTime(carrier), exec, ldb, nil, nil)
+	seedDriver(execute, "evm", newSuccessEthDriver(carrier.From()))
+
+	kv, err := execute.execLocalTx(carrier, &types.ReceiptData{Ty: types.ExecOk}, 0)
+	require.NoError(t, err)
+	require.Equal(t, 1, nonceKVCount(kv, carrier.From()),
+		"the chain33 side must not append a second entry next to the executor's")
+	require.Equal(t, int64(1), readEvmNonce(t, ldb, carrier.From()),
+		"a successful transaction advances the nonce exactly once")
+}
+
+// TestExecTxSuccessfulEnvelopeBumpsOnceInline pins the inline success path too: a successful
+// transaction advances the nonce through its own ExecLocal, and the new failed-path bump must
+// stay out of the way. ForkExecRollback is disabled so the test does not need a store module.
+func TestExecTxSuccessfulEnvelopeBumpsOnceInline(t *testing.T) {
+	exec, _ := initEnv(types.GetDefaultCfgstring())
+	cfg := exec.client.GetConfig()
+	cfg.SetTxFeeConfig(1, 1e7, 1e9)
+	cfg.SetDappFork("evm", "ForkEvmExecNonceV2", 0)
+	allowEthExecer(t)
+
+	carrier := newEthSignedCarrier(t, cfg, ecommon.HexToAddress("0x7777777777777777777777777777777777777777"), 0, nil)
+	ctx := ctxAtEnvelopeBuildTime(carrier)
+	cfg.SetFork("ForkExecRollback", ctx.height+100)
+
+	ldb := newNonceLocalDB(t, carrier.From(), 0)
+	execute := newExecutor(ctx, exec, ldb, nil, nil)
+	seedDriver(execute, "evm", newSuccessEthDriver(carrier.From()))
+	execute.feeCharger = func(*types.Transaction, int) (*types.Receipt, error) {
+		return &types.Receipt{Ty: types.ExecPack}, nil
+	}
+
+	_, err := execute.execTx(nil, carrier, 0)
+	require.NoError(t, err)
+	require.Equal(t, int64(1), readEvmNonce(t, ldb, carrier.From()),
+		"a successful transaction must advance the nonce exactly once, not twice")
+}
+
+// TestExecTxSuccessfulEnvelopeSkipsChain33Bump isolates the guard: the failed-path bump must
+// only fire for a transaction whose execution failed. A successful transaction that does no
+// local bookkeeping itself must leave the stored nonce unchanged, otherwise the chain33 side
+// would add a bump the executor never made.
+func TestExecTxSuccessfulEnvelopeSkipsChain33Bump(t *testing.T) {
+	exec, _ := initEnv(types.GetDefaultCfgstring())
+	cfg := exec.client.GetConfig()
+	cfg.SetTxFeeConfig(1, 1e7, 1e9)
+	cfg.SetDappFork("evm", "ForkEvmExecNonceV2", 0)
+	allowEthExecer(t)
+
+	carrier := newEthSignedCarrier(t, cfg, ecommon.HexToAddress("0x9999999999999999999999999999999999999999"), 0, nil)
+	ctx := ctxAtEnvelopeBuildTime(carrier)
+	cfg.SetFork("ForkExecRollback", ctx.height+100)
+
+	ldb := newNonceLocalDB(t, carrier.From(), 0)
+	execute := newExecutor(ctx, exec, ldb, nil, nil)
+	seedDriver(execute, "evm", newSuccessNoBumpDriver())
+	execute.feeCharger = func(*types.Transaction, int) (*types.Receipt, error) {
+		return &types.Receipt{Ty: types.ExecPack}, nil
+	}
+
+	_, err := execute.execTx(nil, carrier, 0)
+	require.NoError(t, err)
+	require.Equal(t, int64(0), readEvmNonce(t, ldb, carrier.From()),
+		"the chain33-side bump must not fire for a successful transaction")
+}
+
+// TestExecLocalTxFailedEnvelopePinnedBeforeV3 pins the replay guarantee: with
+// ForkEthSignEnvelopeV3 off, a kept but failed envelope transaction must not move the nonce,
+// so a historical block replays exactly as it was executed.
+func TestExecLocalTxFailedEnvelopePinnedBeforeV3(t *testing.T) {
+	exec, _ := initEnv(types.GetDefaultCfgstring())
+	cfg := exec.client.GetConfig()
+	cfg.SetTxFeeConfig(1, 1e7, 1e9)
+	cfg.SetDappFork("evm", "ForkEvmExecNonceV2", 0)
+
+	carrier := newEthSignedCarrier(t, cfg, ecommon.HexToAddress("0x8888888888888888888888888888888888888888"), 0, nil)
+	ctx := ctxAtEnvelopeBuildTime(carrier)
+	cfg.SetFork(types.ForkEthSignEnvelopeV3, ctx.height+100)
+
+	ldb := newNonceLocalDB(t, carrier.From(), 0)
+	execute := newExecutor(ctx, exec, ldb, nil, nil)
+	seedDriver(execute, "evm", newPlainEthDriver())
+
+	kv, err := execute.execLocalTx(carrier, &types.ReceiptData{Ty: types.ExecPack}, 0)
+	require.NoError(t, err)
+	require.Nil(t, nonceKV(kv, carrier.From()), "V3 off must not add a nonce entry")
+	require.Equal(t, int64(0), readEvmNonce(t, ldb, carrier.From()),
+		"V3 off must leave the stored EVM nonce unchanged")
+}
+
+// allowEthExecer lets checkTx accept the evm execer in these unit tests. Without the plugin
+// the execer is not in the default AllowUserExec list, and checkTx rejects it before the
+// code under test runs.
+func allowEthExecer(t *testing.T) {
+	t.Helper()
+	prev := types.AllowUserExec
+	types.AllowUserExec = append(types.AllowUserExec, []byte("evm"))
+	t.Cleanup(func() { types.AllowUserExec = prev })
+}
