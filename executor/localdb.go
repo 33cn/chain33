@@ -220,7 +220,7 @@ func (l *LocalDB) List(prefix, key []byte, count, direction int32) ([][]byte, er
 }
 
 // PrefixCount 从数据库中查询指定前缀的key的数量
-func (l *LocalDB) PrefixCount(prefix []byte) (count int64) {
+func (l *LocalDB) PrefixCount(_ []byte) (count int64) {
 	panic("localdb not support PrefixCount")
 }
 

@@ -74,13 +74,7 @@ func (p *broadcastProtocol) init(env *protocol.P2PEnv) {
 	}
 }
 
-func (p *broadcastProtocol) getSyncStatus() bool {
-	p.lock.RLock()
-	defer p.lock.RUnlock()
-	return p.syncStatus
-}
-
-func (p *broadcastProtocol) handleIsSyncEvent(msg *queue.Message) {
+func (p *broadcastProtocol) handleIsSyncEvent(_ *queue.Message) {
 	p.lock.Lock()
 	p.syncStatus = true
 	p.lock.Unlock()
@@ -276,7 +270,7 @@ func (p *broadcastProtocol) pubPeerMsg(peerID peer.ID, msgID int32, msg types.Me
 	p.ps.Pub(publishMsg{msg: pubMsg, topic: p.getPeerTopic(peerID)}, psBroadcast)
 }
 
-func (p *broadcastProtocol) postBlockChain(blockHash, receiveFrom string, block *types.Block, publisher peer.ID) error {
+func (p *broadcastProtocol) postBlockChain(blockHash, _ string, block *types.Block, publisher peer.ID) error {
 	msg, err := p.P2PManager.PubBroadCast(blockHash, &types.BlockPid{Pid: publisher.String(), Block: block}, types.EventBroadcastAddBlock)
 	if err == nil {
 		p.val.addBroadcastMsg(&broadcastMsg{msg: msg, publisher: publisher, hash: blockHash})

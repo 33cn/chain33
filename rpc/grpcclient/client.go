@@ -1,3 +1,4 @@
+// Package grpcclient provides a gRPC client for the chain33 node.
 package grpcclient
 
 import (

@@ -344,7 +344,7 @@ func TestGetMerkelRoot1(t *testing.T) {
 	}
 }
 
-func testGetMerkelRoot1(t *testing.T, testlen int) bool {
+func testGetMerkelRoot1(_ *testing.T, testlen int) bool {
 	var hashlist [][]byte
 	for i := 0; i < testlen; i++ {
 		key := sha256.Sum256([]byte(fmt.Sprint(i)))

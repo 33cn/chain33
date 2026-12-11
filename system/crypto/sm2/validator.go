@@ -228,7 +228,7 @@ func (validator *gmValidator) setupCRLs(conf *core.AuthConfig) error {
 	return nil
 }
 
-func (validator *gmValidator) finalizeSetupCAs(config *core.AuthConfig) error {
+func (validator *gmValidator) finalizeSetupCAs(_ *core.AuthConfig) error {
 	for _, cert := range append(append([]*sm2.Certificate{}, validator.rootCerts...), validator.intermediateCerts...) {
 		if !isSm2CACert(cert) {
 			return fmt.Errorf("CA Certificate did not have the Subject Key Identifier extension, (SN: %s)", cert.SerialNumber)

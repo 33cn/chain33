@@ -271,9 +271,8 @@ func genPrefixEdge(prefix []byte) (r []byte) {
 		if r[i] < 0xff {
 			r[i]++
 			break
-		} else {
-			i--
 		}
+		i--
 	}
 
 	return r

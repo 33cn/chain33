@@ -1,3 +1,4 @@
+// Package eth implements the Ethereum-style address driver.
 package eth
 
 import (

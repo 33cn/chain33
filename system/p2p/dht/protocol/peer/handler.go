@@ -1,3 +1,4 @@
+// Package peer implements the peer info protocol.
 package peer
 
 import (
