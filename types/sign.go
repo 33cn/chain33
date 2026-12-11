@@ -84,6 +84,26 @@ func GetSignType(execer string, name string) int {
 	return crypto.GetType(name)
 }
 
+// SignSizeHint returns the signature and public key byte lengths the crypto driver
+// selected by signID produces, so a fee can be computed before the transaction is signed.
+// ok is false when the driver cannot report them; callers then keep the fixed allowance
+// GetRealFee uses for an unsigned transaction.
+func SignSizeHint(execer string, signID int32) (sigLen, pubLen int, ok bool) {
+	c, err := crypto.Load(GetSignName(execer, int(signID)), -1)
+	if err != nil {
+		return 0, 0, false
+	}
+	reporter, isReporter := c.(crypto.SignSizeReporter)
+	if !isReporter {
+		return 0, 0, false
+	}
+	sigLen, pubLen = reporter.SignatureSize(), reporter.PubkeySize()
+	if sigLen <= 0 || pubLen < 0 {
+		return 0, 0, false
+	}
+	return sigLen, pubLen, true
+}
+
 // CheckSignAddress validates the sender address encoded in the signature type. The
 // signature does not cover Signature.Ty, so a third party can rewrite the address id
 // after signing. Reject the types that cannot derive an account address before the
