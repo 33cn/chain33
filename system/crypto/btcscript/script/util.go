@@ -168,7 +168,7 @@ func setBtcTx(tx *wire.MsgTx, lockTime, utxoSequence int64, sigScript []byte) {
 // MakeKeyDB make btc script key db
 func MakeKeyDB(keyAddr ...*BtcAddr2Key) txscript.KeyDB {
 	if len(keyAddr) <= 0 {
-		return txscript.KeyClosure(func(addr btcutil.Address) (*btcec.PrivateKey,
+		return txscript.KeyClosure(func(_ btcutil.Address) (*btcec.PrivateKey,
 			bool, error) {
 			return nil, false, ErrBtcKeyNotExist
 		})
@@ -191,7 +191,7 @@ func MakeKeyDB(keyAddr ...*BtcAddr2Key) txscript.KeyDB {
 func MakeScriptDB(scriptArr ...*BtcAddr2Script) txscript.ScriptDB {
 
 	if len(scriptArr) <= 0 {
-		return txscript.ScriptClosure(func(addr btcutil.Address) ([]byte, error) {
+		return txscript.ScriptClosure(func(_ btcutil.Address) ([]byte, error) {
 			return nil, ErrBtcScriptNotExist
 		})
 	}

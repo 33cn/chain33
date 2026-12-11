@@ -2,6 +2,10 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
+// Exec_/ExecLocal_/ExecDelLocal_/Query_ methods are dispatched by reflection
+// (types.ListMethod / InitFuncList), so the underscore is the framework convention.
+//revive:disable:var-naming
+
 package executor
 
 import (
@@ -11,12 +15,12 @@ import (
 )
 
 // ExecLocal_Apply local apply
-func (c *Manage) ExecLocal_Apply(payload *mty.ApplyConfig, tx *types.Transaction, receiptData *types.ReceiptData, index int) (*types.LocalDBSet, error) {
+func (c *Manage) ExecLocal_Apply(_ *mty.ApplyConfig, tx *types.Transaction, receiptData *types.ReceiptData, _ int) (*types.LocalDBSet, error) {
 	return c.execAutoLocalItem(tx, receiptData)
 }
 
 // ExecLocal_Approve local approve
-func (c *Manage) ExecLocal_Approve(payload *mty.ApproveConfig, tx *types.Transaction, receiptData *types.ReceiptData, index int) (*types.LocalDBSet, error) {
+func (c *Manage) ExecLocal_Approve(_ *mty.ApproveConfig, tx *types.Transaction, receiptData *types.ReceiptData, _ int) (*types.LocalDBSet, error) {
 	return c.execAutoLocalItem(tx, receiptData)
 }
 

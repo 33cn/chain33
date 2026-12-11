@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found In the LICENSE file.
 
+// Package timeline implements the timeline mempool.
 package timeline
 
 import (

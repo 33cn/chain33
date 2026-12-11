@@ -1215,12 +1215,12 @@ func Test_RecoverPush(t *testing.T) {
 }
 
 // init work
-func NewChain33Mock(cfgpath string, mockapi client.QueueProtocolAPI) *Chain33Mock {
+func NewChain33Mock(_ string, mockapi client.QueueProtocolAPI) *Chain33Mock {
 	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
 	return newWithConfigNoLock(cfg, mockapi)
 }
 
-func NewChain33MockWithFlag(cfgpath string, mockapi client.QueueProtocolAPI, isRecordBlockSequence, enablePushSubscribe bool) *Chain33Mock {
+func NewChain33MockWithFlag(_ string, mockapi client.QueueProtocolAPI, isRecordBlockSequence, enablePushSubscribe bool) *Chain33Mock {
 	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
 	cfg.GetModuleConfig().BlockChain.IsRecordBlockSequence = isRecordBlockSequence
 	cfg.GetModuleConfig().BlockChain.EnablePushSubscribe = enablePushSubscribe

@@ -7,7 +7,7 @@ import (
 )
 
 func TestRegisterKVExpiredCheckerFull(t *testing.T) {
-	RegisterKVExpiredChecker("test_checker", func(key, value []byte) bool {
+	RegisterKVExpiredChecker("test_checker", func(key, _ []byte) bool {
 		return len(key) > 0
 	})
 

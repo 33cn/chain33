@@ -1720,10 +1720,7 @@ func (wallet *Wallet) ProcImportPrivkeysFile(fileName, passwd string) error {
 		}
 
 		_, err = wallet.procImportPrivKey(PrivKey)
-		if err == types.ErrPrivkeyExist {
-			// 修改标签名称 是否需要?
-			// wallet.ProcWalletSetLabel()
-		} else if err != nil {
+		if err != nil && err != types.ErrPrivkeyExist {
 			walletlog.Info("ProcImportPrivKey procImportPrivKey error")
 			return err
 		}

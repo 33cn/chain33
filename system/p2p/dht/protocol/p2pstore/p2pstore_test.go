@@ -382,20 +382,20 @@ func initEnv(t *testing.T, q queue.Queue) (*Protocol, *Protocol) {
 
 type defaultDiscovery struct{}
 
-func (dd *defaultDiscovery) Advertise(ctx context.Context, ns string, opts ...discovery.Option) (time.Duration, error) {
+func (dd *defaultDiscovery) Advertise(_ context.Context, _ string, _ ...discovery.Option) (time.Duration, error) {
 	return 0, nil
 }
 
-func (dd *defaultDiscovery) FindPeers(ctx context.Context, ns string, opts ...discovery.Option) (<-chan peer.AddrInfo, error) {
+func (dd *defaultDiscovery) FindPeers(_ context.Context, _ string, _ ...discovery.Option) (<-chan peer.AddrInfo, error) {
 	return nil, types.ErrNotFound
 }
 
 type peerInfoManager struct{}
 
-func (p *peerInfoManager) Refresh(info *types.Peer)      {}
-func (p *peerInfoManager) Fetch(pid peer.ID) *types.Peer { return nil }
-func (p *peerInfoManager) FetchAll() []*types.Peer       { return nil }
-func (p *peerInfoManager) PeerHeight(pid peer.ID) int64 {
+func (p *peerInfoManager) Refresh(_ *types.Peer)       {}
+func (p *peerInfoManager) Fetch(_ peer.ID) *types.Peer { return nil }
+func (p *peerInfoManager) FetchAll() []*types.Peer     { return nil }
+func (p *peerInfoManager) PeerHeight(_ peer.ID) int64 {
 	return p.PeerMaxHeight()
 }
 

@@ -67,7 +67,7 @@ func Run(RPCAddr, ParaName, name string) {
 	closeCmd := &cobra.Command{
 		Use:   "close",
 		Short: "Close " + chain33Cfg.GetTitle(),
-		Run: func(cmd *cobra.Command, args []string) {
+		Run: func(cmd *cobra.Command, _ []string) {
 			rpcLaddr, err := cmd.Flags().GetString("rpc_laddr")
 			if err != nil {
 				panic(err)

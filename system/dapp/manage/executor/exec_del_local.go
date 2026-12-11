@@ -9,11 +9,11 @@ import (
 )
 
 // ExecDelLocal 重写基类
-func (c *Manage) ExecDelLocal(tx *types.Transaction, receipt *types.ReceiptData, index int) (*types.LocalDBSet, error) {
+func (c *Manage) ExecDelLocal(tx *types.Transaction, receipt *types.ReceiptData, _ int) (*types.LocalDBSet, error) {
 	return c.execAutoDelLocal(tx, receipt)
 }
 
-func (c *Manage) execAutoDelLocal(tx *types.Transaction, receiptData *types.ReceiptData) (*types.LocalDBSet, error) {
+func (c *Manage) execAutoDelLocal(tx *types.Transaction, _ *types.ReceiptData) (*types.LocalDBSet, error) {
 	kvs, err := c.DelRollbackKV(tx, tx.Execer)
 	if err != nil {
 		return nil, err

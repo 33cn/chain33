@@ -121,10 +121,10 @@ func newskipListNode(level int, value *SkipValue) *skipListNode {
 }
 
 // NewSkipList 构建一个跳跃表
-func NewSkipList(min *SkipValue) *SkipList {
+func NewSkipList(minValue *SkipValue) *SkipList {
 	sl := &SkipList{}
 	sl.level = 1
-	sl.header = newskipListNode(maxLevel, min)
+	sl.header = newskipListNode(maxLevel, minValue)
 	return sl
 }
 
