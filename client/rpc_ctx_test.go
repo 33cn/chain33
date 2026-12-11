@@ -13,7 +13,6 @@ import (
 
 	"fmt"
 
-	"github.com/pkg/errors"
 	"google.golang.org/grpc"
 )
 
@@ -366,7 +365,7 @@ func (c *GrpcCtx) Run() (err error) {
 		}
 		errRet = err
 	default:
-		errRet = errors.New(fmt.Sprintf("Unsupport method %v", c.Method))
+		errRet = fmt.Errorf("Unsupport method %v", c.Method)
 	}
 	return errRet
 }

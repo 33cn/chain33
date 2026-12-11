@@ -65,7 +65,7 @@ func addDumpKeyFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("addr")
 }
 
-func dumpKey(cmd *cobra.Command, args []string) {
+func dumpKey(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	addr, _ := cmd.Flags().GetString("addr")
 	params := types.ReqString{
@@ -86,7 +86,7 @@ func GetAccountListCmd() *cobra.Command {
 	return cmd
 }
 
-func listAccount(cmd *cobra.Command, args []string) {
+func listAccount(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	var res rpctypes.WalletAccounts
 	ctx := jsonclient.NewRPCCtx(rpcLaddr, "Chain33.GetAccounts", nil, &res)
@@ -149,7 +149,7 @@ func getExecuterNameString() string {
 	return str
 }
 
-func balance(cmd *cobra.Command, args []string) {
+func balance(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	addr, _ := cmd.Flags().GetString("addr")
 	execer, _ := cmd.Flags().GetString("exec")
@@ -281,7 +281,7 @@ func addImportKeyFlags(cmd *cobra.Command) {
 	cmd.Flags().Int32P("addressType", "t", 0, "address type ID, btc(0), btcMultiSign(1), eth(2)")
 }
 
-func importKey(cmd *cobra.Command, args []string) {
+func importKey(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	key, _ := cmd.Flags().GetString("key")
 	label, _ := cmd.Flags().GetString("label")
@@ -330,7 +330,7 @@ func addCreateAccountFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("label")
 }
 
-func createAccount(cmd *cobra.Command, args []string) {
+func createAccount(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	label, _ := cmd.Flags().GetString("label")
 	addressType, _ := cmd.Flags().GetInt32("addressType")
@@ -374,7 +374,7 @@ func addRandAccountFlags(cmd *cobra.Command) {
 	cmd.Flags().Int32P("lang", "l", 0, "seed language(0:English, 1:简体中文)")
 	cmd.MarkFlagRequired("lang")
 }
-func getRandAccount(cmd *cobra.Command, args []string) {
+func getRandAccount(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	lang, _ := cmd.Flags().GetInt32("lang")
 
@@ -400,7 +400,7 @@ func addGetPubKeyFlags(cmd *cobra.Command) {
 	cmd.Flags().StringP("key", "k", "", "ecdsa private key(hex)")
 	cmd.MarkFlagRequired("key")
 }
-func getPubKey(cmd *cobra.Command, args []string) {
+func getPubKey(cmd *cobra.Command, _ []string) {
 
 	key, _ := cmd.Flags().GetString("key")
 
@@ -439,7 +439,7 @@ func addPubKeyFlags(cmd *cobra.Command) {
 	cmd.Flags().StringP("pub", "p", "", "pub key string")
 	cmd.MarkFlagRequired("pub")
 }
-func getPubToAddr(cmd *cobra.Command, args []string) {
+func getPubToAddr(cmd *cobra.Command, _ []string) {
 
 	pub, _ := cmd.Flags().GetString("pub")
 	addressType, _ := cmd.Flags().GetInt32("addressType")
@@ -470,7 +470,7 @@ func PrivKeyToAddrCmd() *cobra.Command {
 	return cmd
 }
 
-func getPrivToAddr(cmd *cobra.Command, args []string) {
+func getPrivToAddr(cmd *cobra.Command, _ []string) {
 	key, _ := cmd.Flags().GetString("key")
 	addressType, _ := cmd.Flags().GetInt32("addressType")
 
@@ -528,7 +528,7 @@ func addSetLabelFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("label")
 }
 
-func getAccount(cmd *cobra.Command, args []string) {
+func getAccount(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	label, _ := cmd.Flags().GetString("label")
 
@@ -547,7 +547,7 @@ func getAccount(cmd *cobra.Command, args []string) {
 	ctx.RunExt(cfg)
 }
 
-func setLabel(cmd *cobra.Command, args []string) {
+func setLabel(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	addr, _ := cmd.Flags().GetString("addr")
 	label, _ := cmd.Flags().GetString("label")
@@ -607,7 +607,7 @@ func ImportKeysFileCmd() *cobra.Command {
 	return cmd
 }
 
-func dumpKeys(cmd *cobra.Command, args []string) {
+func dumpKeys(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	file, _ := cmd.Flags().GetString("file")
 	pwd, _ := cmd.Flags().GetString("pwd")
@@ -620,7 +620,7 @@ func dumpKeys(cmd *cobra.Command, args []string) {
 	ctx.Run()
 }
 
-func importKeys(cmd *cobra.Command, args []string) {
+func importKeys(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	file, _ := cmd.Flags().GetString("file")
 	pwd, _ := cmd.Flags().GetString("pwd")

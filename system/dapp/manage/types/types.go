@@ -73,7 +73,7 @@ func (m *ManageType) GetPayload() types.Message {
 }
 
 // Amount amount
-func (m ManageType) Amount(tx *types.Transaction) (int64, error) {
+func (m ManageType) Amount(_ *types.Transaction) (int64, error) {
 	return 0, nil
 }
 

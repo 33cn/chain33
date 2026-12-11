@@ -1,3 +1,4 @@
+// Package types implements the ethrpc request and response types.
 package types
 
 import (

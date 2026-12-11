@@ -34,7 +34,7 @@ type walletBizPlicy struct {
 	walletOperate wcom.WalletOperate
 }
 
-func (policy *walletBizPlicy) Init(walletBiz wcom.WalletOperate, sub []byte) {
+func (policy *walletBizPlicy) Init(walletBiz wcom.WalletOperate, _ []byte) {
 	policy.setWalletOperate(walletBiz)
 }
 
@@ -50,15 +50,15 @@ func (policy *walletBizPlicy) getWalletOperate() wcom.WalletOperate {
 	return policy.walletOperate
 }
 
-func (policy *walletBizPlicy) OnAddBlockTx(block *types.BlockDetail, tx *types.Transaction, index int32, dbbatch db.Batch) *types.WalletTxDetail {
+func (policy *walletBizPlicy) OnAddBlockTx(_ *types.BlockDetail, _ *types.Transaction, _ int32, _ db.Batch) *types.WalletTxDetail {
 	return nil
 }
 
-func (policy *walletBizPlicy) OnDeleteBlockTx(block *types.BlockDetail, tx *types.Transaction, index int32, dbbatch db.Batch) *types.WalletTxDetail {
+func (policy *walletBizPlicy) OnDeleteBlockTx(_ *types.BlockDetail, _ *types.Transaction, _ int32, _ db.Batch) *types.WalletTxDetail {
 	return nil
 }
 
-func (policy *walletBizPlicy) SignTransaction(key crypto.PrivKey, req *types.ReqSignRawTx) (needSysSign bool, signtx string, err error) {
+func (policy *walletBizPlicy) SignTransaction(_ crypto.PrivKey, _ *types.ReqSignRawTx) (needSysSign bool, signtx string, err error) {
 	needSysSign = true
 	return
 }
@@ -78,13 +78,13 @@ func (policy *walletBizPlicy) OnImportPrivateKey(acc *types.Account) {
 func (policy *walletBizPlicy) OnWalletLocked() {
 }
 
-func (policy *walletBizPlicy) OnWalletUnlocked(WalletUnLock *types.WalletUnLock) {
+func (policy *walletBizPlicy) OnWalletUnlocked(_ *types.WalletUnLock) {
 }
 
-func (policy *walletBizPlicy) OnAddBlockFinish(block *types.BlockDetail) {
+func (policy *walletBizPlicy) OnAddBlockFinish(_ *types.BlockDetail) {
 }
 
-func (policy *walletBizPlicy) OnDeleteBlockFinish(block *types.BlockDetail) {
+func (policy *walletBizPlicy) OnDeleteBlockFinish(_ *types.BlockDetail) {
 }
 
 func (policy *walletBizPlicy) OnClose() {
@@ -93,7 +93,7 @@ func (policy *walletBizPlicy) OnClose() {
 func (policy *walletBizPlicy) OnSetQueueClient() {
 }
 
-func (policy *walletBizPlicy) Call(funName string, in types.Message) (ret types.Message, err error) {
+func (policy *walletBizPlicy) Call(_ string, _ types.Message) (ret types.Message, err error) {
 	err = types.ErrNotSupport
 	return
 }

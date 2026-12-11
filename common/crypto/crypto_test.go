@@ -209,22 +209,22 @@ func (d democrypto) PrivKeyFromBytes([]byte) (crypto.PrivKey, error) {
 func (d democrypto) PubKeyFromBytes([]byte) (crypto.PubKey, error) {
 	return nil, nil
 }
-func (d democrypto) Validate(msg, pub, sig []byte) error {
+func (d democrypto) Validate(_, _, _ []byte) error {
 	return nil
 }
 
 //AggregateCrypto 聚合签名
 
-func (d democrypto) Aggregate(sigs []crypto.Signature) (crypto.Signature, error) {
+func (d democrypto) Aggregate(_ []crypto.Signature) (crypto.Signature, error) {
 	return nil, nil
 }
-func (d democrypto) AggregatePublic(pubs []crypto.PubKey) (crypto.PubKey, error) {
+func (d democrypto) AggregatePublic(_ []crypto.PubKey) (crypto.PubKey, error) {
 	return nil, nil
 }
-func (d democrypto) VerifyAggregatedOne(pubs []crypto.PubKey, m []byte, sig crypto.Signature) error {
+func (d democrypto) VerifyAggregatedOne(_ []crypto.PubKey, _ []byte, _ crypto.Signature) error {
 	return nil
 }
-func (d democrypto) VerifyAggregatedN(pubs []crypto.PubKey, ms [][]byte, sig crypto.Signature) error {
+func (d democrypto) VerifyAggregatedN(_ []crypto.PubKey, _ [][]byte, _ crypto.Signature) error {
 	return nil
 }
 

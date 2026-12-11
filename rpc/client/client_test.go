@@ -42,7 +42,7 @@ func newTestChannelClient() *ChannelClient {
 }
 
 // TODO
-func TestInit(t *testing.T) {
+func TestInit(_ *testing.T) {
 	client := newTestChannelClient()
 	qm := &qmock.Client{}
 	cfg := client.GetConfig()

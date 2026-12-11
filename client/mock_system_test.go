@@ -100,7 +100,7 @@ func (mock *mockClient) NewMessage(topic string, ty int64, data interface{}) *qu
 	return mock.c.NewMessage(topic, ty, data)
 }
 
-func (mock *mockClient) FreeMessage(msg ...*queue.Message) {
+func (mock *mockClient) FreeMessage(_ ...*queue.Message) {
 }
 
 func (mock *mockClient) GetConfig() *types.Chain33Config {
@@ -139,7 +139,7 @@ func (mock *mockQueue) Name() string {
 	return mock.q.Name()
 }
 
-func (mock *mockSystem) startup(size int) client.QueueProtocolAPI {
+func (mock *mockSystem) startup(_ int) client.QueueProtocolAPI {
 
 	var q = queue.New("channel")
 	q.SetConfig(types.NewChain33Config(types.GetDefaultCfgstring()))

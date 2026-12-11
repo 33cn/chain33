@@ -20,10 +20,9 @@ func init() {
 
 // 地址相关交易费列表
 type addrFeeIndexPlugin struct {
-	pluginBase
 }
 
-func (p *addrFeeIndexPlugin) CheckEnable(executor *executor, enable bool) (kvs []*types.KeyValue, ok bool, err error) {
+func (p *addrFeeIndexPlugin) CheckEnable(_ *executor, enable bool) (kvs []*types.KeyValue, ok bool, err error) {
 	return nil, enable, nil
 }
 

@@ -273,7 +273,7 @@ func TestMessage_ReplyErr(t *testing.T) {
 	q.Start()
 }
 
-func TestChanSubCallback(t *testing.T) {
+func TestChanSubCallback(_ *testing.T) {
 	q := New("channel")
 	client := q.Client()
 	client.Sub("hello")
@@ -281,7 +281,7 @@ func TestChanSubCallback(t *testing.T) {
 	go func() {
 		for i := 0; i < 1025; i++ {
 			sub := q.(*queue).chanSub("hello")
-			msg := NewMessageCallback(1, "", 0, nil, func(msg *Message) {
+			msg := NewMessageCallback(1, "", 0, nil, func(_ *Message) {
 				done <- struct{}{}
 			})
 			sub.high <- msg
@@ -446,7 +446,7 @@ func BenchmarkChanSubCallback(b *testing.B) {
 	go func() {
 		for i := 0; i < b.N; i++ {
 			sub := q.(*queue).chanSub("hello")
-			msg := NewMessageCallback(1, "", 0, nil, func(msg *Message) {
+			msg := NewMessageCallback(1, "", 0, nil, func(_ *Message) {
 				done <- struct{}{}
 			})
 			sub.high <- msg
@@ -471,7 +471,7 @@ func BenchmarkChanSubCallback2(b *testing.B) {
 		for i := 0; i < b.N; i++ {
 			sub := q.(*queue).chanSub("hello")
 			done := make(chan struct{}, 1)
-			msg := NewMessageCallback(1, "", 0, nil, func(msg *Message) {
+			msg := NewMessageCallback(1, "", 0, nil, func(_ *Message) {
 				done <- struct{}{}
 			})
 			sub.high <- msg

@@ -1,5 +1,36 @@
 changelog
 
+## [1.75.9](https://github.com/33cn/chain33/compare/v1.75.8...v1.75.9) (2026-12-11)
+
+
+### Bug Fixes
+
+* **executor:** clear pending LocalDB writes on rollback ([8bd41ba](https://github.com/33cn/chain33/commit/8bd41ba335bb05df12c6237f97d570b3b8227f3b))
+* **executor:** discard rolled-back LocalDB writes ([eb96ad2](https://github.com/33cn/chain33/commit/eb96ad2c02894c7024f1b9d5ff48276a53c99c8d))
+* **executor:** preserve pending writes across rollback ([62b1df5](https://github.com/33cn/chain33/commit/62b1df5d387e3e99372150f2f8b84cff1be6f3cf))
+
+## [1.75.8](https://github.com/33cn/chain33/compare/v1.75.7...v1.75.8) (2026-12-11)
+
+
+### Bug Fixes
+
+* **lint:** make the lint gate effective on Go 1.23 ([#1434](https://github.com/33cn/chain33/issues/1434)) ([b7714c2](https://github.com/33cn/chain33/commit/b7714c2737924a197b0d0c9d999892ec430a9190))
+
+## [1.75.7](https://github.com/33cn/chain33/compare/v1.75.6...v1.75.7) (2026-12-09)
+
+
+### Bug Fixes
+
+* **types,mempool,executor:** harden signature type handling ([#1430](https://github.com/33cn/chain33/issues/1430)) ([c194e91](https://github.com/33cn/chain33/commit/c194e91e182124a7eda2bac25c019ec70d7a6de2))
+
+## [1.75.6](https://github.com/33cn/chain33/compare/v1.75.5...v1.75.6) (2026-12-08)
+
+
+### Bug Fixes
+
+* **cggmp:** only evict expired pending buffers, never a fresh one ([59843dd](https://github.com/33cn/chain33/commit/59843ddedbf75df19b845fb74b891da0761984e0))
+* **tss:** bound the pending-session buffer with a TTL and oldest-first eviction ([3f6a7d0](https://github.com/33cn/chain33/commit/3f6a7d0abae65f1081699e8f5ffb7adac1600066))
+
 ## [1.75.5](https://github.com/33cn/chain33/compare/v1.75.4...v1.75.5) (2026-11-30)
 
 
