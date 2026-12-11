@@ -29,21 +29,21 @@ func (d Driver) GenKey() (crypto.PrivKey, error) {
 }
 
 // PrivKeyFromBytes 字节转为私钥
-func (d Driver) PrivKeyFromBytes(b []byte) (privKey crypto.PrivKey, err error) {
+func (d Driver) PrivKeyFromBytes(_ []byte) (privKey crypto.PrivKey, err error) {
 	return nil, nil
 }
 
 // PubKeyFromBytes 字节转为公钥
-func (d Driver) PubKeyFromBytes(b []byte) (pubKey crypto.PubKey, err error) {
+func (d Driver) PubKeyFromBytes(_ []byte) (pubKey crypto.PubKey, err error) {
 	return nil, nil
 }
 
 // SignatureFromBytes 字节转为签名
-func (d Driver) SignatureFromBytes(b []byte) (sig crypto.Signature, err error) {
+func (d Driver) SignatureFromBytes(_ []byte) (sig crypto.Signature, err error) {
 	return nil, nil
 }
 
 // Validate validate msg and signature
-func (d Driver) Validate(msg, pub, sig []byte) error {
+func (d Driver) Validate(_, _, _ []byte) error {
 	return nil
 }

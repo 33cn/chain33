@@ -1,3 +1,4 @@
+// Package main is the seedtool command.
 package main
 
 import (

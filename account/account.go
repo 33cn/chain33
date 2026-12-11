@@ -101,7 +101,7 @@ func (acc *DB) LoadAccount(addr string) *types.Account {
 }
 
 // CheckTransfer 检查交易
-func (acc *DB) CheckTransfer(from, to string, amount int64) error {
+func (acc *DB) CheckTransfer(from, _ string, amount int64) error {
 	if !acc.CheckAmount(amount) {
 		return types.ErrAmount
 	}
@@ -450,9 +450,8 @@ func genPrefixEdge(prefix []byte) (r []byte) {
 		if r[i] < 0xff {
 			r[i]++
 			break
-		} else {
-			i--
 		}
+		i--
 	}
 
 	return r

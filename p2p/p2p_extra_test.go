@@ -8,12 +8,12 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestManagerWait(t *testing.T) {
+func TestManagerWait(_ *testing.T) {
 	mgr := &Manager{}
 	mgr.Wait()
 }
 
-func TestManagerHandleP2PSub(t *testing.T) {
+func TestManagerHandleP2PSub(_ *testing.T) {
 	mgr := &Manager{}
 	mgr.handleP2PSub()
 }

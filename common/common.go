@@ -82,10 +82,10 @@ func MaxInt32(left, right int32) int32 {
 }
 
 // GetRandBytes 获取随机字节
-func GetRandBytes(min, max int) []byte {
-	length := max
-	if min < max {
-		length = min + random.Intn(max-min)
+func GetRandBytes(minLen, maxLen int) []byte {
+	length := maxLen
+	if minLen < maxLen {
+		length = minLen + random.Intn(maxLen-minLen)
 	}
 	result := make([]byte, length)
 	for i := 0; i < length; i++ {
@@ -102,10 +102,10 @@ func GetRandString(length int) string {
 var printString = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 // GetRandPrintString 获取随机可打印字符串
-func GetRandPrintString(min, max int) string {
-	l := max
-	if min < max {
-		l = min + random.Intn(max-min)
+func GetRandPrintString(minLen, maxLen int) string {
+	l := maxLen
+	if minLen < maxLen {
+		l = minLen + random.Intn(maxLen-minLen)
 	}
 	result := make([]byte, l)
 	for i := 0; i < l; i++ {

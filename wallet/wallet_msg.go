@@ -2,6 +2,11 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
+// The On_ prefix is the reflection dispatch convention of the wallet query API
+// (wallet/common/NewQueryData("On_")), so these method names intentionally contain
+// an underscore.
+//revive:disable:var-naming
+
 package wallet
 
 import (
@@ -138,7 +143,7 @@ func (wallet *Wallet) On_WalletSetPasswd(req *types.ReqWalletSetPasswd) (types.M
 }
 
 // On_WalletLock 处理钱包加锁
-func (wallet *Wallet) On_WalletLock(req *types.ReqNil) (types.Message, error) {
+func (wallet *Wallet) On_WalletLock(_ *types.ReqNil) (types.Message, error) {
 	reply := &types.Reply{
 		IsOk: true,
 	}
@@ -221,7 +226,7 @@ func (wallet *Wallet) On_SaveSeed(req *types.SaveSeedByPw) (types.Message, error
 }
 
 // On_GetWalletStatus 处理获取钱包状态
-func (wallet *Wallet) On_GetWalletStatus(req *types.ReqNil) (types.Message, error) {
+func (wallet *Wallet) On_GetWalletStatus(_ *types.ReqNil) (types.Message, error) {
 	reply := wallet.GetWalletStatus()
 	return reply, nil
 }
@@ -257,7 +262,7 @@ func (wallet *Wallet) On_ErrToFront(req *types.ReportErrEvent) (types.Message, e
 }
 
 // On_FatalFailure 定时查询是否有致命性故障产生
-func (wallet *Wallet) On_FatalFailure(req *types.ReqNil) (types.Message, error) {
+func (wallet *Wallet) On_FatalFailure(_ *types.ReqNil) (types.Message, error) {
 	reply := &types.Int32{
 		Data: wallet.getFatalFailure(),
 	}
