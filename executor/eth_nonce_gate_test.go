@@ -506,7 +506,7 @@ func (d *successEthDriver) Exec(_ *types.Transaction, _ int) (*types.Receipt, er
 	return &types.Receipt{Ty: types.ExecOk}, nil
 }
 
-func (d *successEthDriver) ExecLocal(tx *types.Transaction, receipt *types.ReceiptData, index int) (*types.LocalDBSet, error) {
+func (d *successEthDriver) ExecLocal(_ *types.Transaction, _ *types.ReceiptData, _ int) (*types.LocalDBSet, error) {
 	key := secp256k1eth.CaculCoinsEvmAccountKey(d.addr)
 	nonce := int64(0)
 	if raw, err := d.GetLocalDB().Get(key); err == nil {
