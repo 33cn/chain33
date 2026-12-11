@@ -1,5 +1,14 @@
 changelog
 
+## [1.75.9](https://github.com/33cn/chain33/compare/v1.75.8...v1.75.9) (2026-12-11)
+
+
+### Bug Fixes
+
+* **executor:** clear pending LocalDB writes on rollback ([8bd41ba](https://github.com/33cn/chain33/commit/8bd41ba335bb05df12c6237f97d570b3b8227f3b))
+* **executor:** discard rolled-back LocalDB writes ([eb96ad2](https://github.com/33cn/chain33/commit/eb96ad2c02894c7024f1b9d5ff48276a53c99c8d))
+* **executor:** preserve pending writes across rollback ([62b1df5](https://github.com/33cn/chain33/commit/62b1df5d387e3e99372150f2f8b84cff1be6f3cf))
+
 ## [1.75.8](https://github.com/33cn/chain33/compare/v1.75.7...v1.75.8) (2026-12-11)
 
 
