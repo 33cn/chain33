@@ -821,9 +821,11 @@ func (e *executor) execTx(exec *Executor, tx *types.Transaction, index int) (*ty
 	// nonce it consumes stays put for the rest of the block and every following Expire
 	// variant of the same embedded Ethereum transaction passes the pre-fee gate and pays
 	// another fee. Advance the in-block LocalDB here (ForkEthSignEnvelopeV3) so the next
-	// variant is rejected before the fee. The block-level ExecLocal loop persists the same
-	// value (attachFailedEnvelopeNonce). A successful transaction already bumped through
-	// ExecLocalSameTime, and a proxy carrier keeps its own bookkeeping; neither reaches here.
+	// variant is rejected before the fee. Persistence is not handled here: the EVM
+	// executor's own ExecLocal emits the advance for a failed eth-signed transaction in the
+	// later block-level pass, together with its rollback record. A successful transaction
+	// already bumped through ExecLocalSameTime, and a proxy carrier keeps its own
+	// bookkeeping; neither reaches here.
 	if err != nil && !isProxyExec {
 		if kv, ok := e.ethNonceBumpKV(tx); ok {
 			if setErr := e.localDB.Set(kv.Key, kv.Value); setErr != nil {
@@ -955,31 +957,6 @@ func (e *executor) ethNonceBumpKV(tx *types.Transaction) (*types.KeyValue, bool)
 	}, true
 }
 
-// attachFailedEnvelopeNonce adds the EVM nonce advance of a kept but failed eth-signed
-// envelope transaction to the ExecLocal result, so the write is persisted with the block's
-// local entries. The EVM executor emits this entry itself for such a transaction; it is added
-// only when absent, so the nonce is never advanced twice.
-func (e *executor) attachFailedEnvelopeNonce(tx *types.Transaction, r *types.ReceiptData, kv *types.LocalDBSet) *types.LocalDBSet {
-	// A successful transaction already advances the nonce in its own ExecLocal.
-	if r == nil || r.GetTy() == types.ExecOk {
-		return kv
-	}
-	bump, ok := e.ethNonceBumpKV(tx)
-	if !ok {
-		return kv
-	}
-	if kv == nil {
-		kv = &types.LocalDBSet{}
-	}
-	for _, item := range kv.KV {
-		if bytes.Equal(item.GetKey(), bump.Key) {
-			return kv
-		}
-	}
-	kv.KV = append(kv.KV, bump)
-	return kv
-}
-
 func (e *executor) isExecLocalSameTime(tx *types.Transaction, index int) bool {
 	exec := e.loadDriver(tx, index)
 	return exec.ExecutorOrder() == drivers.ExecLocalSameTime
@@ -1020,7 +997,6 @@ func (e *executor) execLocalTx(tx *types.Transaction, r *types.ReceiptData, inde
 	if err != nil {
 		return nil, err
 	}
-	kv = e.attachFailedEnvelopeNonce(tx, r, kv)
 	memkvset := e.localDB.(*LocalDB).GetSetKeys()
 	if kv != nil && kv.KV != nil {
 		err := e.checkKV(memkvset, kv.KV)

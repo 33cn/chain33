@@ -50,6 +50,8 @@ const ForkEthSignEnvelopeV2 = "ForkEthSignEnvelopeV2"
 // 通过校验、被留在区块里并再次扣费。启用后, 被保留但执行失败的 eth 签名信封交易会推进
 // 存储的 EVM nonce, 后续变体在扣费前被拒绝。需同时开启 ForkEthSignEnvelope 与 V2。
 // 关闭(缺省 MaxHeight 或配置为 -1)时保持旧行为, 历史区块按旧规则重放。
+// 注意: 必须配置为未来高度。对已包含"同一区块内重复出现同一嵌入 eth 交易变体"的历史
+// 高度生效时, 重放会在扣费前的 gate 处得到与该块执行时不同的结论, 验证节点会拒绝该块。
 const ForkEthSignEnvelopeV3 = "ForkEthSignEnvelopeV3"
 
 // Forks fork分叉结构体
