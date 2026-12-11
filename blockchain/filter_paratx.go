@@ -153,6 +153,27 @@ func (chain *BlockChain) GetParaTxByHeight(req *types.ReqParaTxByHeight) (*types
 	return &paraTxs, nil
 }
 
+// GetParaTxIndex returns the para tx index of one block by height and title.
+// The index is written when a block is saved with a registered
+// ParaTxIndexBuilder; it returns ErrNotFound when no index exists, and the
+// caller falls back to reading the block body.
+// When req.Hash is set, it must match the stored block hash; a mismatch also
+// returns ErrNotFound so the caller treats the index as unusable. An empty hash
+// means the check is skipped.
+func (chain *BlockChain) GetParaTxIndex(req *types.ReqParaTxIndex) (*types.HeightParaIndex, error) {
+	if req == nil || req.Height < 0 || req.Title == "" || !strings.HasPrefix(req.Title, types.ParaKeyX) {
+		return nil, types.ErrInvalidParam
+	}
+	index, err := getParaTxIndex(chain.blockStore.db, req.Height, req.Title)
+	if err != nil {
+		return nil, err
+	}
+	if len(req.Hash) != 0 && !bytes.Equal(req.Hash, index.GetHash()) {
+		return nil, types.ErrNotFound
+	}
+	return index, nil
+}
+
 // 获取指定title子链roothash在指定高度上的路径证明
 func (chain *BlockChain) getChildChainProofs(height int64, blockHash []byte, title string, txs []*types.Transaction) ([][]byte, []byte, uint32) {
 	var branch [][]byte

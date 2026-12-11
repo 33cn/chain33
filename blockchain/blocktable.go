@@ -378,6 +378,175 @@ func getParaTxByIndex(db dbm.DB, indexName string, prefix []byte, primaryKey []b
 }
 
 /*
+table  paratxindex
+data:  types.HeightParaIndex
+primary:heighttitle
+index: height
+
+Rows are written only by the builder registered through RegParaTxIndexBuilder;
+the table stays empty while no builder is registered.
+
+The index stores the full tx bytes of para cross txs, so it can be large. It is
+not cleaned by reduceLocaldb or chunk pruning, and there is no backfill: blocks
+saved before a builder was registered get no row (a from-zero replay builds the
+index as it goes). DelBlock removes the rows of a rolled back height.
+*/
+var paratxIndexOpt = &table.Option{
+	Prefix:  "CHAIN-paratx-index",
+	Name:    "paratxindex",
+	Primary: "heighttitle",
+	Index:   []string{"height"},
+}
+
+// ParaTxIndexRow table meta 结构
+type ParaTxIndexRow struct {
+	*types.HeightParaIndex
+}
+
+// NewParaTxIndexRow 新建一个meta 结构
+func NewParaTxIndexRow() *ParaTxIndexRow {
+	return &ParaTxIndexRow{HeightParaIndex: &types.HeightParaIndex{}}
+}
+
+// NewParaTxIndexTable 新建表
+func NewParaTxIndexTable(kvdb dbm.KV) *table.Table {
+	rowmeta := NewParaTxIndexRow()
+	table, err := table.NewTable(rowmeta, kvdb, paratxIndexOpt)
+	if err != nil {
+		panic(err)
+	}
+	return table
+}
+
+// CreateRow 新建数据行
+func (paratxIndex *ParaTxIndexRow) CreateRow() *table.Row {
+	return &table.Row{Data: &types.HeightParaIndex{}}
+}
+
+// SetPayload 设置数据
+func (paratxIndex *ParaTxIndexRow) SetPayload(data types.Message) error {
+	if heightParaIndex, ok := data.(*types.HeightParaIndex); ok {
+		paratxIndex.HeightParaIndex = heightParaIndex
+		return nil
+	}
+	return types.ErrTypeAsset
+}
+
+// Get 获取索引对应的key值
+func (paratxIndex *ParaTxIndexRow) Get(key string) ([]byte, error) {
+	if key == "heighttitle" {
+		return calcHeightTitleKey(paratxIndex.Height, paratxIndex.Title), nil
+	} else if key == "height" {
+		return calcHeightParaKey(paratxIndex.Height), nil
+	}
+	return nil, types.ErrNotFound
+}
+
+// buildParaTxIndex 构建区块的平行链跨链交易索引
+// 索引只用于加速跨链交易执行, 未注册builder时返回空,
+// 构建失败或者builder panic都不能影响区块本身的保存
+func buildParaTxIndex(cfg *types.Chain33Config, detail *types.BlockDetail) (indexes []*types.HeightParaIndex, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			indexes = nil
+			err = fmt.Errorf("para tx index builder panic: %v", r)
+		}
+	}()
+	return types.BuildParaTxIndex(cfg, detail)
+}
+
+// saveParaTxIndexForBlock 构建并保存区块的平行链跨链交易索引
+// 未注册builder时不会产生任何数据
+func saveParaTxIndexForBlock(cfg *types.Chain33Config, db dbm.DB, detail *types.BlockDetail) ([]*types.KeyValue, error) {
+	if detail == nil || detail.Block == nil {
+		return nil, nil
+	}
+	indexes, err := buildParaTxIndex(cfg, detail)
+	if err != nil || len(indexes) == 0 {
+		return nil, err
+	}
+	// The table is keyed by height and DelBlock removes rows by height, so the
+	// height and hash must come from chain33's own view of the block. Trusting a
+	// builder-provided value would leave rows that rollback can never reach.
+	hash := detail.Block.Hash(cfg)
+	valid := make([]*types.HeightParaIndex, 0, len(indexes))
+	for _, index := range indexes {
+		if index == nil {
+			continue
+		}
+		index.Height = detail.Block.Height
+		index.Hash = hash
+		valid = append(valid, index)
+	}
+	return saveParaTxIndexTable(db, valid)
+}
+
+// saveParaTxIndexTable 保存平行链跨链交易索引
+func saveParaTxIndexTable(db dbm.DB, indexes []*types.HeightParaIndex) ([]*types.KeyValue, error) {
+	if len(indexes) == 0 {
+		return nil, nil
+	}
+	kvdb := dbm.NewKVDB(db)
+	table := NewParaTxIndexTable(kvdb)
+	for _, index := range indexes {
+		err := table.Replace(index)
+		if err != nil {
+			return nil, err
+		}
+	}
+	kvs, err := table.Save()
+	if err != nil {
+		return nil, err
+	}
+	return kvs, nil
+}
+
+// delParaTxIndexTable 删除本高度对应的所有平行链跨链交易索引
+func delParaTxIndexTable(db dbm.DB, height int64) ([]*types.KeyValue, error) {
+	kvdb := dbm.NewKVDB(db)
+	table := NewParaTxIndexTable(kvdb)
+	rows, err := table.ListIndex("height", calcHeightParaKey(height), nil, 0, dbm.ListASC)
+	if err != nil {
+		// ListIndex reports ErrNotFound when the height has no index rows, which
+		// is the normal case while no builder is registered.
+		if err == types.ErrNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	for _, row := range rows {
+		err := table.Del(row.Primary)
+		if err != nil {
+			return nil, err
+		}
+	}
+	kvs, err := table.Save()
+	if err != nil {
+		return nil, err
+	}
+	return kvs, nil
+}
+
+// getParaTxIndex 通过height和title获取平行链跨链交易索引
+func getParaTxIndex(db dbm.DB, height int64, title string) (*types.HeightParaIndex, error) {
+	kvdb := dbm.NewKVDB(db)
+	table := NewParaTxIndexTable(kvdb)
+
+	row, err := table.GetData(calcHeightTitleKey(height, title))
+	if err != nil {
+		return nil, err
+	}
+	index, ok := row.Data.(*types.HeightParaIndex)
+	if !ok {
+		return nil, types.ErrDecode
+	}
+	return index, nil
+}
+
+/*
 table  receipt
 data:  block receipt
 index: hash

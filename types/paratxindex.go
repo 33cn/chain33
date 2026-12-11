@@ -1,0 +1,61 @@
+// Copyright Fuzamei Corp. 2018 All Rights Reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
+package types
+
+import "sync"
+
+// ParaTxIndexBuilder builds the para tx index of one main chain block.
+//
+// The index describes, for every para chain title in the block, where each
+// para cross tx sits in the block, what its action type is and, for the
+// actions that are actually executed, the full transaction. It is written to
+// the local db next to the block and lets the executor of a later cross chain
+// transaction rebuild that block's para transactions without reading the
+// block body, which on a sharded node is no longer stored locally.
+//
+// The block body alone is not enough to build the index: which para txs count
+// is decided by the dapp that owns them, so the builder is registered by that
+// dapp (see RegParaTxIndexBuilder). chain33 itself only stores and serves what
+// the builder returns.
+type ParaTxIndexBuilder func(cfg *Chain33Config, detail *BlockDetail) ([]*HeightParaIndex, error)
+
+var (
+	paraTxIndexBuilderMu sync.RWMutex
+	paraTxIndexBuilder   ParaTxIndexBuilder
+)
+
+// RegParaTxIndexBuilder registers the para tx index builder.
+// A block is saved without any index when no builder is registered.
+//
+// Registration is expected during init, before the chain starts: the builder is
+// read concurrently while blocks are saved. Registering nil resets the builder;
+// tests use it to restore the previous state.
+func RegParaTxIndexBuilder(builder ParaTxIndexBuilder) {
+	paraTxIndexBuilderMu.Lock()
+	defer paraTxIndexBuilderMu.Unlock()
+	if paraTxIndexBuilder != nil && builder != nil {
+		panic("para tx index builder already registered")
+	}
+	paraTxIndexBuilder = builder
+}
+
+// GetParaTxIndexBuilder returns the registered para tx index builder, nil when
+// none is registered.
+func GetParaTxIndexBuilder() ParaTxIndexBuilder {
+	paraTxIndexBuilderMu.RLock()
+	defer paraTxIndexBuilderMu.RUnlock()
+	return paraTxIndexBuilder
+}
+
+// BuildParaTxIndex builds the para tx index of the block.
+// It returns no index when no builder is registered, and there is no backfill:
+// blocks saved before a builder was registered get no index.
+func BuildParaTxIndex(cfg *Chain33Config, detail *BlockDetail) ([]*HeightParaIndex, error) {
+	builder := GetParaTxIndexBuilder()
+	if builder == nil {
+		return nil, nil
+	}
+	return builder(cfg, detail)
+}
