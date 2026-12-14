@@ -59,7 +59,9 @@ func TxCacheSet(tx *Transaction, txc *TransactionCache) {
 	txCache.Add(tx, txc)
 }
 
-// CreateTxGroup 创建组交易, feeRate传入交易费率, 建议通过系统GetProperFee获取
+// CreateTxGroup 创建组交易, feeRate传入交易费率, 建议通过系统GetProperFee获取。
+// 这里还不知道用哪个签名驱动, 因此按未签名交易的固定预留估算; 钱包签名交易组时
+// 必须用 Transactions.GetRealFeeBySignID 抬高 Txs[0].Fee。
 func CreateTxGroup(txs []*Transaction, feeRate int64) (*Transactions, error) {
 	if len(txs) < 2 {
 		return nil, ErrTxGroupCountLessThanTwo
@@ -592,20 +594,48 @@ func (tx *Transaction) GetRealFee(minFee int64) (int64, error) {
 	return realFee, nil
 }
 
-// GetRealFeeBySignID is GetRealFee for a transaction that has not been signed yet. The
-// fee is signed data, so it has to be fixed before the signature exists; the fixed 300
-// byte allowance GetRealFee adds is only enough for an ECDSA signature. A driver that
-// reports its sizes is charged for the signature it will actually produce, which keeps
-// the transaction above the mempool's own check of the same fee once signed.
-// Transactions that are already signed, and drivers that report nothing, fall back to
-// GetRealFee.
+// GetRealFeeBySignID returns the fee a transaction needs when it will be signed with
+// signID. The signature type and the final Fee field are part of the signed bytes, so
+// the estimate uses a placeholder signature of the driver-reported size and iterates
+// until the Fee it returns fits the size it charges for. Callers must set all other
+// final fields, including Expire, before calling. An existing signature is ignored
+// because signing with signID replaces it. Drivers that report no size fall back to
+// GetRealFee. A Fee already set on the transaction is kept when it covers the result.
 func (tx *Transaction) GetRealFeeBySignID(signID int32, minFee int64) (int64, error) {
-	if tx.Signature != nil {
-		return tx.GetRealFee(minFee)
+	copytx, err := tx.cloneForFeeEstimate(signID)
+	if err != nil {
+		return 0, err
 	}
+	defer FreeTx(copytx)
+	fee := tx.Fee
+	for {
+		copytx.Fee = fee
+		required, err := requiredFeeForEstimate(copytx, minFee)
+		if err != nil {
+			return 0, err
+		}
+		if required <= fee {
+			return fee, nil
+		}
+		fee = required
+	}
+}
+
+// cloneForFeeEstimate clones tx and replaces its signature with one of the lengths the
+// driver for signID reports. When the driver reports no size, the signature is removed
+// so requiredFeeForEstimate uses the legacy fixed allowance instead of whatever stale
+// signature the raw transaction happened to carry.
+func (tx *Transaction) cloneForFeeEstimate(signID int32) (*Transaction, error) {
 	sigLen, pubLen, ok := SignSizeHint(string(tx.Execer), signID)
 	if !ok {
-		return tx.GetRealFee(minFee)
+		copytx := CloneTx(tx)
+		copytx.Signature = nil
+		return copytx, nil
+	}
+	// Check the reported sizes before allocating the placeholder. The exact transaction
+	// size is checked again when the copy is encoded.
+	if int64(sigLen)+int64(pubLen) > int64(MaxTxSize) {
+		return nil, ErrTxMsgSizeTooBig
 	}
 	copytx := CloneTx(tx)
 	copytx.Signature = &Signature{
@@ -613,12 +643,67 @@ func (tx *Transaction) GetRealFeeBySignID(signID int32, minFee int64) (int64, er
 		Pubkey:    make([]byte, pubLen),
 		Signature: make([]byte, sigLen),
 	}
+	return copytx, nil
+}
+
+func requiredFeeForEstimate(copytx *Transaction, minFee int64) (int64, error) {
 	txSize := Size(copytx)
-	FreeTx(copytx)
+	if copytx.Signature == nil {
+		txSize += 300
+	}
 	if txSize > MaxTxSize {
 		return 0, ErrTxMsgSizeTooBig
 	}
 	return int64(txSize/1000+1) * minFee, nil
+}
+
+// GetRealFeeBySignID returns the total fee a transaction group needs when every member
+// will be signed with signID. The fee lives on the first member, whose Fee field is
+// part of its own signed size, so the total is iterated until it covers the sum of all
+// members. Group headers and Next links must already be built by RebuiltGroup.
+func (txgroup *Transactions) GetRealFeeBySignID(signID int32, minFee int64) (int64, error) {
+	txs := txgroup.GetTxs()
+	if len(txs) < 2 {
+		return 0, ErrTxGroupCountLessThanTwo
+	}
+	for _, tx := range txs {
+		if tx == nil {
+			return 0, ErrTxGroupEmpty
+		}
+	}
+	origFees := make([]int64, len(txs))
+	for i := range txs {
+		origFees[i] = txs[i].Fee
+	}
+	defer func() {
+		for i := range txs {
+			txs[i].Fee = origFees[i]
+		}
+	}()
+	total := origFees[0]
+	for {
+		txs[0].Fee = total
+		for i := 1; i < len(txs); i++ {
+			txs[i].Fee = 0
+		}
+		var required int64
+		for _, tx := range txs {
+			copytx, err := tx.cloneForFeeEstimate(signID)
+			if err != nil {
+				return 0, err
+			}
+			fee, err := requiredFeeForEstimate(copytx, minFee)
+			FreeTx(copytx)
+			if err != nil {
+				return 0, err
+			}
+			required += fee
+		}
+		if required <= total {
+			return total, nil
+		}
+		total = required
+	}
 }
 
 // SetRealFee 设置交易真实费用

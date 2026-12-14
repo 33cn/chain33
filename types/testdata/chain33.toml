@@ -164,6 +164,7 @@ ForkAccountBlacklistV2=-1
 ForkGenesisOnlyAtHeightZero=0
 ForkEthSignEnvelope=-1
 ForkEthSignEnvelopeV2=-1
+# 区块验签阶段校验签名类型里的 address id 能否派生账户地址；必须配未来高度或 -1，配 0 会改变历史区块判定
 ForkCheckSignAddress=-1
 [fork.sub.manage]
 Enable=120000

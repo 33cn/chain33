@@ -151,12 +151,17 @@ func TestGetRealFeeBySignIDMatchesSignedTransaction(t *testing.T) {
 	const minFee = 100000
 	signID := types.EncodeSignID(testBigSigCryptoID, 2)
 
-	tx := &types.Transaction{Execer: []byte("coins"), Payload: []byte("big-signature-payload"), Fee: 1}
+	tx := &types.Transaction{
+		Execer:  []byte("coins"),
+		Payload: []byte("big-signature-payload"),
+		Expire:  1700000000,
+	}
 	unsignedFee, err := tx.GetRealFee(minFee)
 	require.NoError(t, err)
 
 	preSignFee, err := tx.GetRealFeeBySignID(signID, minFee)
 	require.NoError(t, err)
+	tx.Fee = preSignFee
 
 	cr, err := crypto.Load(types.GetSignName("", int(signID)), -1)
 	require.NoError(t, err)
@@ -183,7 +188,30 @@ func TestGetRealFeeBySignIDKeepsLegacyBehaviourWhenUnsized(t *testing.T) {
 	require.Equal(t, want, got)
 }
 
-func TestGetRealFeeBySignIDUsesRealSignatureWhenPresent(t *testing.T) {
+func TestGetRealFeeBySignIDIgnoresStaleSignatureForUnsizedDriver(t *testing.T) {
+	const minFee = 100000
+	signID := types.EncodeSignID(types.SECP256K1, 2)
+
+	// The raw transaction is going to be re-signed, so a tiny signature already in it
+	// must not make the estimate smaller than the legacy unsigned allowance.
+	for n := 0; n < 500; n++ {
+		fresh := &types.Transaction{Execer: []byte("coins"), Payload: bytes.Repeat([]byte("y"), n), Fee: 1}
+		want, err := fresh.GetRealFee(minFee)
+		require.NoError(t, err)
+
+		stale := &types.Transaction{
+			Execer:    []byte("coins"),
+			Payload:   bytes.Repeat([]byte("y"), n),
+			Fee:       1,
+			Signature: &types.Signature{Ty: signID, Pubkey: []byte{1}, Signature: []byte{1}},
+		}
+		got, err := stale.GetRealFeeBySignID(signID, minFee)
+		require.NoError(t, err)
+		require.Equal(t, want, got, "payload length %d", n)
+	}
+}
+
+func TestGetRealFeeBySignIDCountsFinalFeeAcrossBucketBoundary(t *testing.T) {
 	registerBigSigDriver()
 
 	const minFee = 100000
@@ -194,12 +222,58 @@ func TestGetRealFeeBySignIDUsesRealSignatureWhenPresent(t *testing.T) {
 	priv, err := cr.GenKey()
 	require.NoError(t, err)
 
-	tx := &types.Transaction{Execer: []byte("coins"), Payload: []byte("payload"), Fee: 1}
-	tx.Sign(signID, priv)
-
-	want, err := tx.GetRealFee(minFee)
-	require.NoError(t, err)
-	got, err := tx.GetRealFeeBySignID(signID, minFee)
-	require.NoError(t, err)
-	require.Equal(t, want, got)
+	// Sweep the payload through a 1000-byte fee boundary. The final Fee is itself part
+	// of the signed transaction, so setting it after the estimate must not push the
+	// transaction into the next fee bucket.
+	for n := 0; n < 500; n++ {
+		tx := &types.Transaction{
+			Execer:  []byte("coins"),
+			Payload: bytes.Repeat([]byte("x"), n),
+			Expire:  1700000000,
+		}
+		preSignFee, err := tx.GetRealFeeBySignID(signID, minFee)
+		require.NoError(t, err)
+		tx.Fee = preSignFee
+		tx.Sign(signID, priv)
+		required, err := tx.GetRealFee(minFee)
+		require.NoError(t, err)
+		require.GreaterOrEqual(t, tx.GetFee(), required, "payload length %d", n)
+		require.Equal(t, required, preSignFee, "payload length %d", n)
+	}
 }
+
+func TestGetRealFeeBySignIDResignsWithTheRequestedSignID(t *testing.T) {
+	registerBigSigDriver()
+
+	const minFee = 100000
+	signID := types.EncodeSignID(testBigSigCryptoID, 2)
+
+	// ProcSignRawTx replaces the signature with the requested signer. A tiny signature
+	// already present in the raw transaction must not make the estimate fall back to
+	// the old fixed allowance.
+	stale := &types.Transaction{
+		Execer:    []byte("coins"),
+		Payload:   []byte("payload"),
+		Signature: &types.Signature{Ty: signID, Pubkey: []byte{1}, Signature: []byte{1}},
+	}
+	fresh := &types.Transaction{Execer: []byte("coins"), Payload: []byte("payload")}
+
+	staleFee, err := stale.GetRealFeeBySignID(signID, minFee)
+	require.NoError(t, err)
+	freshFee, err := fresh.GetRealFeeBySignID(signID, minFee)
+	require.NoError(t, err)
+	require.Equal(t, freshFee, staleFee)
+}
+
+func TestGetRealFeeBySignIDRejectsOversizedReportedSignature(t *testing.T) {
+	const hugeCryptoID = 4004
+	crypto.Register("testHugeSig", hugeSigCrypto{}, crypto.WithRegOptionTypeID(hugeCryptoID))
+
+	tx := &types.Transaction{Execer: []byte("coins"), Payload: []byte("payload")}
+	_, err := tx.GetRealFeeBySignID(types.EncodeSignID(hugeCryptoID, 2), 100000)
+	require.ErrorIs(t, err, types.ErrTxMsgSizeTooBig)
+}
+
+type hugeSigCrypto struct{ bigSigCrypto }
+
+func (hugeSigCrypto) SignatureSize() int { return types.MaxTxSize + 1 }

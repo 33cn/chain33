@@ -46,8 +46,9 @@ const ForkEthSignEnvelopeV2 = "ForkEthSignEnvelopeV2"
 
 // ForkCheckSignAddress 区块验签阶段校验 Ty 里的 address id 能否派生账户地址。
 // 启用后, 块内交易即使签名本身有效, 只要 Ty 的 address id 指向 utxo 或未注册的地址
-// 类型, 也会在验签阶段被拒绝, 避免后续 tx.From() panic 或把发送方解析成错误主体。
-// 关闭(缺省 MaxHeight 或配置为 -1)时保持旧行为, 历史区块按旧规则重放。
+// 类型(如 3 和 4-7), 也会在验签阶段被拒绝, 避免后续 tx.From() panic。0/1/2 之间的类型
+// 重贴不在该分叉覆盖范围内。关闭(缺省 MaxHeight 或配置为 -1)时保持旧行为,
+// 历史区块按旧规则重放; 启用时必须配置未来高度, 配置为 0 会改变历史区块判定。
 const ForkCheckSignAddress = "ForkCheckSignAddress"
 
 // Forks fork分叉结构体

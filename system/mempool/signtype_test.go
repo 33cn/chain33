@@ -82,3 +82,24 @@ func TestCheckTxRejectsPanickingCryptoDriver(t *testing.T) {
 	require.Equal(t, types.ErrSign.Error(), string(resp.GetData().(*types.Reply).GetMsg()))
 	require.Zero(t, mem.Size())
 }
+
+func TestPushTxRejectsInvalidSignAddress(t *testing.T) {
+	q, mem := initEnv(0)
+	defer q.Close()
+	defer mem.Close()
+
+	tx := &types.Transaction{
+		Execer:  []byte("coins"),
+		Payload: types.Encode(transfer),
+		Fee:     1e6,
+		To:      toAddr,
+		ChainID: mem.client.GetConfig().GetChainID(),
+	}
+	tx.Sign(types.EncodeSignID(types.SECP256K1, 3), privKey)
+
+	// PushTx is also reached by block rollback, bypassing the EventTx ingress checks.
+	// It must keep the "in the pool means checked" invariant itself.
+	err := mem.PushTx(tx)
+	require.ErrorIs(t, err, types.ErrSign)
+	require.Zero(t, mem.Size())
+}

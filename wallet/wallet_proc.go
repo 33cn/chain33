@@ -110,20 +110,6 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 		tx.Fee = unsigned.Fee
 	}
 
-	proper, err := wallet.api.GetProperFee(nil)
-	if err != nil {
-		return "", err
-	}
-	// 手续费在签名前确定且被签名覆盖, 必须按驱动实际产出的签名长度估算;
-	// 固定 300 字节的预留只够 ECDSA 签名, 签名后会被 mempool 判为手续费不足。
-	fee, err := tx.GetRealFeeBySignID(signID, proper.ProperFee)
-	if err != nil {
-		return "", err
-	}
-	if fee > tx.Fee {
-		tx.Fee = fee
-	}
-
 	expire, err := types.ParseExpire(unsigned.GetExpire())
 	if err != nil {
 		return "", err
@@ -131,6 +117,53 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 	types.AssertConfig(wallet.client)
 	cfg := wallet.client.GetConfig()
 	tx.SetExpire(cfg, time.Duration(expire))
+
+	group, err := tx.GetTxGroup()
+	if err != nil {
+		return "", err
+	}
+	if group == nil {
+		proper, err := wallet.api.GetProperFee(nil)
+		if err != nil {
+			return "", err
+		}
+		// 手续费在签名前确定且被签名覆盖, 必须按驱动实际产出的签名长度估算;
+		// 固定 300 字节的预留只够 ECDSA 签名, 签名后会被 mempool 判为手续费不足。
+		fee, err := tx.GetRealFeeBySignID(signID, proper.ProperFee)
+		if err != nil {
+			return "", err
+		}
+		if fee > tx.Fee {
+			tx.Fee = fee
+		}
+	} else {
+		//交易组至少 2 笔：0 笔在 RebuiltGroup 中越界，1 笔在 Encode(group.Tx()) 处 panic。
+		if n := len(group.GetTxs()); n < 2 {
+			walletlog.Error("ProcSignRawTx", "err", types.ErrTxGroupCountLessThanTwo,
+				"groupCount", tx.GroupCount, "decoded", n, "index", index)
+			return "", types.ErrTxGroupCountLessThanTwo
+		}
+		if int(index) > len(group.GetTxs()) {
+			return "", types.ErrIndex
+		}
+		if index <= 0 {
+			proper, err := wallet.api.GetProperFee(nil)
+			if err != nil {
+				return "", err
+			}
+			//设置过期需要重构
+			group.SetExpire(cfg, 0, time.Duration(expire))
+			group.RebuiltGroup()
+			// 交易组的总费落在第一笔，且第一笔的 Fee 也参与签名，必须逐笔按本次
+			// 签名驱动尺寸估算后写回 Txs[0].Fee，再重建 Header/Next 后签名。
+			total, err := group.GetRealFeeBySignID(signID, proper.ProperFee)
+			if err != nil {
+				return "", err
+			}
+			group.Txs[0].Fee = total
+			group.RebuiltGroup()
+		}
+	}
 	if policy, ok := wcom.PolicyContainer[string(cfg.GetParaExec(tx.Execer))]; ok {
 		// 尝试让策略自己去完成签名
 		needSysSign, signtx, err := policy.SignTransaction(key, unsigned)
@@ -138,30 +171,13 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 			return signtx, err
 		}
 	}
-
-	group, err := tx.GetTxGroup()
-	if err != nil {
-		return "", err
-	}
 	if group == nil {
 		tx.Sign(signID, key)
 		txHex := types.Encode(&tx)
 		signedTx := hex.EncodeToString(txHex)
 		return signedTx, nil
 	}
-	//交易组至少 2 笔：0 笔在 RebuiltGroup 中越界，1 笔在 Encode(group.Tx()) 处 panic。
-	if n := len(group.GetTxs()); n < 2 {
-		walletlog.Error("ProcSignRawTx", "err", types.ErrTxGroupCountLessThanTwo,
-			"groupCount", tx.GroupCount, "decoded", n, "index", index)
-		return "", types.ErrTxGroupCountLessThanTwo
-	}
-	if int(index) > len(group.GetTxs()) {
-		return "", types.ErrIndex
-	}
 	if index <= 0 {
-		//设置过期需要重构
-		group.SetExpire(cfg, 0, time.Duration(expire))
-		group.RebuiltGroup()
 		for i := range group.Txs {
 			err := group.SignN(i, signID, key)
 			if err != nil {
@@ -758,6 +774,44 @@ func (wallet *Wallet) ProcWalletSetLabel(SetLabel *types.ReqWalletSetLabel) (*ty
 	return nil, err
 }
 
+// newMergeBalanceTx builds the transfer transaction that merges one account into
+// addrto. The signature and the transfer amount are both signed, and the amount
+// depends on the fee, so they are iterated together until the balance covers the
+// final fee. A nil transaction means the balance cannot cover it.
+func newMergeBalanceTx(cfg *types.Chain33Config, addrto, note string, balance, feeAmount int64, signID int32, properFee, nonce int64) (*types.Transaction, error) {
+	exec := []byte(cfg.GetCoinExec())
+	toAddr := addrto
+	if cfg.IsPara() {
+		exec = []byte(cfg.GetTitle() + cfg.GetCoinExec())
+		toAddr = address.ExecAddress(string(exec))
+	}
+	tx := &types.Transaction{Execer: exec, Fee: feeAmount, To: toAddr, Nonce: nonce, ChainID: cfg.GetChainID()}
+	tx.SetExpire(cfg, time.Second*120)
+	fee := feeAmount
+	for {
+		if balance < fee {
+			return nil, nil
+		}
+		v := &cty.CoinsAction_Transfer{
+			Transfer: &types.AssetsTransfer{Amount: balance - fee, Note: []byte(note)},
+		}
+		if cfg.IsPara() {
+			v.Transfer.To = addrto
+		}
+		transfer := &cty.CoinsAction{Value: v, Ty: cty.CoinsActionTransfer}
+		tx.Payload = types.Encode(transfer)
+		tx.Fee = fee
+		required, err := tx.GetRealFeeBySignID(signID, properFee)
+		if err != nil {
+			return nil, err
+		}
+		if required <= fee {
+			return tx, nil
+		}
+		fee = required
+	}
+}
+
 // ProcMergeBalance 处理
 // input:
 //
@@ -822,6 +876,11 @@ func (wallet *Wallet) ProcMergeBalance(MergeBalance *types.ReqWalletMergeBalance
 
 	types.AssertConfig(wallet.client)
 	cfg := wallet.client.GetConfig()
+	proper, err := wallet.api.GetProperFee(nil)
+	if err != nil {
+		walletlog.Error("ProcMergeBalance", "GetProperFee err", err)
+		return nil, err
+	}
 	for index, Account := range accounts {
 		Privkey := WalletAccStores[index].Privkey
 		//解密存储的私钥
@@ -841,31 +900,21 @@ func (wallet *Wallet) ProcMergeBalance(MergeBalance *types.ReqWalletMergeBalance
 		if Account.Addr == addrto {
 			continue
 		}
-		//获取账户的余额，过滤掉余额不足的地址
-		amount := Account.GetBalance()
-		if amount < wallet.FeeAmount {
+		addressID, err := address.GetAddressType(Account.Addr)
+		if err != nil {
+			walletlog.Error("ProcMergeBalance", "GetAddressType err", err, "index", index)
 			continue
 		}
-		amount = amount - wallet.FeeAmount
-		v := &cty.CoinsAction_Transfer{
-			Transfer: &types.AssetsTransfer{Amount: amount, Note: []byte(note)},
+		signID := types.EncodeSignID(int32(wallet.SignType), addressID)
+		tx, err := newMergeBalanceTx(cfg, addrto, note, Account.GetBalance(), wallet.FeeAmount, signID, proper.ProperFee, wallet.random.Int63())
+		if err != nil {
+			walletlog.Error("ProcMergeBalance", "newMergeBalanceTx err", err, "index", index)
+			continue
 		}
-		if cfg.IsPara() {
-			v.Transfer.To = MergeBalance.GetTo()
+		if tx == nil {
+			continue
 		}
-		transfer := &cty.CoinsAction{Value: v, Ty: cty.CoinsActionTransfer}
-		//初始化随机数
-		exec := []byte(cfg.GetCoinExec())
-		toAddr := addrto
-		if cfg.IsPara() {
-			exec = []byte(cfg.GetTitle() + cfg.GetCoinExec())
-			toAddr = address.ExecAddress(string(exec))
-		}
-		tx := &types.Transaction{Execer: exec, Payload: types.Encode(transfer), Fee: wallet.FeeAmount, To: toAddr, Nonce: wallet.random.Int63()}
-		tx.ChainID = cfg.GetChainID()
-
-		tx.SetExpire(cfg, time.Second*120)
-		tx.Sign(int32(wallet.SignType), priv)
+		tx.Sign(signID, priv)
 		//walletlog.Info("ProcMergeBalance", "tx.Nonce", tx.Nonce, "tx", tx, "index", index)
 
 		//发送交易信息给mempool模块

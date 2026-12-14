@@ -124,13 +124,13 @@ func (wallet *Wallet) sendTransaction(payload types.Message, execer []byte, priv
 		return nil, err
 	}
 	signID := types.EncodeSignID(int32(wallet.SignType), addressID)
+	tx.SetExpire(wallet.client.GetConfig(), time.Second*120)
 	// 手续费在签名前确定且被签名覆盖, 必须按驱动实际产出的签名长度估算。
 	fee, err := tx.GetRealFeeBySignID(signID, proper.ProperFee)
 	if err != nil {
 		return nil, err
 	}
 	tx.Fee = fee
-	tx.SetExpire(wallet.client.GetConfig(), time.Second*120)
 	tx.Sign(signID, priv)
 	reply, err := wallet.sendTx(tx)
 	if err != nil {
@@ -210,7 +210,7 @@ func (wallet *Wallet) SendToAddress(priv crypto.PrivKey, addressID int32, addrto
 	return wallet.sendToAddress(priv, addressID, addrto, amount, note, Istoken, tokenSymbol)
 }
 
-func (wallet *Wallet) createSendToAddress(addrto string, amount int64, note string, Istoken bool, tokenSymbol string) (*types.Transaction, error) {
+func (wallet *Wallet) createSendToAddress(addrto string, amount int64, note string, Istoken bool, tokenSymbol string, signID int32) (*types.Transaction, error) {
 	var tx *types.Transaction
 	var isWithdraw = false
 	if amount < 0 {
@@ -244,15 +244,6 @@ func (wallet *Wallet) createSendToAddress(addrto string, amount int64, note stri
 	}
 
 	tx.SetExpire(cfg, time.Second*120)
-	proper, err := wallet.api.GetProperFee(nil)
-	if err != nil {
-		return nil, err
-	}
-	fee, err := tx.GetRealFee(proper.ProperFee)
-	if err != nil {
-		return nil, err
-	}
-	tx.Fee = fee
 	if tx.To == "" {
 		tx.To = addrto
 	}
@@ -268,15 +259,26 @@ func (wallet *Wallet) createSendToAddress(addrto string, amount int64, note stri
 	tx.Nonce = rand.Int63()
 	tx.ChainID = cfg.GetChainID()
 
+	proper, err := wallet.api.GetProperFee(nil)
+	if err != nil {
+		return nil, err
+	}
+	// 手续费本身被签名覆盖, 必须在所有最终字段确定后按实际签名长度估算。
+	fee, err := tx.GetRealFeeBySignID(signID, proper.ProperFee)
+	if err != nil {
+		return nil, err
+	}
+	tx.Fee = fee
+
 	return tx, nil
 }
 
 func (wallet *Wallet) sendToAddress(priv crypto.PrivKey, addressID int32, addrto string, amount int64, note string, Istoken bool, tokenSymbol string) (*types.ReplyHash, error) {
-	tx, err := wallet.createSendToAddress(addrto, amount, note, Istoken, tokenSymbol)
+	signID := types.EncodeSignID(int32(wallet.SignType), addressID)
+	tx, err := wallet.createSendToAddress(addrto, amount, note, Istoken, tokenSymbol, signID)
 	if err != nil {
 		return nil, err
 	}
-	signID := types.EncodeSignID(int32(wallet.SignType), addressID)
 	tx.Sign(signID, priv)
 
 	reply, err := wallet.api.SendTx(tx)
