@@ -90,6 +90,8 @@ httpApi=["eth","web3","personal","admin","net"]
 # websocket 绑定地址
 wsAddr="localhost:8546"
 wsApi=["eth","web3","personal","admin","net"]
+# true 启用 eth_sign（用节点钱包私钥签名）；默认 false 禁用
+enableEthSign=false
 
 [mempool]
 name="timeline"
