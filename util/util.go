@@ -285,6 +285,8 @@ func ExecBlock(client queue.Client, prevStateRoot []byte, block *types.Block, er
 // 哈希命中只保证 body 相同(Hash() 不含 Signature 和 Header)，不能说明签名没被换掉；
 // 只有 Ty、Pubkey、签名字节和 Header 全部相同，才是入口处验过的那笔交易。
 // 任一侧缺少签名或任一项不同都返回 false，由调用方交给 VerifySignature 处理。
+// 例外: 交易组在 mempool 中以整组形态保存(Header 是整组编码)，区块内是扁平成员
+// (Header 是队头哈希)，两侧 Header 必然不同，因此 group 队头每块都会走验签，本快路径只覆盖普通交易。
 func sameSignedTx(pooled, tx *types.Transaction) bool {
 	if pooled == nil || tx == nil {
 		return false
@@ -326,7 +328,12 @@ func PreExecBlock(client queue.Client, prevStateRoot []byte, block *types.Block,
 			ulog.Error("PreExecBlock", "wait mempool get tx list by hash reply err", err)
 			return nil, nil, err
 		}
-		replyTxs := reply.GetData().(*types.ReplyTxList).GetTxs()
+		replyData, ok := reply.GetData().(*types.ReplyTxList)
+		if !ok {
+			ulog.Error("PreExecBlock", "invalid mempool get tx list by hash reply", "type", fmt.Sprintf("%T", reply.GetData()))
+			return nil, nil, types.ErrInvalidParam
+		}
+		replyTxs := replyData.GetTxs()
 		unverifiedTxs := make([]*types.Transaction, 0, len(block.Txs))
 		for i, tx := range block.Txs {
 			//索引越界、mempool中不存在或签名/Header不同，都按未验签处理
