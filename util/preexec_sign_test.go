@@ -44,6 +44,25 @@ func newMempoolTxListClient(cfg *types.Chain33Config, txs ...*types.Transaction)
 	return client
 }
 
+// unexpectedReplyClient 对 EventTxListByHash 返回错误的消息类型。
+type unexpectedReplyClient struct {
+	*testClient
+}
+
+func (c *unexpectedReplyClient) Wait(in *queue.Message) (*queue.Message, error) {
+	if in.Ty == types.EventTxListByHash {
+		return &queue.Message{Data: &types.Reply{}}, nil
+	}
+	return c.testClient.Wait(in)
+}
+
+func newUnexpectedReplyClient(cfg *types.Chain33Config) *unexpectedReplyClient {
+	client := &unexpectedReplyClient{testClient: &testClient{}}
+	client.On("Send", mock.Anything, mock.Anything).Return(nil)
+	client.On("GetConfig", mock.Anything).Return(cfg)
+	return client
+}
+
 func testPreExecConfig() *types.Chain33Config {
 	str := types.GetDefaultCfgstring()
 	str = strings.Replace(str, "Title=\"local\"", "Title=\"chain33\"", 1)
@@ -60,6 +79,16 @@ func TestPreExecBlockSkipsOnlyFullyVerifiedTxs(t *testing.T) {
 		tx.Sign(types.SECP256K1, key)
 		return tx
 	}
+	// CloneTx 共享 Signature 指针, 改动签名字段前先深拷贝。
+	cloneWithSignature := func(tx *types.Transaction) *types.Transaction {
+		clone := types.CloneTx(tx)
+		clone.Signature = &types.Signature{
+			Ty:        tx.Signature.Ty,
+			Pubkey:    append([]byte(nil), tx.Signature.Pubkey...),
+			Signature: append([]byte(nil), tx.Signature.Signature...),
+		}
+		return clone
+	}
 
 	// 对照: mempool 返回与块内完全相同的已签名交易时, 可以跳过验签并继续执行, 不报 ErrSign。
 	t.Run("identical signed tx is trusted", func(t *testing.T) {
@@ -67,6 +96,19 @@ func TestPreExecBlockSkipsOnlyFullyVerifiedTxs(t *testing.T) {
 		tx2 := newTx(priv, addr, 2)
 		block := &types.Block{Height: 1, Txs: []*types.Transaction{tx1, tx2}}
 		_, _, err := PreExecBlock(newMempoolTxListClient(cfg, tx1, tx2), nil, block, true, false, true)
+		assert.NotEqual(t, types.ErrSign, err)
+	})
+
+	// 正向钉住快路径: mempool 与块内逐字相同但签名无效, 快路径命中会跳过验签;
+	// 若快路径失效改走全量验签, 必然得到 ErrSign。
+	t.Run("fast path skips identical invalid tx", func(t *testing.T) {
+		tx := newTx(priv, addr, 1)
+		tx.Signature.Signature = []byte("invalid signature, identical on both sides")
+		assert.False(t, tx.CheckSign(1))
+
+		other := newTx(priv, addr, 2)
+		block := &types.Block{Height: 1, Txs: []*types.Transaction{tx, other}}
+		_, _, err := PreExecBlock(newMempoolTxListClient(cfg, tx, other), nil, block, true, false, true)
 		assert.NotEqual(t, types.ErrSign, err)
 	})
 
@@ -92,19 +134,48 @@ func TestPreExecBlockSkipsOnlyFullyVerifiedTxs(t *testing.T) {
 		assert.Equal(t, types.ErrSign, err)
 	})
 
-	// 回归: 同哈希、同签名字节, 但 Header 被篡改, 签名实际已经失效, 也必须进入验签并被拒绝。
-	t.Run("different header rejected despite same hash in mempool", func(t *testing.T) {
+	// 回归: 只改 Ty / Pubkey / 签名字节 / Header 中的一项, 也必须进入验签并被拒绝。
+	t.Run("single field change is not trusted", func(t *testing.T) {
 		honest := newTx(priv, addr, 1)
-		tampered := types.CloneTx(honest)
-		tampered.Header = []byte("tampered header")
-		// Hash 不含 Header, 所以哈希仍相同; 但签名覆盖 Header, 篡改后验签失败。
-		assert.Equal(t, honest.Hash(), tampered.Hash())
-		assert.NotEqual(t, honest.GetHeader(), tampered.GetHeader())
-		assert.False(t, tampered.CheckSign(1))
+		_, victimPriv := Genaddress()
+		corruptedSig := append([]byte(nil), honest.Signature.Signature...)
+		corruptedSig[0] ^= 0xff
 
-		other := newTx(priv, addr, 2)
-		block := &types.Block{Height: 1, Txs: []*types.Transaction{tampered, other}}
-		_, _, err := PreExecBlock(newMempoolTxListClient(cfg, honest, other), nil, block, true, false, true)
-		assert.Equal(t, types.ErrSign, err)
+		cases := []struct {
+			name   string
+			mutate func(tx *types.Transaction)
+		}{
+			{"ty", func(tx *types.Transaction) { tx.Signature.Ty = int32(types.ED25519) }},
+			{"pubkey", func(tx *types.Transaction) {
+				tx.Signature.Pubkey = append([]byte(nil), victimPriv.PubKey().Bytes()...)
+			}},
+			{"signature bytes", func(tx *types.Transaction) { tx.Signature.Signature = corruptedSig }},
+			{"header", func(tx *types.Transaction) { tx.Header = []byte("tampered header") }},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				variant := cloneWithSignature(honest)
+				tc.mutate(variant)
+				// Hash 不含 Signature/Header, 所以哈希仍相同; 但这是另一笔未验证过的数据。
+				assert.Equal(t, honest.Hash(), variant.Hash())
+				assert.False(t, variant.CheckSign(1))
+
+				other := newTx(priv, addr, 2)
+				block := &types.Block{Height: 1, Txs: []*types.Transaction{variant, other}}
+				_, _, err := PreExecBlock(newMempoolTxListClient(cfg, honest, other), nil, block, true, false, true)
+				assert.Equal(t, types.ErrSign, err)
+			})
+		}
 	})
+}
+
+func TestPreExecBlockRejectsUnexpectedMempoolReply(t *testing.T) {
+	cfg := testPreExecConfig()
+	addr, priv := Genaddress()
+	tx := CreateCoinsTx(cfg, priv, addr, 1)
+	tx.Sign(types.SECP256K1, priv)
+	block := &types.Block{Height: 1, Txs: []*types.Transaction{tx}}
+
+	_, _, err := PreExecBlock(newUnexpectedReplyClient(cfg), nil, block, true, false, true)
+	assert.Equal(t, types.ErrInvalidParam, err)
 }
