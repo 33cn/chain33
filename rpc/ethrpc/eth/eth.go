@@ -438,7 +438,8 @@ func (e *ethHandler) SendRawTransaction(rawData string) (hexutil.Bytes, error) {
 // Sign method:eth_sign
 // The input is the message bytes to sign, not a precomputed digest. It is
 // hashed with the EIP-191 personal-message prefix before signing, matching
-// geth's eth_sign, so the result cannot be replayed as a transaction signature.
+// geth's eth_sign digest, so the result cannot be replayed as a transaction
+// signature. The V byte keeps chain33's 0/1 encoding; geth adds 27.
 func (e *ethHandler) Sign(address string, message *hexutil.Bytes) (string, error) {
 	// eth_sign signs with the node wallet's private key, so it is disabled by
 	// default and must be turned on explicitly by the operator.
