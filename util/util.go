@@ -285,6 +285,9 @@ func ExecBlock(client queue.Client, prevStateRoot []byte, block *types.Block, er
 // 哈希命中只保证 body 相同(Hash() 不含 Signature 和 Header)，不能说明签名没被换掉；
 // 只有 Ty、Pubkey、签名字节和 Header 全部相同，才是入口处验过的那笔交易。
 // 任一侧缺少签名或任一项不同都返回 false，由调用方交给 VerifySignature 处理。
+// 前提: mempool 中的交易在入口处(push 与 delBlock 回退重入)验证过签名，
+// 且签名驱动在两侧的启用状态一致(crypto.Load 按 blockHeight 检查驱动启用，
+// 重组到跨越驱动启用高度的较低区块时该前提不成立)。
 // 例外: 交易组在 mempool 中以整组形态保存(Header 是整组编码)，区块内是扁平成员
 // (Header 是队头哈希)，两侧 Header 必然不同，因此 group 队头每块都会走验签，本快路径只覆盖普通交易。
 func sameSignedTx(pooled, tx *types.Transaction) bool {
@@ -310,6 +313,8 @@ func PreExecBlock(client queue.Client, prevStateRoot []byte, block *types.Block,
 	cacheTxs := types.TxsToCache(block.Txs)
 	beg := types.Now()
 	//区块验签，只验证非本节点打包的区块
+	//快路径信任mempool中同哈希交易的已验签状态，前提是mempool只保存已验签交易
+	//(入口push与delBlock回退重入前均验证签名)。
 	if errReturn && block.Height > 0 {
 		//Hash()不含签名(签名里带公钥)，同body、同哈希的交易可以被换成别人的公钥和无效签名。
 		//所以只有当mempool中同哈希交易的签名与Header和块内交易完全一致时，才认为它是同一笔已签名交易并跳过验签。
@@ -334,10 +339,12 @@ func PreExecBlock(client queue.Client, prevStateRoot []byte, block *types.Block,
 			return nil, nil, types.ErrInvalidParam
 		}
 		replyTxs := replyData.GetTxs()
+		//回包必须与区块交易逐位对齐; 项数不一致(缺失/额外/省略nil)时无法按位置对应，全部走完整验签
+		aligned := len(replyTxs) == len(block.Txs)
 		unverifiedTxs := make([]*types.Transaction, 0, len(block.Txs))
 		for i, tx := range block.Txs {
-			//索引越界、mempool中不存在或签名/Header不同，都按未验签处理
-			if i < len(replyTxs) && sameSignedTx(replyTxs[i], tx) {
+			//长度不对齐、mempool中不存在或签名/Header不同，都按未验签处理
+			if aligned && sameSignedTx(replyTxs[i], tx) {
 				continue
 			}
 			unverifiedTxs = append(unverifiedTxs, tx)
