@@ -681,6 +681,7 @@ func (tx *Transaction) JSON() string {
 		Header     string `json:"header,omitempty"`
 		Next       string `json:"next,omitempty"`
 		ChainID    int32  `json:"chainID,omitempty"`
+		Version    int32  `json:"version,omitempty"`
 	}
 
 	newtx := &transaction{}
@@ -696,6 +697,7 @@ func (tx *Transaction) JSON() string {
 	newtx.Header = hex.EncodeToString(tx.Header)
 	newtx.Next = hex.EncodeToString(tx.Next)
 	newtx.ChainID = tx.ChainID
+	newtx.Version = tx.Version
 
 	data, err := json.MarshalIndent(newtx, "", "\t")
 	if err != nil {
@@ -923,6 +925,7 @@ func CloneTx(tx *Transaction) *Transaction {
 	copytx.Header = tx.Header
 	copytx.Next = tx.Next
 	copytx.ChainID = tx.ChainID
+	copytx.Version = tx.Version
 	return copytx
 }
 

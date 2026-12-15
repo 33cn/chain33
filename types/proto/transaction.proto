@@ -99,6 +99,8 @@ message Transaction {
     bytes  header     = 9;
     bytes  next       = 10;
     int32  chainID    = 11;
+    //交易版本，默认0
+    int32 version = 12;
 }
 
 message Transactions {
