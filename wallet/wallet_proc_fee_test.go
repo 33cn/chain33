@@ -3,15 +3,22 @@ package wallet
 import (
 	"bytes"
 	"encoding/hex"
+	"math/rand"
 	"sync"
 	"testing"
 
+	"github.com/33cn/chain33/account"
 	"github.com/33cn/chain33/client/mocks"
 	"github.com/33cn/chain33/common"
+	"github.com/33cn/chain33/common/address"
 	"github.com/33cn/chain33/common/crypto"
+	dbm "github.com/33cn/chain33/common/db"
+	"github.com/33cn/chain33/queue"
 	qmocks "github.com/33cn/chain33/queue/mocks"
+	"github.com/33cn/chain33/system/address/eth"
 	cty "github.com/33cn/chain33/system/dapp/coins/types"
 	"github.com/33cn/chain33/types"
+	wcom "github.com/33cn/chain33/wallet/common"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
@@ -244,6 +251,65 @@ func TestProcSignRawTxChargesForEveryGroupMember(t *testing.T) {
 	require.NoError(t, signedGroup.Check(cfg, 0, properFee, 0))
 }
 
+func TestProcSignRawTxChargesGroupWhenSigningHeadAtIndexOne(t *testing.T) {
+	registerFeeTestDriver()
+
+	const properFee = 100000
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	qm := &qmocks.Client{}
+	qm.On("GetConfig").Return(cfg)
+	api := &mocks.QueueProtocolAPI{}
+	api.On("GetProperFee", mock.Anything).Return(&types.ReplyProperFee{ProperFee: properFee}, nil)
+
+	wallet := &Wallet{
+		client:     qm,
+		api:        api,
+		SignType:   feeTestCryptoID,
+		lastHeader: &types.Header{},
+	}
+	cr, err := crypto.Load(types.GetSignName("", wallet.SignType), 0)
+	require.NoError(t, err)
+	key, err := cr.GenKey()
+	require.NoError(t, err)
+
+	members := []*types.Transaction{
+		{Execer: []byte("coins"), Payload: []byte("group-head-index-one"), ChainID: cfg.GetChainID()},
+		{Execer: []byte("coins"), Payload: []byte("group-member-index-one"), ChainID: cfg.GetChainID()},
+	}
+	group, err := types.CreateTxGroup(members, properFee)
+	require.NoError(t, err)
+	head := group.Tx()
+	unsigned := &types.ReqSignRawTx{
+		TxHex:   hex.EncodeToString(types.Encode(head)),
+		Privkey: hex.EncodeToString(key.Bytes()),
+		Expire:  "120s",
+		Index:   1,
+	}
+
+	signedHex, err := wallet.ProcSignRawTx(unsigned)
+	require.NoError(t, err)
+
+	raw, err := common.FromHex(signedHex)
+	require.NoError(t, err)
+	var signedHead types.Transaction
+	require.NoError(t, types.Decode(raw, &signedHead))
+	signedGroup, err := signedHead.GetTxGroup()
+	require.NoError(t, err)
+	require.Len(t, signedGroup.Txs, 2)
+	require.Len(t, signedGroup.Txs[0].GetSignature().GetSignature(), feeTestSigSize)
+	require.Nil(t, signedGroup.Txs[1].GetSignature())
+
+	var totalRequired int64
+	for _, member := range signedGroup.Txs {
+		required, err := member.GetRealFee(properFee)
+		require.NoError(t, err)
+		totalRequired += required
+	}
+	require.GreaterOrEqual(t, signedGroup.Txs[0].GetFee(), totalRequired,
+		"signing the group head must charge for every member")
+	require.NoError(t, signedGroup.Check(cfg, 0, properFee, 0))
+}
+
 func TestNewMergeBalanceTxChargesForTheSignatureItWillProduce(t *testing.T) {
 	registerFeeTestDriver()
 
@@ -271,4 +337,182 @@ func TestNewMergeBalanceTxChargesForTheSignatureItWillProduce(t *testing.T) {
 	requiredFee, err := tx.GetRealFee(properFee)
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, tx.GetFee(), requiredFee)
+}
+
+func TestProcSignRawTxChargesAcrossExpireBoundary(t *testing.T) {
+	registerFeeTestDriver()
+
+	const properFee = 100000
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	qm := &qmocks.Client{}
+	qm.On("GetConfig").Return(cfg)
+	api := &mocks.QueueProtocolAPI{}
+	api.On("GetProperFee", mock.Anything).Return(&types.ReplyProperFee{ProperFee: properFee}, nil)
+
+	wallet := &Wallet{
+		client:     qm,
+		api:        api,
+		SignType:   feeTestCryptoID,
+		lastHeader: &types.Header{},
+	}
+	cr, err := crypto.Load(types.GetSignName("", wallet.SignType), 0)
+	require.NoError(t, err)
+	key, err := cr.GenKey()
+	require.NoError(t, err)
+
+	for n := 0; n <= 400; n++ {
+		unsignedTx := &types.Transaction{
+			Execer:  []byte("coins"),
+			Payload: bytes.Repeat([]byte("p"), n),
+		}
+		signedHex, err := wallet.ProcSignRawTx(&types.ReqSignRawTx{
+			TxHex:   hex.EncodeToString(types.Encode(unsignedTx)),
+			Privkey: hex.EncodeToString(key.Bytes()),
+			Expire:  "120s",
+		})
+		require.NoError(t, err, "payload length %d", n)
+		raw, err := common.FromHex(signedHex)
+		require.NoError(t, err)
+		var signed types.Transaction
+		require.NoError(t, types.Decode(raw, &signed))
+		required, err := signed.GetRealFee(properFee)
+		require.NoError(t, err)
+		require.GreaterOrEqual(t, signed.GetFee(), required, "payload length %d", n)
+	}
+}
+
+func TestSendTransactionChargesAcrossExpireBoundary(t *testing.T) {
+	registerFeeTestDriver()
+
+	const properFee = 100000
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	qm := &qmocks.Client{}
+	qm.On("GetConfig").Return(cfg)
+	api := &mocks.QueueProtocolAPI{}
+	api.On("GetProperFee", mock.Anything).Return(&types.ReplyProperFee{ProperFee: properFee}, nil)
+	var sent *types.Transaction
+	api.On("SendTx", mock.Anything).Run(func(args mock.Arguments) {
+		sent = args.Get(0).(*types.Transaction)
+	}).Return(&types.Reply{IsOk: true}, nil)
+
+	wallet := &Wallet{
+		client:   qm,
+		api:      api,
+		SignType: feeTestCryptoID,
+	}
+	cr, err := crypto.Load(types.GetSignName("", wallet.SignType), 0)
+	require.NoError(t, err)
+	key, err := cr.GenKey()
+	require.NoError(t, err)
+
+	for n := 0; n <= 400; n++ {
+		sent = nil
+		payload := &types.ReqString{Data: string(bytes.Repeat([]byte("s"), n))}
+		_, err := wallet.sendTransaction(payload, []byte("coins"), key, 0, "1L1zEgVcjqdM2KkQixENd7SZTaudKkcyDu")
+		require.NoError(t, err, "payload length %d", n)
+		require.NotNil(t, sent)
+		required, err := sent.GetRealFee(properFee)
+		require.NoError(t, err)
+		require.GreaterOrEqual(t, sent.GetFee(), required, "payload length %d", n)
+	}
+}
+
+func TestCreateSendToAddressChargesAcrossExpireBoundary(t *testing.T) {
+	registerFeeTestDriver()
+
+	const properFee = 100000
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	qm := &qmocks.Client{}
+	qm.On("GetConfig").Return(cfg)
+	api := &mocks.QueueProtocolAPI{}
+	api.On("GetProperFee", mock.Anything).Return(&types.ReplyProperFee{ProperFee: properFee}, nil)
+
+	wallet := &Wallet{
+		client: qm,
+		api:    api,
+	}
+	signID := types.EncodeSignID(feeTestCryptoID, 0)
+	cr, err := crypto.Load(types.GetSignName("", feeTestCryptoID), 0)
+	require.NoError(t, err)
+	key, err := cr.GenKey()
+	require.NoError(t, err)
+
+	for n := 0; n <= 400; n++ {
+		tx, err := wallet.createSendToAddress(
+			"1L1zEgVcjqdM2KkQixENd7SZTaudKkcyDu", 1000, string(bytes.Repeat([]byte("n"), n)),
+			false, "", signID,
+		)
+		require.NoError(t, err, "payload length %d", n)
+		required, err := tx.GetRealFeeBySignID(signID, properFee)
+		require.NoError(t, err)
+		require.GreaterOrEqual(t, tx.GetFee(), required, "payload length %d", n)
+		tx.Sign(signID, key)
+		signedRequired, err := tx.GetRealFee(properFee)
+		require.NoError(t, err)
+		require.GreaterOrEqual(t, tx.GetFee(), signedRequired, "payload length %d", n)
+	}
+}
+
+func TestProcMergeBalanceSignsWithAddressType(t *testing.T) {
+	registerFeeTestDriver()
+
+	const (
+		balance   = int64(10000000)
+		properFee = int64(100000)
+	)
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	qm := &qmocks.Client{}
+	qm.On("GetConfig").Return(cfg)
+	api := &mocks.QueueProtocolAPI{}
+	api.On("GetProperFee", mock.Anything).Return(&types.ReplyProperFee{ProperFee: properFee}, nil)
+	api.On("GetLastHeader").Return(&types.Header{StateHash: []byte("state")}, nil)
+
+	cr, err := crypto.Load(types.GetSignName("", feeTestCryptoID), 0)
+	require.NoError(t, err)
+	key, err := cr.GenKey()
+	require.NoError(t, err)
+	addr := address.PubKeyToAddr(eth.ID, key.PubKey().Bytes())
+	accountValue := types.Encode(&types.Account{Addr: addr, Balance: balance})
+	api.On("StoreGet", mock.Anything).Return(&types.StoreReplyValue{Values: [][]byte{accountValue}}, nil)
+
+	db, err := dbm.NewGoMemDB("wallet-fee-test", "", 0)
+	require.NoError(t, err)
+	ws := newStore(db)
+	require.NoError(t, ws.Set(wcom.CalcWalletSeed(), []byte("seed")))
+	encrypted := wcom.CBCEncrypterPrivkey([]byte("password"), key.Bytes())
+	require.NoError(t, ws.SetWalletAccount(false, addr, &types.WalletAccountStore{
+		Privkey: common.ToHex(encrypted),
+		Addr:    addr,
+		Label:   "account:000",
+	}))
+
+	var sent *types.Transaction
+	qm.On("NewMessage", "mempool", int64(types.EventTx), mock.Anything).
+		Run(func(args mock.Arguments) { sent = args.Get(2).(*types.Transaction) }).
+		Return(&queue.Message{})
+	qm.On("Send", mock.Anything, true).Return(nil)
+	qm.On("Wait", mock.Anything).Return(&queue.Message{Data: &types.Reply{IsOk: true}}, nil)
+
+	wallet := &Wallet{
+		client:      qm,
+		api:         api,
+		Password:    "password",
+		SignType:    feeTestCryptoID,
+		FeeAmount:   properFee,
+		walletStore: ws,
+		accountdb:   account.NewCoinsAccount(cfg),
+		random:      rand.New(rand.NewSource(1)),
+		lastHeader:  &types.Header{},
+	}
+
+	reply, err := wallet.ProcMergeBalance(&types.ReqWalletMergeBalance{To: "1L1zEgVcjqdM2KkQixENd7SZTaudKkcyDu"})
+	require.NoError(t, err)
+	require.NotNil(t, reply)
+	require.Len(t, reply.Hashes, 1)
+	require.NotNil(t, sent)
+	require.Equal(t, types.EncodeSignID(feeTestCryptoID, eth.ID), sent.GetSignature().GetTy())
+	require.Len(t, sent.GetSignature().GetSignature(), feeTestSigSize)
+	required, err := sent.GetRealFee(properFee)
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, sent.GetFee(), required)
 }

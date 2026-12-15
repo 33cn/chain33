@@ -267,7 +267,18 @@ func (mem *Mempool) PushTx(tx *types.Transaction) error {
 	if err := types.CheckSignAddress(tx.GetSignature()); err != nil {
 		return err
 	}
-	err := mem.cache.Push(tx)
+	group, err := tx.GetTxGroup()
+	if err != nil {
+		return err
+	}
+	if group != nil {
+		for _, member := range group.GetTxs() {
+			if err := types.CheckSignAddress(member.GetSignature()); err != nil {
+				return err
+			}
+		}
+	}
+	err = mem.cache.Push(tx)
 	return err
 }
 

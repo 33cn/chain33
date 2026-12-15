@@ -633,8 +633,10 @@ func (tx *Transaction) cloneForFeeEstimate(signID int32) (*Transaction, error) {
 		return copytx, nil
 	}
 	// Check the reported sizes before allocating the placeholder. The exact transaction
-	// size is checked again when the copy is encoded.
-	if int64(sigLen)+int64(pubLen) > int64(MaxTxSize) {
+	// size is checked again when the copy is encoded. Compare each field first so a
+	// driver reporting an extreme size cannot wrap the sum and bypass MaxTxSize.
+	if sigLen < 0 || pubLen < 0 || sigLen > MaxTxSize || pubLen > MaxTxSize ||
+		sigLen > MaxTxSize-pubLen {
 		return nil, ErrTxMsgSizeTooBig
 	}
 	copytx := CloneTx(tx)

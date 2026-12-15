@@ -146,7 +146,10 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 		if int(index) > len(group.GetTxs()) {
 			return "", types.ErrIndex
 		}
-		if index <= 0 {
+		// Signing the whole group (index <= 0) or the head member (index == 1) is the
+		// point where Txs[0].Fee is still changeable: rebuilding the group after the
+		// head was signed would invalidate that signature.
+		if index <= 1 {
 			proper, err := wallet.api.GetProperFee(nil)
 			if err != nil {
 				return "", err

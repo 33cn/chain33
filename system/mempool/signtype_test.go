@@ -103,3 +103,38 @@ func TestPushTxRejectsInvalidSignAddress(t *testing.T) {
 	require.ErrorIs(t, err, types.ErrSign)
 	require.Zero(t, mem.Size())
 }
+
+func TestPushTxRejectsInvalidSignAddressInGroupMember(t *testing.T) {
+	q, mem := initEnv(0)
+	defer q.Close()
+	defer mem.Close()
+
+	members := []*types.Transaction{
+		{
+			Execer:  []byte("coins"),
+			Payload: types.Encode(transfer),
+			Fee:     1e6,
+			To:      toAddr,
+			ChainID: mem.client.GetConfig().GetChainID(),
+		},
+		{
+			Execer:  []byte("coins"),
+			Payload: types.Encode(transfer),
+			To:      toAddr,
+			ChainID: mem.client.GetConfig().GetChainID(),
+		},
+	}
+	group, err := types.CreateTxGroup(members, 1)
+	require.NoError(t, err)
+	group.Txs[0].Sign(types.EncodeSignID(types.SECP256K1, 0), privKey)
+	// The head is valid; only the second member carries a forbidden address id.
+	group.Txs[1].Signature = &types.Signature{
+		Ty:     types.EncodeSignID(types.SECP256K1, 3),
+		Pubkey: privKey.PubKey().Bytes(),
+	}
+	group.RebuiltGroup()
+
+	err = mem.PushTx(group.Tx())
+	require.ErrorIs(t, err, types.ErrSign)
+	require.Zero(t, mem.Size())
+}
