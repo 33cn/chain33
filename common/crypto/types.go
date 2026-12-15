@@ -13,6 +13,23 @@ type Crypto interface {
 	Validate(msg, pub, sig []byte) error
 }
 
+// TxSignContext carries the transaction context that a crypto driver may bind into
+// its signature message. Ty is the full signature type (crypto ID and address ID);
+// ChainID is the transaction chain ID.
+type TxSignContext struct {
+	Ty      int32
+	ChainID int32
+}
+
+// TxSignMessageBuilder is implemented by crypto drivers whose transaction signature
+// covers context in addition to the unsigned transaction bytes. TxSignMessage returns
+// the preimage handed to the driver's Sign/VerifyBytes, which still apply the driver's
+// own hash. Drivers that do not implement it sign the raw transaction bytes, so their
+// existing signatures and hash rules stay unchanged.
+type TxSignMessageBuilder interface {
+	TxSignMessage(ctx TxSignContext, msg []byte) []byte
+}
+
 // AggregateCrypto 聚合签名
 type AggregateCrypto interface {
 	Aggregate(sigs []Signature) (Signature, error)

@@ -474,12 +474,9 @@ func (tx *Transaction) Size() int {
 func (tx *Transaction) Sign(ty int32, priv crypto.PrivKey) {
 	tx.Signature = nil
 	data := Encode(tx)
-	// PQ transactions sign a 32-byte domain-separated digest that binds Ty and chainID,
-	// so a signature cannot be replayed under another address type or chain. The crypto
-	// driver hashes its input, so pass the domain preimage rather than the digest.
-	if IsPQCryptoID(ty) {
-		data = PQTxPreimage(ty, tx.ChainID, data)
-	}
+	// Drivers that bind transaction context into their signature message (Ty, chainID)
+	// build it here; all other drivers sign the unsigned transaction bytes unchanged.
+	data = signTxMessage(string(tx.Execer), ty, tx.ChainID, data, -1)
 	pub := priv.PubKey()
 	sign := priv.Sign(data)
 	tx.Signature = &Signature{
@@ -504,16 +501,15 @@ func (tx *Transaction) checkSign(blockHeight int64) bool {
 	if sign == nil {
 		return false
 	}
-	// PQ types are only valid in their canonical leanSPHINCS + pq-v2 form, and their
-	// signature covers the CIP-002 domain preimage rather than the raw encoding. The
-	// crypto driver hashes that preimage to the 32-byte message from Sign.
-	if IsPQCryptoID(sign.Ty) {
-		if !IsCanonicalPQSignID(sign.Ty) {
-			return false
-		}
-		data = PQTxPreimage(sign.Ty, tx.ChainID, data)
+	// PQ types are only valid in their canonical leanSPHINCS + pq-v2 form. The hash
+	// domain itself is built by the crypto driver's TxSignMessage.
+	if IsPQCryptoID(sign.Ty) && !IsCanonicalPQSignID(sign.Ty) {
+		return false
 	}
-	return CheckSign(data, string(tx.Execer), sign, blockHeight)
+	return checkTxSign(data, string(tx.Execer), sign, blockHeight, crypto.TxSignContext{
+		Ty:      sign.Ty,
+		ChainID: tx.ChainID,
+	})
 }
 
 // Check 交易检测

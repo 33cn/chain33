@@ -205,6 +205,30 @@ func TestPQTxMsgDomain(t *testing.T) {
 	}
 }
 
+// TestTxSignMessage checks the driver builds the CIP-002 preimage for the generic
+// transaction-signing hook.
+func TestTxSignMessage(t *testing.T) {
+	var builder crypto.TxSignMessageBuilder = leansphincs.Driver{}
+	ctx := crypto.TxSignContext{Ty: leansphincs.ID | (5 << 12), ChainID: 33}
+	msg := []byte("unsigned transaction")
+	got := builder.TxSignMessage(ctx, msg)
+	if !bytes.Equal(got, leansphincs.PQTxPreimage(ctx.Ty, ctx.ChainID, msg)) {
+		t.Fatal("TxSignMessage is not the CIP-002 preimage")
+	}
+	if !bytes.Equal(leansphincs.MessageHash(got), leansphincs.PQTxMsg(ctx.Ty, ctx.ChainID, msg)) {
+		t.Fatal("MessageHash(TxSignMessage) is not PQTxMsg")
+	}
+	if bytes.Equal(got, msg) {
+		t.Fatal("transaction message was not domain separated")
+	}
+	if bytes.Equal(got, builder.TxSignMessage(crypto.TxSignContext{Ty: ctx.Ty, ChainID: 34}, msg)) {
+		t.Fatal("chainID is not bound into the transaction preimage")
+	}
+	if bytes.Equal(got, builder.TxSignMessage(crypto.TxSignContext{Ty: leansphincs.ID | (1 << 12), ChainID: 33}, msg)) {
+		t.Fatal("Ty is not bound into the transaction preimage")
+	}
+}
+
 // TestSignThroughPQTxMsg signs the canonical PQ preimage and verifies it end to end.
 func TestSignThroughPQTxMsg(t *testing.T) {
 	drv := leansphincs.Driver{}

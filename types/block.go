@@ -189,6 +189,17 @@ func checksign(done <-chan struct{}, taskes <-chan *Transaction, c chan<- result
 
 // CheckSign 检测签名
 func CheckSign(data []byte, execer string, sign *Signature, blockHeight int64) (ok bool) {
+	return checkSign(data, execer, sign, blockHeight, nil)
+}
+
+// checkTxSign verifies a transaction signature. txCtx lets the crypto driver build
+// its transaction signing message from the unsigned bytes and context; drivers that
+// do not implement crypto.TxSignMessageBuilder sign the raw bytes.
+func checkTxSign(data []byte, execer string, sign *Signature, blockHeight int64, txCtx crypto.TxSignContext) bool {
+	return checkSign(data, execer, sign, blockHeight, &txCtx)
+}
+
+func checkSign(data []byte, execer string, sign *Signature, blockHeight int64, txCtx *crypto.TxSignContext) (ok bool) {
 	// The signature type is attacker-controlled and selects the crypto driver. A driver,
 	// or a library below it, must not be able to take the node down with a panic: a
 	// signature that cannot be verified is just invalid.
@@ -201,6 +212,11 @@ func CheckSign(data []byte, execer string, sign *Signature, blockHeight int64) (
 	c, err := crypto.Load(GetSignName(execer, int(sign.Ty)), blockHeight)
 	if err != nil {
 		return false
+	}
+	if txCtx != nil {
+		if builder, ok := c.(crypto.TxSignMessageBuilder); ok {
+			data = builder.TxSignMessage(*txCtx, data)
+		}
 	}
 	return c.Validate(data, sign.Pubkey, sign.Signature) == nil
 }

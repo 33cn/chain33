@@ -74,8 +74,8 @@ func signerOf(seed []byte) (*spx.Signer, error) {
 }
 
 // MessageHash returns the 32-byte message leanSPHINCS signs: the Keccak-256 hash of
-// msg, regardless of its length. Protocol layers that need a domain-separated digest
-// pass their tagged preimage to the driver, e.g. PQTxPreimage for transactions.
+// msg, regardless of its length. Transaction signing passes the CIP-002 preimage
+// through TxSignMessage before this hash is applied.
 func MessageHash(msg []byte) []byte {
 	sum := spx.Keccak256(msg)
 	return sum[:]
@@ -109,6 +109,14 @@ func PQTxMsg(ty, chainID int32, unsignedTx []byte) []byte {
 
 // Driver implements crypto.Crypto for leanSPHINCS.
 type Driver struct{}
+
+// TxSignMessage implements crypto.TxSignMessageBuilder. It returns the CIP-002
+// transaction preimage, so MessageHash(TxSignMessage(...)) is PQTxMsg.
+func (d Driver) TxSignMessage(ctx crypto.TxSignContext, msg []byte) []byte {
+	return PQTxPreimage(ctx.Ty, ctx.ChainID, msg)
+}
+
+var _ crypto.TxSignMessageBuilder = Driver{}
 
 // GenKey generates a secret key from the CSPRNG.
 func (d Driver) GenKey() (crypto.PrivKey, error) {

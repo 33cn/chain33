@@ -84,6 +84,21 @@ func GetSignType(execer string, name string) int {
 	return crypto.GetType(name)
 }
 
+// signTxMessage lets the crypto driver for ty build the transaction signing message
+// from the unsigned transaction bytes and context. Drivers that do not implement
+// crypto.TxSignMessageBuilder sign msg unchanged. A negative blockHeight skips the
+// driver enable-height check, which the signing side does not know.
+func signTxMessage(execer string, ty, chainID int32, msg []byte, blockHeight int64) []byte {
+	c, err := crypto.Load(GetSignName(execer, int(ty)), blockHeight)
+	if err != nil {
+		return msg
+	}
+	if builder, ok := c.(crypto.TxSignMessageBuilder); ok {
+		return builder.TxSignMessage(crypto.TxSignContext{Ty: ty, ChainID: chainID}, msg)
+	}
+	return msg
+}
+
 // CheckSignAddress validates the sender address encoded in the signature type. The
 // signature does not cover Signature.Ty, so a third party can rewrite the address id
 // after signing. Reject the types that cannot derive an account address before the
