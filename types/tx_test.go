@@ -602,6 +602,7 @@ func TestCloneTx(t *testing.T) {
 		Nonce:   42,
 		To:      "addr",
 		ChainID: 1,
+		Version: 1,
 	}
 	clone := CloneTx(tx)
 	assert.Equal(t, "coins", string(clone.Execer))
@@ -609,6 +610,7 @@ func TestCloneTx(t *testing.T) {
 	assert.Equal(t, int64(100), clone.Fee)
 	assert.Equal(t, int64(42), clone.Nonce)
 	assert.Equal(t, "addr", clone.To)
+	assert.Equal(t, int32(1), clone.Version)
 
 	clone.Fee = 200
 	assert.Equal(t, int64(100), tx.Fee) // original unchanged
@@ -649,10 +651,28 @@ func TestTransactionJSON(t *testing.T) {
 		Nonce:   42,
 		To:      "addr",
 		ChainID: 1,
+		Version: 1,
 	}
 	jsonStr := tx.JSON()
 	assert.Contains(t, jsonStr, "coins")
 	assert.Contains(t, jsonStr, "100")
+	assert.Contains(t, jsonStr, `"version": 1`)
+}
+
+func TestTxVersionAffectsHash(t *testing.T) {
+	tx0 := &Transaction{Execer: []byte("coins"), Payload: []byte("test"), Version: 0}
+	tx1 := &Transaction{Execer: []byte("coins"), Payload: []byte("test"), Version: 1}
+	assert.NotEqual(t, tx0.Hash(), tx1.Hash())
+}
+
+func TestTxVersionIsSigned(t *testing.T) {
+	priv := mustLoadTestPriv(t)
+	tx := &Transaction{Execer: []byte("coins"), Payload: []byte("test"), Version: 1}
+	tx.Sign(SECP256K1, priv)
+	assert.True(t, tx.CheckSign(0))
+
+	tx.Version = 2
+	assert.False(t, tx.CheckSign(0))
 }
 
 func TestTransactionGetTxFee(t *testing.T) {
