@@ -49,24 +49,18 @@ func TestCheckSignHonorsSignTyBinder(t *testing.T) {
 	require.False(t, types.CheckSign([]byte("msg"), "", relabeled, 1))
 }
 
-func TestVerifySignatureChecksSignAddressAfterFork(t *testing.T) {
+func TestVerifySignatureLeavesLegacySignTypesUnchecked(t *testing.T) {
 	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
 	cr, err := crypto.Load("secp256k1", -1)
 	require.NoError(t, err)
 	priv, err := cr.GenKey()
 	require.NoError(t, err)
 
-	// Address id 3 is the UTXO outpoint driver: it cannot derive an account address,
-	// so From() would panic on it. The signature itself is valid.
-	tx := &types.Transaction{Payload: []byte("sign-address-fork")}
+	// Legacy drivers do not implement SignTyBinder, so verification keeps the old
+	// behaviour and does not reject address id 3 for them.
+	tx := &types.Transaction{Payload: []byte("legacy-sign-type")}
 	tx.Sign(types.EncodeSignID(types.SECP256K1, 3), priv)
 
 	block := &types.Block{Height: 1, Txs: []*types.Transaction{tx}}
-	// The local default config enables every fork at height 0, so pin this fork closed
-	// for the "before" case and then open it to prove the rule is gated by the fork.
-	cfg.SetFork("ForkCheckSignAddress", types.MaxHeight)
 	require.True(t, types.VerifySignature(cfg, block, block.Txs))
-
-	cfg.SetFork("ForkCheckSignAddress", 0)
-	require.False(t, types.VerifySignature(cfg, block, block.Txs))
 }

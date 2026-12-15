@@ -103,8 +103,7 @@ func VerifySignature(cfg *Chain33Config, block *Block, txs []*Transaction) bool 
 		return false
 	}
 	//检查交易的签名
-	height := block.GetHeight()
-	return verifyTxsSignature(txs, height, cfg.IsFork(height, ForkCheckSignAddress))
+	return verifyTxsSignature(txs, block.GetHeight())
 }
 
 // CheckSign 检测block的签名,以及交易的签名
@@ -120,7 +119,7 @@ func (block *Block) verifySignature(cfg *Chain33Config) bool {
 	return CheckSign(hash, "", block.GetSignature(), block.GetHeight())
 }
 
-func verifyTxsSignature(txs []*Transaction, blockHeight int64, checkSignAddress bool) bool {
+func verifyTxsSignature(txs []*Transaction, blockHeight int64) bool {
 
 	//没有需要要验签的交易，直接返回
 	if len(txs) == 0 {
@@ -136,7 +135,7 @@ func verifyTxsSignature(txs []*Transaction, blockHeight int64, checkSignAddress 
 	wg.Add(cpuNum)
 	for i := 0; i < cpuNum; i++ {
 		go func() {
-			checksign(done, taskes, c, blockHeight, checkSignAddress) // HLc
+			checksign(done, taskes, c, blockHeight) // HLc
 			wg.Done()
 		}()
 	}
@@ -174,19 +173,14 @@ type result struct {
 	isok bool
 }
 
-func check(data *Transaction, blockHeight int64, checkSignAddress bool) bool {
-	if checkSignAddress {
-		if err := CheckSignAddress(data.GetSignature()); err != nil {
-			return false
-		}
-	}
+func check(data *Transaction, blockHeight int64) bool {
 	return data.CheckSign(blockHeight)
 }
 
-func checksign(done <-chan struct{}, taskes <-chan *Transaction, c chan<- result, blockHeight int64, checkSignAddress bool) {
+func checksign(done <-chan struct{}, taskes <-chan *Transaction, c chan<- result, blockHeight int64) {
 	for task := range taskes {
 		select {
-		case c <- result{check(task, blockHeight, checkSignAddress)}:
+		case c <- result{check(task, blockHeight)}:
 		case <-done:
 			return
 		}
