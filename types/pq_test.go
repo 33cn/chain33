@@ -200,30 +200,26 @@ func TestPQSign32ByteTx(t *testing.T) {
 	}
 }
 
-// TestPQSignIDHelpers checks the ID predicates the protocol layer relies on.
-func TestPQSignIDHelpers(t *testing.T) {
-	if !IsPQCryptoID(pqSignID) || !IsCanonicalPQSignID(pqSignID) {
-		t.Fatalf("canonical PQ sign ID %#x not recognised", pqSignID)
-	}
+// TestPQSignTypeConstants checks the CIP-002 IDs match the drivers and the driver
+// accepts only the pq-v2 address type.
+func TestPQSignTypeConstants(t *testing.T) {
 	if PQCryptoID != leansphincs.ID {
 		t.Fatalf("PQCryptoID=%d, driver ID=%d", PQCryptoID, leansphincs.ID)
 	}
 	if PQAddressID != address.GetDefaultAddressID() && !address.IsValidAddressID(PQAddressID) {
 		t.Fatalf("PQ address ID %d invalid", PQAddressID)
 	}
-	// Legacy types are not PQ and are not affected.
-	legacy := EncodeSignID(leansphincs.ID-1, 0)
-	if IsPQCryptoID(legacy) || IsCanonicalPQSignID(legacy) {
-		t.Fatal("legacy sign ID reported as PQ")
+	c, err := crypto.Load(GetSignName("", int(pqSignID)), -1)
+	if err != nil {
+		t.Fatalf("load PQ driver: %v", err)
 	}
-	// Crypto ID 262 with any other address ID is PQ but not canonical.
+	if !crypto.AcceptsAddressType(c, PQAddressID) {
+		t.Fatalf("pq address ID %d rejected", PQAddressID)
+	}
+	// Crypto ID 262 must not accept a legacy address format.
 	for _, addrID := range []int32{0, 1, 2, 3, 4, 6, 7} {
-		ty := EncodeSignID(PQCryptoID, addrID)
-		if !IsPQCryptoID(ty) {
-			t.Fatalf("ty %#x not identified as PQ", ty)
-		}
-		if IsCanonicalPQSignID(ty) {
-			t.Fatalf("ty %#x with address ID %d reported canonical", ty, addrID)
+		if crypto.AcceptsAddressType(c, addrID) {
+			t.Fatalf("address ID %d accepted for leanSPHINCS", addrID)
 		}
 	}
 }
