@@ -16,13 +16,18 @@ import (
 )
 
 // mempoolTxListClient 按交易哈希返回 mempool 中保存的已签名交易。
+// replyTxs 非 nil 时直接作为回包返回，用于构造与请求哈希列表不对齐的回包。
 type mempoolTxListClient struct {
 	*testClient
 	txsByHash map[string]*types.Transaction
+	replyTxs  []*types.Transaction
 }
 
 func (c *mempoolTxListClient) Wait(in *queue.Message) (*queue.Message, error) {
 	if in.Ty == types.EventTxListByHash {
+		if c.replyTxs != nil {
+			return &queue.Message{Data: &types.ReplyTxList{Txs: c.replyTxs}}, nil
+		}
 		req := in.GetData().(*types.ReqTxHashList)
 		txs := make([]*types.Transaction, len(req.GetHashes()))
 		for i, hash := range req.GetHashes() {
@@ -167,6 +172,54 @@ func TestPreExecBlockSkipsOnlyFullyVerifiedTxs(t *testing.T) {
 			})
 		}
 	})
+}
+
+// TestPreExecBlockVerifiesAllOnReplyLengthMismatch 覆盖 mempool 回包项数与区块交易数不一致:
+// 无法逐位对应时所有交易都必须走完整验签，不能用逐字相同的无效签名交易命中快路径。
+func TestPreExecBlockVerifiesAllOnReplyLengthMismatch(t *testing.T) {
+	cfg := testPreExecConfig()
+	addr, priv := Genaddress()
+
+	newTx := func(amount int64) *types.Transaction {
+		tx := CreateCoinsTx(cfg, priv, addr, amount)
+		tx.Sign(types.SECP256K1, priv)
+		return tx
+	}
+	invalid := newTx(1)
+	invalid.Signature.Signature = []byte("invalid signature, identical on both sides")
+	assert.False(t, invalid.CheckSign(1))
+	valid := newTx(2)
+
+	cases := []struct {
+		name     string
+		blockTxs []*types.Transaction
+		replyTxs []*types.Transaction
+	}{
+		{
+			name:     "reply shorter than block",
+			blockTxs: []*types.Transaction{invalid, valid},
+			replyTxs: []*types.Transaction{invalid},
+		},
+		{
+			name:     "reply longer than block",
+			blockTxs: []*types.Transaction{invalid, valid},
+			replyTxs: []*types.Transaction{invalid, valid, newTx(3)},
+		},
+		{
+			name:     "reply with nil entry",
+			blockTxs: []*types.Transaction{valid, invalid},
+			replyTxs: []*types.Transaction{valid, nil},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := newMempoolTxListClient(cfg, tc.blockTxs...)
+			client.replyTxs = tc.replyTxs
+			block := &types.Block{Height: 1, Txs: tc.blockTxs}
+			_, _, err := PreExecBlock(client, nil, block, true, false, true)
+			assert.Equal(t, types.ErrSign, err)
+		})
+	}
 }
 
 func TestPreExecBlockRejectsUnexpectedMempoolReply(t *testing.T) {
