@@ -59,7 +59,7 @@
 
 Chain33 的结构不同：
 
-1. **出块签名由可插拔 crypto 驱动验证**：使用账户签名的共识（如 solo）通过 [`types.CheckSign`](../../types/block.go) 按 `Signature.Ty` 路由，与用户交易走完全相同的代码路径；ticket 的区块签名也走 `CheckSign`，但矿工交易与 VRF 另有硬编码（4.11.2）；
+1. **出块签名由可插拔 crypto 驱动验证**：使用账户签名的共识（如 solo）通过 [`types.CheckSign`](../../types/block.go) 按 `Signature.Ty` 路由，与用户交易共用驱动选择、地址类型校验和验签入口；交易签名还会绑定 CIP-002 交易域（`Ty`/`chainID`，见 4.3.1），区块签名目前不使用该交易域。ticket 的区块签名也走 `CheckSign`，但矿工交易与 VRF 另有硬编码（4.11.2）；
 2. **算法可配置**：`[exec] signType`（当前 `secp256k1`）和 crypto 插件的 `EnableTypes/EnableHeight`（[`common/crypto`](../../common/crypto/crypto.go)）已经是现成的切换开关；
 3. **框架层不依赖 BLS 聚合，但插件生态里有**：上游 chain33 本体没有“把几十万验证人签名压成一个聚合签名”的共识骨架；验证人规模、出块间隔、区块签名体积由具体链的共识参数决定。但 `33cn/plugin` 里的 para/paracross（`plugin/consensus/para/parablssign.go` 用 `crypto.Load("bls", -1)`，由 `blsSign` 开关启用）、rollup（`plugin/consensus/rollup/validator.go` 的验证人 BLS 签名）、qbft/tendermint（注册了可选 `bls`，`AuthBLS = 259`；代码默认 `signName=ed25519`、`useAggregateSignature=false`）都存在 BLS 依赖。这些链路不能靠“换 crypto 驱动”迁移，必须单列（见 4.11）。
 
@@ -260,7 +260,7 @@ leanSPHINCS 本身不是 NIST 标准；它是以太坊在 Keccak-256 上实现�
 | 账户签名算法 | secp256k1（ECDSA） | **leanSPHINCS-layered（唯一算法），crypto ID 262**；不设 263/264，不保留第二算法 | 是（新类型激活） |
 | 共识/出块签名 | 视共识类型：账户签名或独立验证人密钥 | **账户型共识**随账户迁到 PQ 地址；**可插拔的验证人密钥**按该共识轮换；**BLS 链路**（para/paracross、rollup，以及可选 BLS 的 qbft/tendermint）单列迁移（4.11.3） | 视共识类型 |
 | 地址 | RIPEMD160/keccak，20 B | **地址 ID 5（需确认未被占用），版本 9，32 字节 Keccak 哈希 + 算法 ID + 4 字节 checksum** | 是 |
-| 交易签名 | `Ty = (addressID << 12) \| cryptoID`，`Ty` 不参与签名 | PQ 交易强制 canonical `Ty`，并把 `Ty`/`chainID` 纳入 32 B `msg`；旧交易保持兼容 | 是（仅新类型） |
+| 交易签名 | `Ty = (addressID << 12) \| cryptoID`，`Ty` 不参与签名 | PQ 交易由驱动的 `CheckAddressType` 只接受 address ID 5，并通过 `TxSignMessage` 把 `Ty`/`chainID` 纳入 32 B `msg`；旧交易保持兼容 | 是（仅新类型） |
 | 钱包 | `-p <id>` 推导签名算法 | BIP39 → HKDF → **32 B 种子**；CLI/RPC/SDK 全套；缓存公钥/顶层树 | 否（客户端） |
 | EVM | ECDSA `ecrecover` | 新增 `PQVERIFY` 预编译（输入 7,804 B，与 EIP-8141 布局一致） | 是（新预编译） |
 | 手续费/mempool | 按字节 `size/1000+1` 计费；MaxTxSize 100 KB | 约 8 KB 交易按 `size/1000+1` 计 **9 段**最低费；钱包必须先按签名类型预估长度（4.11.5）；PQ 折扣/单账户上限按治理定 | 是/参数 |
@@ -280,13 +280,15 @@ Signature = 7,740 B                      // leanSPHINCS signature
 签名域（必须是 32 B，leanSPHINCS 只签 32 B 消息）：
 
 ```
-msg = keccak256("C33-PQ-TX-v1" ‖ uint32(Ty) ‖ chainID ‖ unsignedTxBytes)
+msg = keccak256("C33-PQ-TX-v1" ‖ uint32(Ty) ‖ uint32(tx.ChainID) ‖ unsignedTxBytes)
 ```
 
 - 验证器输入为 `Pubkey ‖ msg ‖ Signature`，共 **7,804 B**，与 EIP-8141 `LEANSPHINCS_VERIFIER` 的 `key‖msg‖sig` 布局一致；
-- 加入 `Ty` 和 `chainID`，防止跨地址类型、跨链重放；
+- `Ty` 不在 `unsignedTxBytes` 中（签名前会清空 `Signature` 再编码），拼入域后才获得密码学绑定；`tx.ChainID` 本来已经是 `Transaction` 字段、包含在 `unsignedTxBytes` 中，域里的 `uint32(tx.ChainID)` 是显式重复绑定，不单独提供跨链保护——跨链重放仍依赖接收链校验 `tx.ChainID == cfg.GetChainID()`；
+- 交易前像由 crypto 驱动构造，驱动统一做 Keccak-256 得到 32 B `msg`；未实现新能力的现有签名类型保持原 hash 方式和签名结果不变，通用交易/验签路径不按算法分支；
 - 若要和以太坊交易字节级互验，`msg` 必须按 EIP-8141 的 `compute_sig_hash(tx)` 构造；Chain33 原生交易使用自己的 domain，跨链需要适配层（见 4.10）；
-- 验签时必须用 `ExtractAddressID(Ty)` 检查是否为允许的地址类型，拒绝“同一签名换地址 ID”。
+- 验签时必须检查 address ID 是否为该驱动允许的地址类型，拒绝“同一签名换地址 ID”。驱动通过可选能力 `CheckAddressType(addressID)` 收窄允许的地址类型；未实现时默认接受所有类型，leanSPHINCS 只接受 address ID 5，通用 `CheckSign` / `CheckSignAddress` 统一调用该能力；
+- 上述交易域只用于交易签名。区块签名目前仍由驱动直接对 block hash 做 hash；若账户型共识改用 PQ 密钥签区块，必须另行定义区块签名域，不能复用 `C33-PQ-TX-v1`。
 
 地址编码（v2）：
 
@@ -342,11 +344,13 @@ BIP39 助记词 → PBKDF2-HMAC-SHA512 → root secret
 
 | 文件/模块 | 改动 | 备注 |
 |---|---|---|
-| 新 `plugin/crypto/leansphincs` 插件 | 按 EthLib 规范实现 crypto.Driver；可参考 leanVM Go bindings 或 SPHINCS- 的 signer/verifier；注册 ID 262 和 address ID 5 | 不激活 Dilithium ID 261 |
+| `system/crypto/leansphincs/leansphincs.go` | 按 EthLib 规范实现 crypto.Driver（ID 262）；实现可选 `TxSignMessageBuilder`（CIP-002 交易前像）与 `SignAddressTypeChecker`（只接受 address ID 5）；`MessageHash` 统一 Keccak-256，去掉 32 B 特判 | 不激活 Dilithium ID 261 |
 | [`common/address/driver.go`](../../common/address/driver.go) | 增加可选 `CryptoID()` 接口，供钱包从地址 ID 反推签名算法 | 测试网 quantum 分支已有雏形，可合入 |
 | [`system/address/init.go`](../../system/address/init.go) | 注册 pq-v2 地址驱动（Keccak 32 B 哈希） | 与 btc/eth 驱动并列 |
-| [`types/sign.go`](../../types/sign.go) | 增加 canonical `Ty` 校验/白名单辅助函数 | 拒绝 PQ 签名换 address ID |
-| [`types/tx.go`](../../types/tx.go) | `checkSign` 对 PQ 类型使用 32 B `msg`（含 `Ty`/`chainID`） | 旧交易路径不变 |
+| [`common/crypto/types.go`](../../common/crypto/types.go) | 新增可选 `TxSignMessageBuilder`（`TxSignContext{Ty, ChainID}` → 交易签名前像）与 `SignAddressTypeChecker`（`CheckAddressType(addressID)`）；未实现时分别保持原消息、默认接受所有地址类型 | 通用交易/验签路径不再按 PQ 分支 |
+| [`types/sign.go`](../../types/sign.go) | 新增 `signTxMessage` 统一调用 `TxSignMessageBuilder`；`CheckSignAddress` 通过 `crypto.AcceptsAddressType` 复用驱动地址类型校验 | 拒绝驱动不接受的 address ID |
+| [`types/tx.go`](../../types/tx.go) | `Sign` 与 `checkSign` 统一走驱动的 `TxSignMessage`，驱动 hash 后得到 32 B `msg` | 旧交易路径不变 |
+| [`types/block.go`](../../types/block.go) | `checkSign` 复用驱动地址类型校验；区块验签不应用交易 `TxSignMessage` 域 | 区块签名域后续单独定义 |
 | [`wallet/wallet_proc.go`](../../wallet/wallet_proc.go) | `-t/-p` 通过 `CryptoID()` 选择算法；HKDF 派生 32 B 种子；缓存公钥 | 兼容现有 CLI |
 | `system/crypto/init` + 构建脚本 | 把新插件编进节点/钱包 | 主网节点必须带该插件 |
 | 新 `pq` 系统执行器 | `Enroll` / `Migrate` / `Rotate` | 需要状态存储与权限设计 |
@@ -357,7 +361,7 @@ BIP39 助记词 → PBKDF2-HMAC-SHA512 → root secret
 
 - **阶段 A**：`leansphincs` crypto 驱动 + v2 地址 + `Ty` 绑定 + 钱包 32 B 种子。改动面最小、收益明确，不依赖 `PQVERIFY`、预登记或日落。
 - **阶段 B**：`PQVERIFY` 预编译 + `pq` 系统执行器的 Enroll/Migrate/Rotate + 日落/救援。
-- **独立修复**：`Ty` 重贴是既有设计问题，与量子无关；#1430 已合入（mempool 用 `CheckSignAddress` 拒绝无法派生地址的 ID、`CheckSign` recover panic），但不覆盖合法 address ID 之间的重贴；PQ canonical `Ty` 绑定随 #1433 落地；旧类型的重贴面仍需单独评估，不阻塞阶段 A。
+- **独立修复**：`Ty` 重贴是既有设计问题，与量子无关；#1430 已合入（mempool 用 `CheckSignAddress` 拒绝无法派生地址的 ID、`CheckSign` recover panic），但不覆盖合法 address ID 之间的重贴；PQ 的 address 类型绑定与 `Ty` 签名域绑定随 #1433 落地；旧类型的重贴面仍需单独评估，不阻塞阶段 A。
 
 ### 4.4 上主网前必须修掉的两个硬问题
 
@@ -398,12 +402,12 @@ func (tx *Transaction) From() string {
 - 交易体（收款方、金额、执行器参数）仍被签名保护，攻击者改不了，所以问题不是“直接改收款地址”，而是**发送方身份错位**：执行器/合约按 `tx.From()` 扣款或授权时，可能扣到同一把私钥派生出的另一个地址，或把权限判给错误主体。影响主要是身份/语义错位，需要逐执行器核对；因为交易体不能改、`tx.Hash()` 又会清空 Signature 且 mempool 按哈希去重，攻击者拿不到直接收益，“最坏造成资金损失”不是已证实的路径，不能夸大；
 - 这不是 PQ 独有的问题，旧类型之间（如 btc normal ↔ btcMultiSign）理论上也有同样的重贴面，建议单独做一次安全评审，按执行器逐一评估影响。
 
-**现状（2026-12）**：#1430 已合入两层加固，分工要写清：mempool 入口在派生 `From()` 之前调用 `CheckSignAddress`，拒绝**无法派生地址**的 address ID；`CheckSign` 增加了 `recover`，某个驱动 panic 只让该签名判为无效，不再拖垮节点。两者都**不校验**“同一 crypto ID 下多个合法 address ID 之间”的重贴（btc normal ↔ btcMultiSign），这一面仍留给独立评审。PQ 新类型由 #1433 强制 canonical `Ty == EncodeSignID(262, 5)`，并在签名域里绑定 `Ty`。
+**现状（2026-12）**：#1430 已合入两层加固，分工要写清：mempool 入口在派生 `From()` 之前调用 `CheckSignAddress`，拒绝**无法派生地址**的 address ID；`CheckSign` 增加了 `recover`，某个驱动 panic 只让该签名判为无效，不再拖垮节点。两者都**不校验**“同一 crypto ID 下多个合法 address ID 之间”的重贴（btc normal ↔ btcMultiSign），这一面仍留给独立评审。PQ 新类型由 #1433 提供：leanSPHINCS 驱动实现 `CheckAddressType` 只接受 address ID 5，通用 `CheckSign` / `CheckSignAddress` 通过 `crypto.AcceptsAddressType` 调用；交易签名通过驱动的 `TxSignMessage` 把 `Ty` 和 `chainID` 绑定进 CIP-002 域。通用验签路径不包含 PQ 专用条件分支。
 
 修复建议：
 
-1. **新 PQ 类型**：在 `CheckSign`/驱动层强制 `Ty == EncodeSignID(262, 5)`（或允许的固定集合），拒绝其他 address ID；
-2. **签名域绑定**：新类型签名加入 `Ty` 和 `chainID`（见 4.3.1），从密码学上绑定；
+1. **新 PQ 类型**：由驱动实现 `CheckAddressType` 只接受允许的 address ID（leanSPHINCS 为 5），通用 `CheckSign` / `CheckSignAddress` 调用该能力；未实现时默认接受所有类型；
+2. **签名域绑定**：新类型由驱动的 `TxSignMessage` 构造包含 `Ty` 和 `tx.ChainID` 的交易前像（见 4.3.1），从密码学上绑定；
 3. **旧类型**：评估把 `Ty` 纳入签名的硬分叉成本；在完成前，至少限制每个 crypto ID 允许的 address ID 白名单；
 4. **回归测试**：构造“改 Ty、不改签名”的用例，确认新规则拒绝。
 
@@ -509,13 +513,16 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 - leanSPHINCS-layered 的 EthLib/SPHINCS- KAT 向量与中间值；
 - 至少两个独立实现（如 leanVM Go bindings、SPHINCS- Rust/WASM、Python 参考）交叉验证；
 - 畸形公钥/签名/长度 fuzz；侧信道与常量时间检查；
-- 域分离、`Ty` 绑定、`chainID` 重放测试。
+- 域分离、`Ty` 绑定、`chainID` 重放测试；
+- 通用签名能力回归：未实现 `TxSignMessageBuilder` 的旧驱动签名 hash/结果不变；`MessageHash(TxSignMessage(ctx, msg)) == PQTxMsg`，改 `Ty`/`tx.ChainID` 会改变前像；unsigned 编码恰好 32 B 的交易仍签域摘要；
+- 地址类型绑定：未实现 `SignAddressTypeChecker` 的驱动默认接受所有 address ID，leanSPHINCS 只接受 5；mempool 的 `CheckSignAddress` 与共识 `CheckSign` 一致拒绝非 5 地址类型。
 
 **协议/共识**：
 
 - 单测：地址编解码、checksum、`EncodeSignID`/`ExtractAddressID`、`CheckSign`；
 - 集成：testnode 上创建 PQ 账户、转账、Token、EVM 调用、多签、交易组；
 - 恶意用例：改 `Ty`、改 `chainID`、截断签名、重放、跨地址类型重贴；
+- 交易/区块域区分：交易使用 `C33-PQ-TX-v1` 前像，区块签名不使用该交易域；若后续定义区块域需单独回归；
 - 共识：激活高度前后区块重放一致；旧节点分叉检测；**账户型验证人 PQ 出块账户 + 独立验证人密钥轮换的全周期演练**；
 - 费率/入口：PQ 交易按实际签名长度计费，能通过节点 `CheckSign`/mempool 检查（不出现 `ErrTxFeeTooLow`）；PQ 地址调用 EVM 时要么按映射规则正常执行，要么返回明确错误，不能 panic；
 - 目标链基线：按目标链的 `maxTxNumber`、`poolCacheSize`、`disableLtBlock`、出块间隔跑满块演练（4.11.1）。
@@ -955,7 +962,8 @@ PQ 签名 7,740 B 实际需要 9 段费，钱包只按 1 段左右报价 → 签
 
 - [ ] leanSPHINCS-layered 插件实现，EthLib/SPHINCS- KAT/交叉验证通过
 - [ ] 地址改为 32 字节哈希 + 算法 ID + checksum，量子安全 ≥ 128-bit
-- [ ] `Ty` 纳入签名域，或至少强制 canonical `Ty` 白名单
+- [ ] `Ty` 纳入交易签名域，并由驱动 `CheckAddressType` 强制允许的地址类型（默认接受多种，leanSPHINCS 仅 address ID 5）
+- [ ] 若账户型共识使用 PQ 密钥签区块，定义独立的区块签名域并完成回归
 - [ ] 32 B 种子加密存储/备份/恢复演练通过；2^30 计数与轮换机制
 - [ ] 验签吞吐与满块 PQ 交易实测（容量/出块参数定案）
 - [ ] 钱包/CLI/SDK/RPC/浏览器/交易所联调
