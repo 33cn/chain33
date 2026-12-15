@@ -438,16 +438,19 @@ func (e *ethHandler) SendRawTransaction(rawData string) (hexutil.Bytes, error) {
 // Sign method:eth_sign
 // The input is the message bytes to sign, not a precomputed digest. It is
 // hashed with the EIP-191 personal-message prefix before signing, matching
-// geth's eth_sign digest, so the result cannot be replayed as a transaction
-// signature. The V byte keeps chain33's 0/1 encoding; geth adds 27.
+// geth's eth_sign digest and V encoding (27/28), so the result cannot be
+// replayed as a transaction signature.
 func (e *ethHandler) Sign(address string, message *hexutil.Bytes) (string, error) {
 	// eth_sign signs with the node wallet's private key, so it is disabled by
 	// default and must be turned on explicitly by the operator.
 	if !e.enableSign {
 		return "", errors.New("eth_sign is disabled; set [rpc.sub.eth] enableEthSign=true to enable it")
 	}
+	if message == nil {
+		return "", errors.New("message is required")
+	}
 	//导出私钥
-	log.Debug("Sign", "eth_sign,msg", message, "addr", address)
+	log.Debug("Sign", "eth_sign msgLen", len(*message), "addr", address)
 	reply, err := e.cli.ExecWalletFunc("wallet", "DumpPrivkey", &ctypes.ReqString{Data: address})
 	if err != nil {
 		log.Error("SignWalletRecoverTx", "execWalletFunc err", err)
@@ -469,6 +472,8 @@ func (e *ethHandler) Sign(address string, message *hexutil.Bytes) (string, error
 	if err != nil {
 		return "", err
 	}
+	// Match geth's eth_sign V encoding: 27/28 instead of crypto.Sign's 0/1.
+	sig[64] += 27
 	return hexutil.Encode(sig), nil
 }
 

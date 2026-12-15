@@ -7,13 +7,12 @@ package eth
 
 import (
 	"crypto/ecdsa"
-	"fmt"
 	"math/big"
 	"testing"
 
 	clientMocks "github.com/33cn/chain33/client/mocks"
-	chain33common "github.com/33cn/chain33/common"
 	ctypes "github.com/33cn/chain33/types"
+	"github.com/ethereum/go-ethereum/accounts"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/common/hexutil"
 	etypes "github.com/ethereum/go-ethereum/core/types"
@@ -39,7 +38,12 @@ func newEthHandlerForSign(t *testing.T, priv *ecdsa.PrivateKey, address string) 
 // signature, failing the test when recovery itself errors.
 func recoverSigner(t *testing.T, digest, sig []byte) common.Address {
 	t.Helper()
-	pub, err := ethcrypto.Ecrecover(digest, sig)
+	// crypto.Ecrecover expects V=0/1; the RPC returns geth's 27/28 encoding.
+	recoverSig := append([]byte(nil), sig...)
+	if recoverSig[64] >= 27 {
+		recoverSig[64] -= 27
+	}
+	pub, err := ethcrypto.Ecrecover(digest, recoverSig)
 	require.NoError(t, err)
 	pubKey, err := ethcrypto.UnmarshalPubkey(pub)
 	require.NoError(t, err)
@@ -64,8 +68,10 @@ func TestEthHandler_SignUsesEIP191Prefix(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, sig, 65, "must keep the R||S||V compact format")
 
-	prefix := fmt.Sprintf("\x19Ethereum Signed Message:\n%d%s", len(msgBytes), msgBytes)
-	digest := chain33common.Sha3([]byte(prefix))
+	// Use geth's helper as an independent oracle for the EIP-191 digest
+	// instead of repeating the implementation's prefix formatting.
+	digest := accounts.TextHash(msgBytes)
+	assert.Contains(t, []byte{27, 28}, sig[64], "V must use geth's 27/28 encoding")
 	assert.Equal(t, addr, recoverSigner(t, digest, sig),
 		"signature must correspond to the EIP-191 prefixed digest")
 
@@ -98,6 +104,7 @@ func TestEthHandler_SignCannotBeReusedAsTransactionSignature(t *testing.T) {
 	sig, err := hexutil.Decode(sigHex)
 	require.NoError(t, err)
 	require.Len(t, sig, 65)
+	assert.Contains(t, []byte{27, 28}, sig[64], "V must use geth's 27/28 encoding")
 
 	// The check eth_sendRawTransaction performs over the tx hash must reject it.
 	pubBytes := ethcrypto.FromECDSAPub(&priv.PublicKey)
@@ -110,8 +117,7 @@ func TestEthHandler_SignCannotBeReusedAsTransactionSignature(t *testing.T) {
 
 	// It does verify against the EIP-191 prefixed hash of the same bytes, which
 	// confirms the byte string was signed as a message, not as a digest.
-	prefix := fmt.Sprintf("\x19Ethereum Signed Message:\n%d%s", len(txHash.Bytes()), txHash.Bytes())
-	prefixedDigest := chain33common.Sha3([]byte(prefix))
+	prefixedDigest := accounts.TextHash(txHash.Bytes())
 	assert.Equal(t, addr, recoverSigner(t, prefixedDigest, sig))
 }
 
@@ -151,4 +157,18 @@ func TestEthSignEnabledFromConfig(t *testing.T) {
 	// An absent key must not enable signing.
 	cfg.GetSubConfig().RPC["eth"] = []byte(`{}`)
 	assert.False(t, ethSignEnabledFromConfig(cfg))
+}
+
+func TestEthHandler_SignNilMessage(t *testing.T) {
+	priv, err := ethcrypto.GenerateKey()
+	require.NoError(t, err)
+	addr := ethcrypto.PubkeyToAddress(priv.PublicKey)
+	h := newEthHandlerForSign(t, priv, addr.Hex())
+
+	_, err = h.Sign(addr.Hex(), nil)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "message")
+
+	mockAPI := h.cli.QueueProtocolAPI.(*clientMocks.QueueProtocolAPI)
+	mockAPI.AssertNotCalled(t, "ExecWalletFunc", "wallet", "DumpPrivkey", mock.Anything)
 }
