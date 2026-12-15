@@ -129,7 +129,7 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 		}
 		// 手续费在签名前确定且被签名覆盖, 必须按驱动实际产出的签名长度估算;
 		// 固定 300 字节的预留只够 ECDSA 签名, 签名后会被 mempool 判为手续费不足。
-		fee, err := tx.GetRealFeeBySignID(signID, proper.ProperFee)
+		fee, err := getRealFeeForSignID(&tx, signID, proper.ProperFee)
 		if err != nil {
 			return "", err
 		}
@@ -157,9 +157,18 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 			//设置过期需要重构
 			group.SetExpire(cfg, 0, time.Duration(expire))
 			group.RebuiltGroup()
-			// 交易组的总费落在第一笔，且第一笔的 Fee 也参与签名，必须逐笔按本次
-			// 签名驱动尺寸估算后写回 Txs[0].Fee，再重建 Header/Next 后签名。
-			total, err := group.GetRealFeeBySignID(signID, proper.ProperFee)
+			// 交易组的总费落在第一笔，且第一笔的 Fee 也参与签名。各成员可能使用不同
+			// 的 SignID：签整组时都用本次 signID，只签 head 时 head 用本次 signID，
+			// 其他成员保留自己的签名/签名类型提示，逐笔用 GetRealFee 估算后写回
+			// Txs[0].Fee，再重建 Header/Next 后签名。
+			if index <= 0 {
+				for _, member := range group.Txs {
+					member.Signature = &types.Signature{Ty: signID}
+				}
+			} else {
+				group.Txs[0].Signature = &types.Signature{Ty: signID}
+			}
+			total, err := group.GetRealFee(proper.ProperFee)
 			if err != nil {
 				return "", err
 			}
@@ -804,7 +813,7 @@ func newMergeBalanceTx(cfg *types.Chain33Config, addrto, note string, balance, f
 		transfer := &cty.CoinsAction{Value: v, Ty: cty.CoinsActionTransfer}
 		tx.Payload = types.Encode(transfer)
 		tx.Fee = fee
-		required, err := tx.GetRealFeeBySignID(signID, properFee)
+		required, err := getRealFeeForSignID(tx, signID, properFee)
 		if err != nil {
 			return nil, err
 		}

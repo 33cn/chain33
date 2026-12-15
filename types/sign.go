@@ -87,7 +87,8 @@ func GetSignType(execer string, name string) int {
 // SignSizeHint returns the signature and public key byte lengths the crypto driver
 // selected by signID produces, so a fee can be computed before the transaction is signed.
 // ok is false when the driver cannot report them; callers then keep the fixed allowance
-// GetRealFee uses for an unsigned transaction.
+// GetRealFee uses for an unsigned transaction. GetRealFee calls it with the Ty carried
+// by a signature type hint.
 func SignSizeHint(execer string, signID int32) (sigLen, pubLen int, ok bool) {
 	c, err := crypto.Load(GetSignName(execer, int(signID)), -1)
 	if err != nil {

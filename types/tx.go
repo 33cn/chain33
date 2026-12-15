@@ -61,7 +61,7 @@ func TxCacheSet(tx *Transaction, txc *TransactionCache) {
 
 // CreateTxGroup 创建组交易, feeRate传入交易费率, 建议通过系统GetProperFee获取。
 // 这里还不知道用哪个签名驱动, 因此按未签名交易的固定预留估算; 钱包签名交易组时
-// 必须用 Transactions.GetRealFeeBySignID 抬高 Txs[0].Fee。
+// 可以设置 Signature.Ty 提示签名类型，并用 Transactions.GetRealFee 抬高 Txs[0].Fee。
 func CreateTxGroup(txs []*Transaction, feeRate int64) (*Transactions, error) {
 	if len(txs) < 2 {
 		return nil, ErrTxGroupCountLessThanTwo
@@ -579,79 +579,52 @@ func (tx *Transaction) SetExpire(cfg *Chain33Config, expire time.Duration) {
 	}
 }
 
-// GetRealFee 获取交易真实费用
-func (tx *Transaction) GetRealFee(minFee int64) (int64, error) {
-	txSize := Size(tx)
-	//如果签名为空，那么加上签名的空间
-	if tx.Signature == nil {
-		txSize += 300
-	}
-	if txSize > MaxTxSize {
-		return 0, ErrTxMsgSizeTooBig
-	}
-	// 检查交易费是否小于最低值
-	realFee := int64(txSize/1000+1) * minFee
-	return realFee, nil
+// hasSignTypeHint reports whether tx carries only the signature type needed to estimate
+// the signature size before signing. Wallets set Signature{Ty: ty} for that purpose;
+// Sign replaces the placeholder with the real signature.
+func (tx *Transaction) hasSignTypeHint() bool {
+	return tx.Signature != nil && len(tx.Signature.Pubkey) == 0 && len(tx.Signature.Signature) == 0
 }
 
-// GetRealFeeBySignID returns the fee a transaction needs when it will be signed with
-// signID. The signature type and the final Fee field are part of the signed bytes, so
-// the estimate uses a placeholder signature of the driver-reported size and iterates
-// until the Fee it returns fits the size it charges for. Callers must set all other
-// final fields, including Expire, before calling. An existing signature is ignored
-// because signing with signID replaces it. Drivers that report no size fall back to
-// GetRealFee. A Fee already set on the transaction is kept when it covers the result.
-func (tx *Transaction) GetRealFeeBySignID(signID int32, minFee int64) (int64, error) {
-	copytx, err := tx.cloneForFeeEstimate(signID)
-	if err != nil {
-		return 0, err
+// GetRealFee 获取交易真实费用。未签名交易可以用 Signature.Ty 作为签名类型提示，由
+// 实现 crypto.SignSizeReporter 的驱动报告签名/公钥长度；未报告时沿用 300 字节预留。
+func (tx *Transaction) GetRealFee(minFee int64) (int64, error) {
+	if !tx.hasSignTypeHint() {
+		return tx.realFeeAtFee(minFee, tx.Fee)
 	}
-	defer FreeTx(copytx)
+	// Fee is part of the signed bytes, so a larger fee can grow the encoded size. Iterate
+	// until the required fee covers the size that fee produces; drivers without a
+	// reported size keep the legacy fixed allowance.
 	fee := tx.Fee
 	for {
-		copytx.Fee = fee
-		required, err := requiredFeeForEstimate(copytx, minFee)
+		required, err := tx.realFeeAtFee(minFee, fee)
 		if err != nil {
 			return 0, err
 		}
 		if required <= fee {
-			return fee, nil
+			return required, nil
 		}
 		fee = required
 	}
 }
 
-// cloneForFeeEstimate clones tx and replaces its signature with one of the lengths the
-// driver for signID reports. When the driver reports no size, the signature is removed
-// so requiredFeeForEstimate uses the legacy fixed allowance instead of whatever stale
-// signature the raw transaction happened to carry.
-func (tx *Transaction) cloneForFeeEstimate(signID int32) (*Transaction, error) {
-	sigLen, pubLen, ok := SignSizeHint(string(tx.Execer), signID)
-	if !ok {
-		copytx := CloneTx(tx)
-		copytx.Signature = nil
-		return copytx, nil
-	}
-	// Check the reported sizes before allocating the placeholder. The exact transaction
-	// size is checked again when the copy is encoded. Compare each field first so a
-	// driver reporting an extreme size cannot wrap the sum and bypass MaxTxSize.
-	if sigLen < 0 || pubLen < 0 || sigLen > MaxTxSize || pubLen > MaxTxSize ||
-		sigLen > MaxTxSize-pubLen {
-		return nil, ErrTxMsgSizeTooBig
-	}
-	copytx := CloneTx(tx)
-	copytx.Signature = &Signature{
-		Ty:        signID,
-		Pubkey:    make([]byte, pubLen),
-		Signature: make([]byte, sigLen),
-	}
-	return copytx, nil
-}
-
-func requiredFeeForEstimate(copytx *Transaction, minFee int64) (int64, error) {
-	txSize := Size(copytx)
-	if copytx.Signature == nil {
-		txSize += 300
+func (tx *Transaction) realFeeAtFee(minFee, fee int64) (int64, error) {
+	var txSize int
+	if tx.hasSignTypeHint() {
+		copytx, err := tx.cloneWithSignTypeHint(fee)
+		if err != nil {
+			return 0, err
+		}
+		txSize = Size(copytx)
+		if copytx.Signature == nil {
+			txSize += 300
+		}
+		FreeTx(copytx)
+	} else {
+		txSize = Size(tx)
+		if tx.Signature == nil {
+			txSize += 300
+		}
 	}
 	if txSize > MaxTxSize {
 		return 0, ErrTxMsgSizeTooBig
@@ -659,11 +632,38 @@ func requiredFeeForEstimate(copytx *Transaction, minFee int64) (int64, error) {
 	return int64(txSize/1000+1) * minFee, nil
 }
 
-// GetRealFeeBySignID returns the total fee a transaction group needs when every member
-// will be signed with signID. The fee lives on the first member, whose Fee field is
-// part of its own signed size, so the total is iterated until it covers the sum of all
-// members. Group headers and Next links must already be built by RebuiltGroup.
-func (txgroup *Transactions) GetRealFeeBySignID(signID int32, minFee int64) (int64, error) {
+// cloneWithSignTypeHint clones tx with the signature lengths the driver for the hint's
+// Ty reports. When the driver reports no size the signature is removed so the caller
+// falls back to the legacy fixed allowance.
+func (tx *Transaction) cloneWithSignTypeHint(fee int64) (*Transaction, error) {
+	sigLen, pubLen, ok := SignSizeHint(string(tx.Execer), tx.Signature.Ty)
+	if ok {
+		// Check the reported sizes before allocating the placeholder. Compare each field
+		// first so a driver reporting an extreme size cannot wrap the sum.
+		if sigLen < 0 || pubLen < 0 || sigLen > MaxTxSize || pubLen > MaxTxSize ||
+			sigLen > MaxTxSize-pubLen {
+			return nil, ErrTxMsgSizeTooBig
+		}
+	}
+	copytx := CloneTx(tx)
+	copytx.Fee = fee
+	if !ok {
+		copytx.Signature = nil
+		return copytx, nil
+	}
+	copytx.Signature = &Signature{
+		Ty:        tx.Signature.Ty,
+		Pubkey:    make([]byte, pubLen),
+		Signature: make([]byte, sigLen),
+	}
+	return copytx, nil
+}
+
+// GetRealFee returns the total fee a transaction group needs. Each member is estimated
+// with its own signature (or Signature.Ty hint), so members may use different signers.
+// The fee lives on the first member, whose Fee field is part of its signed size, so the
+// total is iterated until it covers all members. Headers/Next must already be rebuilt.
+func (txgroup *Transactions) GetRealFee(minFee int64) (int64, error) {
 	txs := txgroup.GetTxs()
 	if len(txs) < 2 {
 		return 0, ErrTxGroupCountLessThanTwo
@@ -690,12 +690,7 @@ func (txgroup *Transactions) GetRealFeeBySignID(signID int32, minFee int64) (int
 		}
 		var required int64
 		for _, tx := range txs {
-			copytx, err := tx.cloneForFeeEstimate(signID)
-			if err != nil {
-				return 0, err
-			}
-			fee, err := requiredFeeForEstimate(copytx, minFee)
-			FreeTx(copytx)
+			fee, err := tx.realFeeAtFee(minFee, tx.Fee)
 			if err != nil {
 				return 0, err
 			}

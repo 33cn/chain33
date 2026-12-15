@@ -96,6 +96,13 @@ func (d Driver) Validate(msg, pub, sig []byte) error {
 	return err
 }
 
+// SignatureSize and PubkeySize implement crypto.SignSizeReporter for the encoded DER
+// signature and compressed public key. Certificate signatures carry extra data and
+// are not represented by this base size.
+func (d Driver) SignatureSize() int { return 72 }
+
+func (d Driver) PubkeySize() int { return SM2PublicKeyCompressed }
+
 // PrivKeySM2 私钥
 type PrivKeySM2 [SM2PrivateKeyLength]byte
 

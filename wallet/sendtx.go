@@ -126,7 +126,7 @@ func (wallet *Wallet) sendTransaction(payload types.Message, execer []byte, priv
 	signID := types.EncodeSignID(int32(wallet.SignType), addressID)
 	tx.SetExpire(wallet.client.GetConfig(), time.Second*120)
 	// 手续费在签名前确定且被签名覆盖, 必须按驱动实际产出的签名长度估算。
-	fee, err := tx.GetRealFeeBySignID(signID, proper.ProperFee)
+	fee, err := getRealFeeForSignID(tx, signID, proper.ProperFee)
 	if err != nil {
 		return nil, err
 	}
@@ -141,6 +141,16 @@ func (wallet *Wallet) sendTransaction(payload types.Message, execer []byte, priv
 		return nil, errors.New(string(reply.GetMsg()))
 	}
 	return tx.Hash(), nil
+}
+
+// getRealFeeForSignID estimates tx's fee for the signature type it will be signed with.
+// GetRealFee reads a signature type hint and then the original signature is restored.
+func getRealFeeForSignID(tx *types.Transaction, signID int32, minFee int64) (int64, error) {
+	sig := tx.Signature
+	tx.Signature = &types.Signature{Ty: signID}
+	fee, err := tx.GetRealFee(minFee)
+	tx.Signature = sig
+	return fee, err
 }
 
 func (wallet *Wallet) sendTx(tx *types.Transaction) (*types.Reply, error) {
@@ -264,7 +274,7 @@ func (wallet *Wallet) createSendToAddress(addrto string, amount int64, note stri
 		return nil, err
 	}
 	// 手续费本身被签名覆盖, 必须在所有最终字段确定后按实际签名长度估算。
-	fee, err := tx.GetRealFeeBySignID(signID, proper.ProperFee)
+	fee, err := getRealFeeForSignID(tx, signID, proper.ProperFee)
 	if err != nil {
 		return nil, err
 	}

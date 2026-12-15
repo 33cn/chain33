@@ -25,7 +25,8 @@ type SignTyBinder interface {
 // charge a transaction before it is signed, and the fixed allowance it uses is far too
 // small for a hash-based post-quantum signature. SignatureSize is the number of bytes
 // placed in Signature.Signature; PubkeySize is the number placed in Signature.Pubkey,
-// and is 0 for drivers that do not carry a separate public key in the signature.
+// and is 0 for drivers that do not carry a separate public key in the signature. A
+// non-positive SignatureSize reports that the driver cannot estimate its output size.
 type SignSizeReporter interface {
 	SignatureSize() int
 	PubkeySize() int

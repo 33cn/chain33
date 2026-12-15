@@ -158,6 +158,51 @@ func TestProcSignRawTxChargesForTheSignatureItWillProduce(t *testing.T) {
 		"the fee fixed before signing must cover the transaction as submitted")
 }
 
+func TestProcSignRawTxChargesForTheSignatureInsteadOfAStaleOne(t *testing.T) {
+	registerFeeTestDriver()
+
+	const properFee = 100000
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	qm := &qmocks.Client{}
+	qm.On("GetConfig").Return(cfg)
+	api := &mocks.QueueProtocolAPI{}
+	api.On("GetProperFee", mock.Anything).Return(&types.ReplyProperFee{ProperFee: properFee}, nil)
+
+	wallet := &Wallet{
+		client:     qm,
+		api:        api,
+		SignType:   feeTestCryptoID,
+		lastHeader: &types.Header{},
+	}
+	cr, err := crypto.Load(types.GetSignName("", wallet.SignType), 0)
+	require.NoError(t, err)
+	key, err := cr.GenKey()
+	require.NoError(t, err)
+
+	signID := types.EncodeSignID(feeTestCryptoID, 0)
+	unsignedTx := &types.Transaction{
+		Execer:  []byte("coins"),
+		Payload: []byte("wallet-stale-signature"),
+		// ProcSignRawTx will replace this tiny signature with the requested signer.
+		Signature: &types.Signature{Ty: signID, Pubkey: []byte{1}, Signature: []byte{1}},
+	}
+	signedHex, err := wallet.ProcSignRawTx(&types.ReqSignRawTx{
+		TxHex:   hex.EncodeToString(types.Encode(unsignedTx)),
+		Privkey: hex.EncodeToString(key.Bytes()),
+		Expire:  "120s",
+	})
+	require.NoError(t, err)
+
+	raw, err := common.FromHex(signedHex)
+	require.NoError(t, err)
+	var signed types.Transaction
+	require.NoError(t, types.Decode(raw, &signed))
+	require.Len(t, signed.GetSignature().GetSignature(), feeTestSigSize)
+	requiredFee, err := signed.GetRealFee(properFee)
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, signed.GetFee(), requiredFee)
+}
+
 func TestSendToAddressChargesForTheSignatureItWillProduce(t *testing.T) {
 	registerFeeTestDriver()
 
@@ -443,7 +488,7 @@ func TestCreateSendToAddressChargesAcrossExpireBoundary(t *testing.T) {
 			false, "", signID,
 		)
 		require.NoError(t, err, "payload length %d", n)
-		required, err := tx.GetRealFeeBySignID(signID, properFee)
+		required, err := getRealFeeForSignID(tx, signID, properFee)
 		require.NoError(t, err)
 		require.GreaterOrEqual(t, tx.GetFee(), required, "payload length %d", n)
 		tx.Sign(signID, key)

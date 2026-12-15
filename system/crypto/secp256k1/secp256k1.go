@@ -59,6 +59,12 @@ func (d Driver) Validate(msg, pub, sig []byte) error {
 	return crypto.BasicValidation(d, msg, pub, sig)
 }
 
+// SignatureSize and PubkeySize implement crypto.SignSizeReporter. DER ECDSA signatures
+// vary in length, so report the maximum to cover any signed transaction.
+func (d Driver) SignatureSize() int { return 72 }
+
+func (d Driver) PubkeySize() int { return 33 }
+
 // PrivKeySecp256k1 PrivKey
 type PrivKeySecp256k1 [32]byte
 
