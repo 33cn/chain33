@@ -30,6 +30,23 @@ type TxSignMessageBuilder interface {
 	TxSignMessage(ctx TxSignContext, msg []byte) []byte
 }
 
+// SignAddressTypeChecker is implemented by crypto drivers that restrict which
+// address types (the address ID part of Signature.Ty) their signatures may be used
+// with. Drivers that do not implement it accept every address type.
+type SignAddressTypeChecker interface {
+	CheckAddressType(addressID int32) bool
+}
+
+// AcceptsAddressType reports whether the crypto driver c accepts addressID in Ty.
+// Drivers that do not implement SignAddressTypeChecker accept every address type.
+func AcceptsAddressType(c Crypto, addressID int32) bool {
+	checker, ok := c.(SignAddressTypeChecker)
+	if !ok {
+		return true
+	}
+	return checker.CheckAddressType(addressID)
+}
+
 // AggregateCrypto 聚合签名
 type AggregateCrypto interface {
 	Aggregate(sigs []Signature) (Signature, error)

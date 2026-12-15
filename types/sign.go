@@ -101,19 +101,22 @@ func signTxMessage(execer string, ty, chainID int32, msg []byte, blockHeight int
 
 // CheckSignAddress validates the sender address encoded in the signature type. The
 // signature does not cover Signature.Ty, so a third party can rewrite the address id
-// after signing. Reject the types that cannot derive an account address before the
-// sender is used, while leaving the legacy inputs that never panicked unchanged.
+// after signing. Reject the types that the crypto driver does not accept or that
+// cannot derive an account address before the sender is used, while leaving the
+// legacy inputs that never panicked unchanged.
 func CheckSignAddress(sign *Signature) error {
 	if sign == nil {
 		// CheckSign rejects an unsigned transaction (except for the none driver); From
 		// keeps deriving address id 0 for it, as it always has.
 		return nil
 	}
-	// A PQ signature type must be the canonical leanSPHINCS + pq-v2 pair. The signed
-	// message binds Ty, so a rewritten Ty already fails verification; this rejects the
-	// rewritten type before the sender address is derived from it.
-	if IsPQCryptoID(sign.Ty) && !IsCanonicalPQSignID(sign.Ty) {
-		return ErrSign
+	// Prefer the driver of this sign type, falling back to the global crypto ID. If the
+	// driver is not loaded here, consensus CheckSign still performs the authoritative
+	// address-type check.
+	if c, err := crypto.Load(GetSignName("", int(sign.Ty)), -1); err == nil {
+		if !crypto.AcceptsAddressType(c, ExtractAddressID(sign.Ty)) {
+			return ErrSign
+		}
 	}
 	id := ExtractAddressID(sign.Ty)
 	if !address.CanPubKeyToAddr(id) {

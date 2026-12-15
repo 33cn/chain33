@@ -501,11 +501,6 @@ func (tx *Transaction) checkSign(blockHeight int64) bool {
 	if sign == nil {
 		return false
 	}
-	// PQ types are only valid in their canonical leanSPHINCS + pq-v2 form. The hash
-	// domain itself is built by the crypto driver's TxSignMessage.
-	if IsPQCryptoID(sign.Ty) && !IsCanonicalPQSignID(sign.Ty) {
-		return false
-	}
 	return checkTxSign(data, string(tx.Execer), sign, blockHeight, crypto.TxSignContext{
 		Ty:      sign.Ty,
 		ChainID: tx.ChainID,

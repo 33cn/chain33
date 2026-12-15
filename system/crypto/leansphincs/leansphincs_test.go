@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/33cn/chain33/common/crypto"
+	"github.com/33cn/chain33/system/address/pq"
 	"github.com/33cn/chain33/system/crypto/leansphincs"
 	spx "github.com/33cn/chain33/system/crypto/leansphincs/leansphincs"
 )
@@ -226,6 +227,19 @@ func TestTxSignMessage(t *testing.T) {
 	}
 	if bytes.Equal(got, builder.TxSignMessage(crypto.TxSignContext{Ty: leansphincs.ID | (1 << 12), ChainID: 33}, msg)) {
 		t.Fatal("Ty is not bound into the transaction preimage")
+	}
+}
+
+// TestCheckAddressType checks the driver only accepts the pq-v2 address format.
+func TestCheckAddressType(t *testing.T) {
+	var checker crypto.SignAddressTypeChecker = leansphincs.Driver{}
+	if !checker.CheckAddressType(pq.AddressID) {
+		t.Fatalf("pq address ID %d rejected", pq.AddressID)
+	}
+	for _, id := range []int32{0, 1, 2, 3, 4, 6, 7} {
+		if checker.CheckAddressType(id) {
+			t.Fatalf("address ID %d accepted for leanSPHINCS", id)
+		}
 	}
 }
 

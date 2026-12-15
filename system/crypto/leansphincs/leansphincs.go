@@ -19,6 +19,7 @@ import (
 	"sync"
 
 	"github.com/33cn/chain33/common/crypto"
+	"github.com/33cn/chain33/system/address/pq"
 	spx "github.com/33cn/chain33/system/crypto/leansphincs/leansphincs"
 	lru "github.com/hashicorp/golang-lru"
 )
@@ -117,6 +118,15 @@ func (d Driver) TxSignMessage(ctx crypto.TxSignContext, msg []byte) []byte {
 }
 
 var _ crypto.TxSignMessageBuilder = Driver{}
+
+// CheckAddressType implements crypto.SignAddressTypeChecker. A leanSPHINCS signature
+// is only valid with the pq-v2 address format; other address types would derive a
+// legacy address from the same public key.
+func (d Driver) CheckAddressType(addressID int32) bool {
+	return addressID == pq.AddressID
+}
+
+var _ crypto.SignAddressTypeChecker = Driver{}
 
 // GenKey generates a secret key from the CSPRNG.
 func (d Driver) GenKey() (crypto.PrivKey, error) {

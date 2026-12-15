@@ -42,6 +42,13 @@ func TestGet(t *testing.T) {
 
 }
 
+func TestAcceptsAddressTypeDefault(t *testing.T) {
+	c, err := crypto.Load("secp256k1", -1)
+	require.NoError(t, err)
+	require.True(t, crypto.AcceptsAddressType(c, 0))
+	require.True(t, crypto.AcceptsAddressType(c, 5))
+}
+
 func TestRipemd160(t *testing.T) {
 	b := crypto.Ripemd160([]byte("test"))
 	require.NotNil(t, b)

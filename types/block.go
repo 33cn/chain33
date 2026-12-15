@@ -213,6 +213,9 @@ func checkSign(data []byte, execer string, sign *Signature, blockHeight int64, t
 	if err != nil {
 		return false
 	}
+	if !crypto.AcceptsAddressType(c, ExtractAddressID(sign.Ty)) {
+		return false
+	}
 	if txCtx != nil {
 		if builder, ok := c.(crypto.TxSignMessageBuilder); ok {
 			data = builder.TxSignMessage(*txCtx, data)
