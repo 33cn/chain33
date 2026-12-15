@@ -10,6 +10,7 @@ import (
 
 	"github.com/33cn/chain33/common/crypto"
 	"github.com/33cn/chain33/system/crypto/leansphincs"
+	spx "github.com/33cn/chain33/system/crypto/leansphincs/leansphincs"
 )
 
 // testMsg is the 32-byte message the driver signs in these tests.
@@ -149,21 +150,30 @@ func TestVerifyRejectsForeignSignature(t *testing.T) {
 	}
 }
 
-// TestMessageHash checks the message normalization the driver applies.
+// TestMessageHash checks the driver hashes its input regardless of length.
 func TestMessageHash(t *testing.T) {
 	msg := testMsg()
-	if got := leansphincs.MessageHash(msg); !bytes.Equal(got, msg) {
-		t.Fatalf("32-byte message must pass through unchanged, got %x", got)
-	}
-	long := append(append([]byte{}, msg...), 0x01)
-	got := leansphincs.MessageHash(long)
+	got := leansphincs.MessageHash(msg)
 	if len(got) != leansphincs.MessageSize {
 		t.Fatalf("hashed message len=%d", len(got))
 	}
-	if bytes.Equal(got, msg) {
-		t.Fatal("a 33-byte message must not hash to itself")
+	want := spx.Keccak256(msg)
+	if !bytes.Equal(got, want[:]) {
+		t.Fatalf("32-byte message must be keccak256-hashed, got %x", got)
 	}
-	if !bytes.Equal(got, leansphincs.MessageHash(long)) {
+	if bytes.Equal(got, msg) {
+		t.Fatal("a 32-byte message must not pass through unchanged")
+	}
+	long := append(append([]byte{}, msg...), 0x01)
+	gotLong := leansphincs.MessageHash(long)
+	if len(gotLong) != leansphincs.MessageSize {
+		t.Fatalf("hashed message len=%d", len(gotLong))
+	}
+	wantLong := spx.Keccak256(long)
+	if !bytes.Equal(gotLong, wantLong[:]) {
+		t.Fatalf("33-byte message must be keccak256-hashed, got %x", gotLong)
+	}
+	if !bytes.Equal(gotLong, leansphincs.MessageHash(long)) {
 		t.Fatal("message hash is not deterministic")
 	}
 }
@@ -189,25 +199,29 @@ func TestPQTxMsgDomain(t *testing.T) {
 	if bytes.Equal(msg, leansphincs.PQTxMsg(0x5106, 33, []byte("other"))) {
 		t.Fatal("transaction body is not bound into the message")
 	}
+	preimage := leansphincs.PQTxPreimage(0x5106, 33, tx)
+	if !bytes.Equal(msg, leansphincs.MessageHash(preimage)) {
+		t.Fatal("PQTxMsg is not MessageHash of PQTxPreimage")
+	}
 }
 
-// TestSignThroughPQTxMsg signs the canonical PQ message and verifies it end to end.
+// TestSignThroughPQTxMsg signs the canonical PQ preimage and verifies it end to end.
 func TestSignThroughPQTxMsg(t *testing.T) {
 	drv := leansphincs.Driver{}
 	priv, err := drv.GenKey()
 	if err != nil {
 		t.Fatalf("gen key: %v", err)
 	}
-	msg := leansphincs.PQTxMsg(leansphincs.ID|(5<<12), 33, []byte("unsigned tx body"))
-	sig := priv.Sign(msg)
-	if !priv.PubKey().VerifyBytes(msg, sig) {
+	preimage := leansphincs.PQTxPreimage(leansphincs.ID|(5<<12), 33, []byte("unsigned tx body"))
+	sig := priv.Sign(preimage)
+	if !priv.PubKey().VerifyBytes(preimage, sig) {
 		t.Fatal("PQ message signature rejected")
 	}
-	if err := drv.Validate(msg, priv.PubKey().Bytes(), sig.Bytes()); err != nil {
+	if err := drv.Validate(preimage, priv.PubKey().Bytes(), sig.Bytes()); err != nil {
 		t.Fatalf("validate PQ message: %v", err)
 	}
 	// Replaying the same signature on another chain must fail.
-	if priv.PubKey().VerifyBytes(leansphincs.PQTxMsg(leansphincs.ID|(5<<12), 34, []byte("unsigned tx body")), sig) {
+	if priv.PubKey().VerifyBytes(leansphincs.PQTxPreimage(leansphincs.ID|(5<<12), 34, []byte("unsigned tx body")), sig) {
 		t.Fatal("signature replayed across chains")
 	}
 }

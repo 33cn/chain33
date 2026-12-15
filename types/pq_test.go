@@ -129,19 +129,19 @@ func TestPQSignNotReplayableAsLegacySignature(t *testing.T) {
 // TestPQSignRequiresPQKey checks the driver private key is what the sign type selects.
 func TestPQSignRequiresPQKey(t *testing.T) {
 	// The driver rejects signatures produced over the raw encoding: signing with the
-	// PQ key but over the pre-domain data must not verify.
+	// PQ key but without the PQ domain preimage must not verify.
 	tx := newPQTx(t)
 	priv := newPQKey(t)
 	tx.Signature = nil
 	data := Encode(tx)
-	sig := priv.Sign(data) // no PQTxMsg domain
+	sig := priv.Sign(data) // no PQTxPreimage domain
 	tx.Signature = &Signature{Ty: pqSignID, Pubkey: priv.PubKey().Bytes(), Signature: sig.Bytes()}
 	if tx.CheckSign(1) {
 		t.Fatal("signature over the raw encoding accepted for a PQ type")
 	}
 }
 
-// TestPQTxMsgDomain checks the exported domain helper is the one Sign uses.
+// TestPQTxMsgDomain checks the exported domain helpers are the ones Sign uses.
 func TestPQTxMsgDomain(t *testing.T) {
 	priv := newPQKey(t)
 	tx := newPQTx(t)
@@ -151,12 +151,16 @@ func TestPQTxMsgDomain(t *testing.T) {
 	if len(msg) != leansphincs.MessageSize {
 		t.Fatalf("PQTxMsg len=%d", len(msg))
 	}
-	if !priv.PubKey().VerifyBytes(msg, priv.Sign(msg)) {
+	preimage := PQTxPreimage(pqSignID, tx.ChainID, data)
+	if !bytes.Equal(msg, leansphincs.MessageHash(preimage)) {
+		t.Fatal("PQTxMsg is not MessageHash of PQTxPreimage")
+	}
+	if !priv.PubKey().VerifyBytes(preimage, priv.Sign(preimage)) {
 		t.Fatal("domain message signature rejected by the driver")
 	}
-	// The tx verification must use exactly this message.
-	if !priv.PubKey().VerifyBytes(msg, leansphincs.SignatureLeansphincs(tx.signForTest(priv))) {
-		t.Fatal("Sign does not sign PQTxMsg")
+	// The tx verification must sign exactly this preimage.
+	if !priv.PubKey().VerifyBytes(preimage, leansphincs.SignatureLeansphincs(tx.signForTest(priv))) {
+		t.Fatal("Sign does not sign PQTxPreimage")
 	}
 }
 
@@ -164,8 +168,36 @@ func TestPQTxMsgDomain(t *testing.T) {
 func (tx *Transaction) signForTest(priv crypto.PrivKey) []byte {
 	tx.Signature = nil
 	data := Encode(tx)
-	msg := PQTxMsg(pqSignID, tx.ChainID, data)
-	return priv.Sign(msg).Bytes()
+	preimage := PQTxPreimage(pqSignID, tx.ChainID, data)
+	return priv.Sign(preimage).Bytes()
+}
+
+// TestPQSign32ByteTx checks a transaction whose unsigned encoding is exactly 32 bytes:
+// the signature must still cover the domain preimage, never the raw 32-byte encoding.
+func TestPQSign32ByteTx(t *testing.T) {
+	priv := newPQKey(t)
+	tx := &Transaction{
+		Execer:  []byte("coins"),
+		To:      string(make([]byte, 15)),
+		Fee:     100000,
+		Nonce:   1,
+		ChainID: 33,
+	}
+	data := Encode(tx)
+	if len(data) != 32 {
+		t.Fatalf("unsigned tx len=%d, want 32", len(data))
+	}
+	tx.Sign(pqSignID, priv)
+	if !tx.CheckSign(1) {
+		t.Fatal("valid 32-byte PQ transaction rejected")
+	}
+	sig := leansphincs.SignatureLeansphincs(tx.GetSignature().GetSignature())
+	if !priv.PubKey().VerifyBytes(PQTxPreimage(pqSignID, tx.ChainID, data), sig) {
+		t.Fatal("signature does not cover the domain preimage")
+	}
+	if priv.PubKey().VerifyBytes(data, sig) {
+		t.Fatal("32-byte raw encoding was signed directly")
+	}
 }
 
 // TestPQSignIDHelpers checks the ID predicates the protocol layer relies on.

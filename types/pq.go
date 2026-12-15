@@ -39,3 +39,11 @@ func IsCanonicalPQSignID(signID int32) bool {
 func PQTxMsg(signID, chainID int32, unsignedTx []byte) []byte {
 	return lsp.PQTxMsg(signID, chainID, unsignedTx)
 }
+
+// PQTxPreimage returns the CIP-002 transaction signing preimage
+// ("C33-PQ-TX-v1" ‖ uint32(Ty) ‖ uint32(chainID) ‖ unsignedTxBytes). The crypto
+// driver hashes its input, so transaction signing and verification hand the driver
+// this preimage rather than the 32-byte PQTxMsg digest.
+func PQTxPreimage(signID, chainID int32, unsignedTx []byte) []byte {
+	return lsp.PQTxPreimage(signID, chainID, unsignedTx)
+}

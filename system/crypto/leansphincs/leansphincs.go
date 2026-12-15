@@ -73,13 +73,10 @@ func signerOf(seed []byte) (*spx.Signer, error) {
 	return s, nil
 }
 
-// MessageHash returns the 32-byte message leanSPHINCS signs. A 32-byte input is used
-// as is, which is what the canonical PQ transaction digest (PQTxMsg) produces; any
-// other length is hashed so the driver also works on paths that sign raw bytes.
+// MessageHash returns the 32-byte message leanSPHINCS signs: the Keccak-256 hash of
+// msg, regardless of its length. Protocol layers that need a domain-separated digest
+// pass their tagged preimage to the driver, e.g. PQTxPreimage for transactions.
 func MessageHash(msg []byte) []byte {
-	if len(msg) == MessageSize {
-		return msg
-	}
 	sum := spx.Keccak256(msg)
 	return sum[:]
 }
@@ -87,15 +84,26 @@ func MessageHash(msg []byte) []byte {
 // pqTxDomain is the domain separation tag of CIP-002 section 4.3.1.
 var pqTxDomain = []byte("C33-PQ-TX-v1")
 
+// PQTxPreimage returns the preimage of a CIP-002 PQ transaction digest:
+// "C33-PQ-TX-v1" ‖ uint32(Ty) ‖ uint32(chainID) ‖ unsignedTxBytes, both integers
+// little endian. The driver hashes it with MessageHash to produce PQTxMsg.
+func PQTxPreimage(ty, chainID int32, unsignedTx []byte) []byte {
+	var prefix [8]byte
+	binary.LittleEndian.PutUint32(prefix[:4], uint32(ty))
+	binary.LittleEndian.PutUint32(prefix[4:], uint32(chainID))
+	out := make([]byte, 0, len(pqTxDomain)+len(prefix)+len(unsignedTx))
+	out = append(out, pqTxDomain...)
+	out = append(out, prefix[:]...)
+	out = append(out, unsignedTx...)
+	return out
+}
+
 // PQTxMsg returns the 32-byte message a PQ transaction signs:
 // keccak256("C33-PQ-TX-v1" ‖ uint32(Ty) ‖ uint32(chainID) ‖ unsignedTxBytes), both
 // integers little endian. Binding Ty and chainID keeps a signature from being
 // replayed under another address type or chain.
 func PQTxMsg(ty, chainID int32, unsignedTx []byte) []byte {
-	var prefix [8]byte
-	binary.LittleEndian.PutUint32(prefix[:4], uint32(ty))
-	binary.LittleEndian.PutUint32(prefix[4:], uint32(chainID))
-	sum := spx.Keccak256(pqTxDomain, prefix[:], unsignedTx)
+	sum := spx.Keccak256(PQTxPreimage(ty, chainID, unsignedTx))
 	return sum[:]
 }
 
@@ -154,8 +162,9 @@ func (privKey PrivKeyLeansphincs) Bytes() []byte {
 	return s
 }
 
-// Sign signs msg. The signature is empty when the key cannot be expanded, because
-// the crypto.PrivKey interface has no error return.
+// Sign hashes msg with Keccak-256 and signs the resulting 32-byte message. The
+// signature is empty when the key cannot be expanded, because the crypto.PrivKey
+// interface has no error return.
 func (privKey PrivKeyLeansphincs) Sign(msg []byte) crypto.Signature {
 	signer, err := signerOf(privKey[:])
 	if err != nil {
