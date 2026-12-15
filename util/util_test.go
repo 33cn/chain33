@@ -362,7 +362,7 @@ func TestCheckDupTx(t *testing.T) {
 	assert.NoError(t, err)
 }
 
-func TestReportErrEventToFront(t *testing.T) {
+func TestReportErrEventToFront(_ *testing.T) {
 	logger := log.New("test")
 	client := &testClient{}
 	client.On("SendTimeout", mock.Anything, mock.Anything, mock.Anything).Return(nil)

@@ -29,7 +29,7 @@ func init() {
 }
 
 // NewGoBadgerDB new
-func NewGoBadgerDB(name string, dir string, cache int) (*GoBadgerDB, error) {
+func NewGoBadgerDB(_ string, dir string, cache int) (*GoBadgerDB, error) {
 	opts := badger.DefaultOptions(dir)
 	if cache <= 128 {
 		opts.ValueLogLoadingMode = options.FileIO
@@ -279,7 +279,7 @@ type GoBadgerDBBatch struct {
 }
 
 // NewBatch new
-func (db *GoBadgerDB) NewBatch(sync bool) Batch {
+func (db *GoBadgerDB) NewBatch(_ bool) Batch {
 	batch := db.db.NewTransaction(true)
 	return &GoBadgerDBBatch{db, batch, 0, 0}
 }
@@ -336,5 +336,5 @@ func (mBatch *GoBadgerDBBatch) Reset() {
 }
 
 // UpdateWriteSync ...
-func (mBatch *GoBadgerDBBatch) UpdateWriteSync(sync bool) {
+func (mBatch *GoBadgerDBBatch) UpdateWriteSync(_ bool) {
 }

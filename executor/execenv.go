@@ -206,7 +206,7 @@ func (e *executor) setEnv(exec drivers.Driver) {
 	exec.SetReceipt(e.receipts)
 }
 
-func (e *executor) checkTxGroup(txgroup *types.Transactions, index int) error {
+func (e *executor) checkTxGroup(txgroup *types.Transactions, _ int) error {
 
 	if e.height > 0 && e.blocktime > 0 && txgroup.IsExpire(e.cfg, e.height, e.blocktime) {
 		//如果已经过期
@@ -449,21 +449,6 @@ func (e *executor) execTxGroup(txs []*types.Transaction, index int) ([]*types.Re
 	return receipts, nil
 }
 
-func (e *executor) loadFlag(key []byte) (int64, error) {
-	flag := &types.Int64{}
-	flagBytes, err := e.localDB.Get(key)
-	if err == nil {
-		err = types.Decode(flagBytes, flag)
-		if err != nil {
-			return 0, err
-		}
-		return flag.GetData(), nil
-	} else if err == types.ErrNotFound {
-		return 0, nil
-	}
-	return 0, err
-}
-
 // chargeFee calls execFee, unless a test has installed a replacement.
 func (e *executor) chargeFee(tx *types.Transaction, index int) (*types.Receipt, error) {
 	if e.feeCharger != nil {
@@ -693,7 +678,7 @@ func (e *executor) proxyExecTx(tx *types.Transaction) (*types.Transaction, error
 	return realTx, nil
 }
 
-func (e *executor) execTx(exec *Executor, tx *types.Transaction, index int) (*types.Receipt, error) {
+func (e *executor) execTx(_ *Executor, tx *types.Transaction, index int) (*types.Receipt, error) {
 	if e.height == 0 { //genesis block 不检查手续费
 		receipt, err := e.Exec(tx, index)
 		if err != nil {

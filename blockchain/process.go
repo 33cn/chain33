@@ -613,7 +613,7 @@ func (chain *BlockChain) reorganizeChain(detachNodes, attachNodes *list.List) er
 }
 
 // ProcessDelParaChainBlock 只能从 best chain tip节点开始删除，目前只提供给平行链使用
-func (chain *BlockChain) ProcessDelParaChainBlock(broadcast bool, blockdetail *types.BlockDetail, pid string, sequence int64) (*types.BlockDetail, bool, bool, error) {
+func (chain *BlockChain) ProcessDelParaChainBlock(_ bool, blockdetail *types.BlockDetail, _ string, sequence int64) (*types.BlockDetail, bool, bool, error) {
 
 	//获取当前的tip节点
 	tipnode := chain.bestChain.Tip()

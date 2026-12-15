@@ -47,7 +47,7 @@ func getWalletRecoveryFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("delaytime")
 }
 
-func getWalletRecoveryAddr(cmd *cobra.Command, args []string) {
+func getWalletRecoveryAddr(cmd *cobra.Command, _ []string) {
 	ctrPub, _ := cmd.Flags().GetString("controlPub")
 	recovPub, _ := cmd.Flags().GetStringArray("recoverPub")
 	delayTime, _ := cmd.Flags().GetInt64("delaytime")
@@ -102,7 +102,7 @@ func signWalletRecoveryTxFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("delaytime")
 }
 
-func signWalletRecoveryTx(cmd *cobra.Command, args []string) {
+func signWalletRecoveryTx(cmd *cobra.Command, _ []string) {
 
 	privKey, _ := cmd.Flags().GetString("privkey")
 	addr, _ := cmd.Flags().GetString("addr")

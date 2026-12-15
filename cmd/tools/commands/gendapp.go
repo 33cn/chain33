@@ -32,7 +32,7 @@ func addGenDappFlag(cmd *cobra.Command) {
 
 }
 
-func genDapp(cmd *cobra.Command, args []string) {
+func genDapp(cmd *cobra.Command, _ []string) {
 
 	dappName, _ := cmd.Flags().GetString("name")
 	outDir, _ := cmd.Flags().GetString("output")

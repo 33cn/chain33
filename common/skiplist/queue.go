@@ -1,3 +1,4 @@
+// Package skiplist implements a skiplist based priority queue.
 package skiplist
 
 import (

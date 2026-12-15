@@ -170,7 +170,7 @@ func (p *pubSub) newMsg(topic string) types.Message {
 
 // 生成订阅消息回调
 func (p *pubSub) callback(out chan<- net.SubMsg) net.SubCallBack {
-	return func(topic string, msg net.SubMsg) {
+	return func(_ string, msg net.SubMsg) {
 		out <- msg
 	}
 }

@@ -2,6 +2,7 @@
 //Use of this source code is governed by a BSD-style
 //license that can be found in the LICENSE file.
 
+// Package commands implements the chain33 tool commands.
 package commands
 
 import (
@@ -29,7 +30,7 @@ func addCreatePluginFlag(cmd *cobra.Command) {
 
 }
 
-func createPlugin(cmd *cobra.Command, args []string) {
+func createPlugin(cmd *cobra.Command, _ []string) {
 	projectName, _ := cmd.Flags().GetString("name")
 
 	s := strategy.New(types.KeyCreatePlugin)

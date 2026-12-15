@@ -113,7 +113,7 @@ func DefaultSend(testCase CaseFunc, testPack PackFunc, packID string) (PackFunc,
 }
 
 // SendCommand interface CaseFunc implementing by BaseCase
-func (t *BaseCase) SendCommand(packID string) (PackFunc, error) {
+func (t *BaseCase) SendCommand(_ string) (PackFunc, error) {
 	return nil, nil
 }
 

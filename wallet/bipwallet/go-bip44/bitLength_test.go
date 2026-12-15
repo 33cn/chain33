@@ -8,11 +8,11 @@ import (
 	"testing"
 
 	"github.com/33cn/chain33/wallet/bipwallet"
-	. "github.com/33cn/chain33/wallet/bipwallet/go-bip44"
+	bip44 "github.com/33cn/chain33/wallet/bipwallet/go-bip44"
 )
 
 func TestBitLength(t *testing.T) {
-	child, err := NewKeyFromMnemonic(
+	child, err := bip44.NewKeyFromMnemonic(
 		"element fence situate special wrap snack method volcano busy ribbon neck sphere",
 		bipwallet.TypeFactomFactoids,
 		2147483648,
@@ -28,7 +28,7 @@ func TestBitLength(t *testing.T) {
 		t.Errorf("%v", child.String())
 	}
 
-	child, err = NewKeyFromMnemonic(
+	child, err = bip44.NewKeyFromMnemonic(
 		"element fence situate special wrap snack method volcano busy ribbon neck sphere",
 		bipwallet.TypeFactomFactoids,
 		2147483648,

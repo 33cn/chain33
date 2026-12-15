@@ -2,6 +2,11 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
+// RPC_ methods are dispatched by name (the executor looks up "RPC_"+action), so the
+// underscore is part of the framework convention.
+//revive:disable:var-naming
+
+// Package types defines the coins action and query types.
 package types
 
 import (
@@ -129,7 +134,7 @@ func (c *CoinsType) decodePayloadValue(tx *types.Transaction) (string, reflect.V
 }
 
 // RPC_Default_Process default process fo rpc
-func (c *CoinsType) RPC_Default_Process(action string, msg interface{}) (*types.Transaction, error) {
+func (c *CoinsType) RPC_Default_Process(_ string, msg interface{}) (*types.Transaction, error) {
 	var create *types.CreateTx
 	if _, ok := msg.(*types.CreateTx); !ok {
 		return nil, types.ErrInvalidParam

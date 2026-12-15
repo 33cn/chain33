@@ -57,7 +57,7 @@ type subConfig struct {
 }
 
 // New new mavl store module
-func New(cfg *types.Store, sub []byte, chain33cfg *types.Chain33Config) queue.Module {
+func New(cfg *types.Store, sub []byte, _ *types.Chain33Config) queue.Module {
 	bs := drivers.NewBaseStore(cfg)
 	var subcfg subConfig
 	if sub != nil {
@@ -228,7 +228,7 @@ func (mavls *Store) ProcEvent(msg *queue.Message) {
 }
 
 // Del ...
-func (mavls *Store) Del(req *types.StoreDel) ([]byte, error) {
+func (mavls *Store) Del(_ *types.StoreDel) ([]byte, error) {
 	//not support
 	return nil, nil
 }

@@ -17,7 +17,7 @@ import (
 
 	"unsafe"
 
-	. "github.com/33cn/chain33/common"
+	chain33common "github.com/33cn/chain33/common"
 	"github.com/33cn/chain33/common/db"
 	"github.com/33cn/chain33/common/log"
 	"github.com/33cn/chain33/types"
@@ -45,13 +45,12 @@ MAIN_LOOP:
 			if v >= 62 {         // only 62 characters in strChars
 				val >>= 6
 				continue
-			} else {
-				chars = append(chars, strChars[v])
-				if len(chars) == length {
-					break MAIN_LOOP
-				}
-				val >>= 6
 			}
+			chars = append(chars, strChars[v])
+			if len(chars) == length {
+				break MAIN_LOOP
+			}
+			val >>= 6
 		}
 	}
 
@@ -69,7 +68,7 @@ func RandInt32() uint32 {
 func i2b(i int32) []byte {
 	bbuf := bytes.NewBuffer([]byte{})
 	binary.Write(bbuf, binary.BigEndian, i)
-	return Sha256(bbuf.Bytes())
+	return chain33common.Sha256(bbuf.Bytes())
 }
 
 // 测试set和get功能
@@ -257,7 +256,7 @@ func TestHashSame2(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		prevHash, err = saveBlock(db1, int64(i), prevHash, 1000, false, nil)
 		assert.Nil(t, err)
-		str := ToHex(prevHash)
+		str := chain33common.ToHex(prevHash)
 		fmt.Println("unable", str)
 		strs1[str] = true
 	}
@@ -273,7 +272,7 @@ func TestHashSame2(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		prevHash, err = saveBlock(db2, int64(i), prevHash, 1000, false, treeCfg)
 		assert.Nil(t, err)
-		str := ToHex(prevHash)
+		str := chain33common.ToHex(prevHash)
 		fmt.Println("enable", str)
 		if ok := strs1[str]; !ok {
 			t.Error("enable Prefix have a different hash")
@@ -441,8 +440,8 @@ func TestIAVLProof(t *testing.T) {
 	}
 
 	rootHashBytes := tree.Hash()
-	hashetr := ToHex(rootHashBytes)
-	hashbyte, _ := FromHex(hashetr)
+	hashetr := chain33common.ToHex(rootHashBytes)
+	hashbyte, _ := chain33common.FromHex(hashetr)
 
 	t.Log("TestIAVLProof", "rootHashBytes", rootHashBytes)
 	t.Log("TestIAVLProof", "hashetr", hashetr)
@@ -679,7 +678,7 @@ type traverser struct {
 	Values []string
 }
 
-func (t *traverser) view(key, value []byte) bool {
+func (t *traverser) view(_ []byte, value []byte) bool {
 	t.Values = append(t.Values, string(value))
 	return false
 }
@@ -725,7 +724,7 @@ func TestIterateRange(t *testing.T) {
 
 	// test traversing the whole node works... in order
 	list := []string{}
-	tree.Iterate(func(key []byte, value []byte) bool {
+	tree.Iterate(func(_ []byte, value []byte) bool {
 		list = append(list, string(value))
 		return false
 	})
@@ -964,7 +963,7 @@ func TestGetHash(t *testing.T) {
 	for _, val := range expecteds {
 		_, hash, exists := tr.GetHash([]byte(val.key))
 		if exists {
-			require.Equal(t, ToHex(hash), val.value)
+			require.Equal(t, chain33common.ToHex(hash), val.value)
 		}
 	}
 	for _, val := range expecteds {
@@ -1005,7 +1004,7 @@ func TestGetHash(t *testing.T) {
 	for _, val := range expecteds {
 		_, hash, exists := tr1.GetHash([]byte(val.key))
 		if exists {
-			require.Equal(t, ToHex(hash), val.value)
+			require.Equal(t, chain33common.ToHex(hash), val.value)
 		}
 	}
 }
@@ -1127,7 +1126,7 @@ func TestIsRemoveLeafCountKey(t *testing.T) {
 	var swg sync.WaitGroup
 	for i := 0; i < 20; i++ {
 		swg.Add(1)
-		go func(i int, pwg *sync.WaitGroup, dbn db.DB) {
+		go func(i int, _ *sync.WaitGroup, _ db.DB) {
 			defer swg.Done()
 			tree := NewTree(dbm, true, nil)
 			tree.SetBlockHeight(int64(800 + i))
@@ -1139,7 +1138,7 @@ func TestIsRemoveLeafCountKey(t *testing.T) {
 
 func TestGetRootHash(t *testing.T) {
 	hashstr := "0xd95f1027b1ecf9013a1cf870a85d967ca828e8faca366a290ec43adcecfbc44d"
-	hash, err := FromHex(hashstr)
+	hash, err := chain33common.FromHex(hashstr)
 	require.NoError(t, err)
 	height := 999
 	hashkey := genRootHashHeight(int64(height), hash)
@@ -1493,9 +1492,7 @@ func TestPruningFirstLevelNode(t *testing.T) {
 		if i >= 5 {
 			existHashs = append(existHashs, node.hash)
 			existHashs = append(existHashs, hashNodes1[i].Hashs...)
-		} else if i == 2 {
-
-		} else {
+		} else if i != 2 {
 			noExistHashs = append(noExistHashs, node.hash)
 			noExistHashs = append(noExistHashs, hashNodes1[i].Hashs...)
 		}
@@ -1504,9 +1501,7 @@ func TestPruningFirstLevelNode(t *testing.T) {
 		if i >= 5 {
 			existHashs = append(existHashs, node.hash)
 			existHashs = append(existHashs, hashNodes1[i].Hashs...)
-		} else if i == 2 {
-
-		} else {
+		} else if i != 2 {
 			noExistHashs = append(noExistHashs, node.hash)
 			noExistHashs = append(noExistHashs, hashNodes1[i].Hashs...)
 		}
@@ -1705,7 +1700,7 @@ func TestGetHashNode(t *testing.T) {
 
 func TestGetKeyHeightFromLeafCountKey(t *testing.T) {
 	key := []byte("123456")
-	hash, err := FromHex("0x5f6d625f2d303030303030303030302dd95f1027b1ecf9013a1cf870a85d967ca828e8faca366a290ec43adcecfbc44d")
+	hash, err := chain33common.FromHex("0x5f6d625f2d303030303030303030302dd95f1027b1ecf9013a1cf870a85d967ca828e8faca366a290ec43adcecfbc44d")
 	require.NoError(t, err)
 	height := 100001
 	hashLen := len(hash)
@@ -1720,7 +1715,7 @@ func TestGetKeyHeightFromLeafCountKey(t *testing.T) {
 
 	//2
 	key = []byte("24525252626988973653")
-	hash, err = FromHex("0xd95f1027b1ecf9013a1cf870a85d967ca828e8faca366a290ec43adcecfbc44d")
+	hash, err = chain33common.FromHex("0xd95f1027b1ecf9013a1cf870a85d967ca828e8faca366a290ec43adcecfbc44d")
 	require.NoError(t, err)
 	height = 453
 	hashLen = len(hash)
@@ -1735,7 +1730,7 @@ func TestGetKeyHeightFromLeafCountKey(t *testing.T) {
 
 func TestGetKeyHeightFromOldLeafCountKey(t *testing.T) {
 	key := []byte("123456")
-	hash, err := FromHex("0x5f6d625f2d303030303030303030302dd95f1027b1ecf9013a1cf870a85d967ca828e8faca366a290ec43adcecfbc44d")
+	hash, err := chain33common.FromHex("0x5f6d625f2d303030303030303030302dd95f1027b1ecf9013a1cf870a85d967ca828e8faca366a290ec43adcecfbc44d")
 	require.NoError(t, err)
 	height := 100001
 	hashLen := len(hash)
@@ -1750,7 +1745,7 @@ func TestGetKeyHeightFromOldLeafCountKey(t *testing.T) {
 
 	//2
 	key = []byte("24525252626988973653")
-	hash, err = FromHex("0xd95f1027b1ecf9013a1cf870a85d967ca828e8faca366a290ec43adcecfbc44d")
+	hash, err = chain33common.FromHex("0xd95f1027b1ecf9013a1cf870a85d967ca828e8faca366a290ec43adcecfbc44d")
 	require.NoError(t, err)
 	height = 453
 	hashLen = len(hash)
@@ -1827,7 +1822,7 @@ func TestPrintLeafNodeParent(t *testing.T) {
 		}
 	}
 	tree.Save()
-	hash, _ := FromHex("0x5f6d625f2d303030303030303030302dd95f1027b1ecf9013a1cf870a85d967ca828e8faca366a290ec43adcecfbc44d")
+	hash, _ := chain33common.FromHex("0x5f6d625f2d303030303030303030302dd95f1027b1ecf9013a1cf870a85d967ca828e8faca366a290ec43adcecfbc44d")
 	PrintLeafNodeParent(db, []byte("abc"), hash, blockHeight)
 }
 
@@ -1861,7 +1856,7 @@ func TestPrintNodeDb(t *testing.T) {
 		}
 	}
 	tree.Save()
-	hash, _ := FromHex("0x5f6d625f2d303030303030303030302dd95f1027b1ecf9013a1cf870a85d967ca828e8faca366a290ec43adcecfbc44d")
+	hash, _ := chain33common.FromHex("0x5f6d625f2d303030303030303030302dd95f1027b1ecf9013a1cf870a85d967ca828e8faca366a290ec43adcecfbc44d")
 	PrintNodeDb(db, hash)
 }
 
@@ -1907,7 +1902,7 @@ func BenchmarkDBGet(b *testing.B) {
 	t.Load(prevHash)
 	for i := 0; i < b.N*1000; i++ {
 		key := i2b(int32(i))
-		value := Sha256(key)
+		value := chain33common.Sha256(key)
 		_, v, exist := t.Get(key)
 		assert.Equal(b, exist, true)
 		assert.Equal(b, value, v)
@@ -1936,7 +1931,7 @@ func BenchmarkDBGetMVCC(b *testing.B) {
 	mvccdb := db.NewMVCC(ldb)
 	for i := 0; i < b.N*1000; i++ {
 		key := i2b(int32(i))
-		value := Sha256(key)
+		value := chain33common.Sha256(key)
 		v, err := mvccdb.GetV(key, int64(b.N-1))
 		assert.Nil(b, err)
 		assert.Equal(b, value, v)
@@ -1957,7 +1952,7 @@ func genKV(height int64, txN int64) (kvs []*types.KeyValue) {
 	for i := int64(0); i < txN; i++ {
 		n := height*txN + i
 		key := i2b(int32(n))
-		value := Sha256(key)
+		value := chain33common.Sha256(key)
 		kvs = append(kvs, &types.KeyValue{Key: key, Value: value})
 	}
 	return kvs
@@ -1989,7 +1984,7 @@ func saveBlock(dbm db.DB, height int64, hash []byte, txN int64, mvcc bool, treeC
 	return newHash, nil
 }
 
-func TestSize1(t *testing.T) {
+func TestSize1(_ *testing.T) {
 	type storeNode struct {
 		Key       []byte
 		Value     []byte

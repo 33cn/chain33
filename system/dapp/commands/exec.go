@@ -52,7 +52,7 @@ func addGetAddrFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("exec")
 }
 
-func getAddrByExec(cmd *cobra.Command, args []string) {
+func getAddrByExec(cmd *cobra.Command, _ []string) {
 	execer, _ := cmd.Flags().GetString("exec")
 	if ok := types.IsAllowExecName([]byte(execer), []byte(execer)); !ok {
 		fmt.Println(types.ErrExecNameNotAllow.Error())
@@ -92,7 +92,7 @@ func addUserDataFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("data")
 }
 
-func addUserData(cmd *cobra.Command, args []string) {
+func addUserData(cmd *cobra.Command, _ []string) {
 	title, _ := cmd.Flags().GetString("title")
 	cfg := types.GetCliSysParam(title)
 	execer, err := cmd.Flags().GetString("exec")

@@ -2,6 +2,10 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
+// The driver dispatches Exec_/ExecLocal_/ExecDelLocal_ methods by reflection
+// (types.ListMethod / InitFuncList), so the underscores are the convention.
+//revive:disable:var-naming
+
 package dapp
 
 import (

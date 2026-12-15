@@ -32,7 +32,7 @@ type GoMemDB struct {
 }
 
 // NewGoMemDB new
-func NewGoMemDB(name string, dir string, cache int) (*GoMemDB, error) {
+func NewGoMemDB(_ string, _ string, _ int) (*GoMemDB, error) {
 	return &GoMemDB{
 		db: memdb.New(comparer.DefaultComparer, 0),
 	}, nil
@@ -133,7 +133,7 @@ type memBatch struct {
 }
 
 // NewBatch new
-func (db *GoMemDB) NewBatch(sync bool) Batch {
+func (db *GoMemDB) NewBatch(_ bool) Batch {
 	return &memBatch{db: db}
 }
 
@@ -178,5 +178,5 @@ func (b *memBatch) Reset() {
 	b.len = 0
 }
 
-func (b *memBatch) UpdateWriteSync(sync bool) {
+func (b *memBatch) UpdateWriteSync(_ bool) {
 }

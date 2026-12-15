@@ -14,12 +14,12 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestSetLogLevel(t *testing.T) {
+func TestSetLogLevel(_ *testing.T) {
 	SetLogLevel("error")
 	SetLogLevel("info")
 }
 
-func TestDisableLog(t *testing.T) {
+func TestDisableLog(_ *testing.T) {
 	DisableLog()
 }
 
@@ -29,43 +29,43 @@ var storecfg1 = &types.Store{Name: "base_test", Driver: "leveldb", DbPath: "/tmp
 type storeChild struct {
 }
 
-func (s *storeChild) Set(datas *types.StoreSet, sync bool) ([]byte, error) {
+func (s *storeChild) Set(_ *types.StoreSet, _ bool) ([]byte, error) {
 	return []byte{}, nil
 }
 
-func (s *storeChild) Get(datas *types.StoreGet) [][]byte {
+func (s *storeChild) Get(_ *types.StoreGet) [][]byte {
 	return [][]byte{}
 }
 
-func (s *storeChild) MemSet(datas *types.StoreSet, sync bool) ([]byte, error) {
+func (s *storeChild) MemSet(_ *types.StoreSet, _ bool) ([]byte, error) {
 	return []byte{}, nil
 }
 
-func (s *storeChild) Commit(hash *types.ReqHash) ([]byte, error) {
+func (s *storeChild) Commit(_ *types.ReqHash) ([]byte, error) {
 	return []byte{}, nil
 }
 
-func (s *storeChild) MemSetUpgrade(datas *types.StoreSet, sync bool) ([]byte, error) {
+func (s *storeChild) MemSetUpgrade(_ *types.StoreSet, _ bool) ([]byte, error) {
 	return []byte{}, nil
 }
 
-func (s *storeChild) CommitUpgrade(req *types.ReqHash) ([]byte, error) {
+func (s *storeChild) CommitUpgrade(_ *types.ReqHash) ([]byte, error) {
 	return []byte{}, nil
 }
 
-func (s *storeChild) Rollback(req *types.ReqHash) ([]byte, error) {
+func (s *storeChild) Rollback(_ *types.ReqHash) ([]byte, error) {
 	return []byte{}, nil
 }
 
-func (s *storeChild) Del(req *types.StoreDel) ([]byte, error) {
+func (s *storeChild) Del(_ *types.StoreDel) ([]byte, error) {
 	return []byte{}, nil
 }
 
-func (s *storeChild) IterateRangeByStateHash(statehash []byte, start []byte, end []byte, ascending bool, fn func(key, value []byte) bool) {
+func (s *storeChild) IterateRangeByStateHash(_ []byte, _ []byte, _ []byte, _ bool, _ func(key, value []byte) bool) {
 
 }
 
-func (s *storeChild) ProcEvent(msg *queue.Message) {}
+func (s *storeChild) ProcEvent(_ *queue.Message) {}
 
 func init() {
 	log.SetLogLevel("error")
@@ -196,7 +196,7 @@ func TestSubStore(t *testing.T) {
 }
 
 func TestRegAndLoad(t *testing.T) {
-	Reg("test", func(cfg *types.Store, sub []byte, chain33cfg *types.Chain33Config) queue.Module {
+	Reg("test", func(_ *types.Store, _ []byte, _ *types.Chain33Config) queue.Module {
 		return nil
 	})
 

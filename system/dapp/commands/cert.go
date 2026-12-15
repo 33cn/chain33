@@ -23,7 +23,7 @@ func CertCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "cert",
 		Short: "generate cert",
-		Run: func(cmd *cobra.Command, args []string) {
+		Run: func(cmd *cobra.Command, _ []string) {
 			host, _ := cmd.Flags().GetString("host")
 			validFrom, _ := cmd.Flags().GetString("start-date")
 			ecdsaCurve, _ := cmd.Flags().GetString("ecdsa-curve")

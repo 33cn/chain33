@@ -214,7 +214,7 @@ func (demo *demoApp) GetDriverName() string {
 	return "demo"
 }
 
-func (demo *demoApp) Exec(tx *types.Transaction, index int) (receipt *types.Receipt, err error) {
+func (demo *demoApp) Exec(_ *types.Transaction, _ int) (receipt *types.Receipt, err error) {
 	return nil, queue.ErrQueueTimeout
 }
 
@@ -244,7 +244,7 @@ func (demo *demofApp) GetDriverName() string {
 	return "demof"
 }
 
-func (demo *demofApp) Exec(tx *types.Transaction, index int) (receipt *types.Receipt, err error) {
+func (demo *demofApp) Exec(_ *types.Transaction, _ int) (receipt *types.Receipt, err error) {
 	return nil, queue.ErrQueueTimeout
 }
 

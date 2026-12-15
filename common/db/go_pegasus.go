@@ -47,7 +47,7 @@ func printPegasusBenchmark() {
 }
 
 // NewPegasusDB new
-func NewPegasusDB(name string, dir string, cache int) (*PegasusDB, error) {
+func NewPegasusDB(name string, dir string, _ int) (*PegasusDB, error) {
 	database := &PegasusDB{name: name}
 	database.cfg = parsePegasusNodes(dir)
 
@@ -304,10 +304,9 @@ func (dbit *PegasusIt) findInPage(key []byte) int {
 		}
 		if dbit.checkKeyCmp(key, v.SortKey, dbit.reverse) {
 			continue
-		} else {
-			pos = i
-			break
 		}
+		pos = i
+		break
 	}
 	return pos
 }
@@ -402,7 +401,7 @@ type PegasusBatch struct {
 }
 
 // NewBatch new
-func (db *PegasusDB) NewBatch(sync bool) Batch {
+func (db *PegasusDB) NewBatch(_ bool) Batch {
 	return &PegasusBatch{table: db.table, batchset: make(map[string][]byte), batchdel: make(map[string][]byte)}
 }
 
@@ -518,7 +517,7 @@ func (db *PegasusBatch) Reset() {
 }
 
 // UpdateWriteSync ...
-func (db *PegasusBatch) UpdateWriteSync(sync bool) {
+func (db *PegasusBatch) UpdateWriteSync(_ bool) {
 }
 
 func getHashKey(key []byte) []byte {

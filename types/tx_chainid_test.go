@@ -22,7 +22,7 @@ func chainIDTestKey(t *testing.T) crypto.PrivKey {
 	return priv
 }
 
-func newForeignTx(t *testing.T, priv crypto.PrivKey, fee int64) *Transaction {
+func newForeignTx(_ *testing.T, priv crypto.PrivKey, fee int64) *Transaction {
 	tx := &Transaction{
 		Execer:  []byte("coins"),
 		Payload: []byte("chainid-test-payload"),

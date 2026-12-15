@@ -2,6 +2,10 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
+// Exec_/ExecLocal_/ExecDelLocal_/Query_ methods are dispatched by reflection
+// (types.ListMethod / InitFuncList), so the underscore is the framework convention.
+//revive:disable:var-naming
+
 package executor
 
 import (
@@ -35,13 +39,12 @@ func (c *Coins) execLocal(tx *types.Transaction, receipt *types.ReceiptData, ind
 		return c.ExecLocal_Withdraw(action.GetWithdraw(), tx, receipt, index)
 	} else if action.GetTy() == cty.CoinsActionGenesis {
 		return c.ExecLocal_Genesis(action.GetGenesis(), tx, receipt, index)
-	} else {
-		return nil, types.ErrActionNotSupport
 	}
+	return nil, types.ErrActionNotSupport
 }
 
 // ExecLocal_Transfer  transfer of local exec
-func (c *Coins) ExecLocal_Transfer(transfer *types.AssetsTransfer, tx *types.Transaction, receipt *types.ReceiptData, index int) (*types.LocalDBSet, error) {
+func (c *Coins) ExecLocal_Transfer(transfer *types.AssetsTransfer, tx *types.Transaction, _ *types.ReceiptData, _ int) (*types.LocalDBSet, error) {
 	kv, err := updateAddrReciver(c.GetLocalDB(), tx.GetRealToAddr(), transfer.Amount, true)
 	if err != nil {
 		return nil, err
@@ -50,7 +53,7 @@ func (c *Coins) ExecLocal_Transfer(transfer *types.AssetsTransfer, tx *types.Tra
 }
 
 // ExecLocal_TransferToExec  transfer of local exec to exec
-func (c *Coins) ExecLocal_TransferToExec(transfer *types.AssetsTransferToExec, tx *types.Transaction, receipt *types.ReceiptData, index int) (*types.LocalDBSet, error) {
+func (c *Coins) ExecLocal_TransferToExec(transfer *types.AssetsTransferToExec, tx *types.Transaction, _ *types.ReceiptData, _ int) (*types.LocalDBSet, error) {
 	kv, err := updateAddrReciver(c.GetLocalDB(), tx.GetRealToAddr(), transfer.Amount, true)
 	if err != nil {
 		return nil, err
@@ -59,7 +62,7 @@ func (c *Coins) ExecLocal_TransferToExec(transfer *types.AssetsTransferToExec, t
 }
 
 // ExecLocal_Withdraw  withdraw local exec
-func (c *Coins) ExecLocal_Withdraw(withdraw *types.AssetsWithdraw, tx *types.Transaction, receipt *types.ReceiptData, index int) (*types.LocalDBSet, error) {
+func (c *Coins) ExecLocal_Withdraw(withdraw *types.AssetsWithdraw, tx *types.Transaction, _ *types.ReceiptData, _ int) (*types.LocalDBSet, error) {
 	from := tx.From()
 	kv, err := updateAddrReciver(c.GetLocalDB(), from, withdraw.Amount, true)
 	if err != nil {
@@ -69,7 +72,7 @@ func (c *Coins) ExecLocal_Withdraw(withdraw *types.AssetsWithdraw, tx *types.Tra
 }
 
 // ExecLocal_Genesis Genesis of local exec
-func (c *Coins) ExecLocal_Genesis(gen *types.AssetsGenesis, tx *types.Transaction, receipt *types.ReceiptData, index int) (*types.LocalDBSet, error) {
+func (c *Coins) ExecLocal_Genesis(gen *types.AssetsGenesis, tx *types.Transaction, _ *types.ReceiptData, _ int) (*types.LocalDBSet, error) {
 	kv, err := updateAddrReciver(c.GetLocalDB(), tx.GetRealToAddr(), gen.Amount, true)
 	if err != nil {
 		return nil, err

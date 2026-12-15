@@ -65,7 +65,7 @@ func addCreateEthTransferFlags(cmd *cobra.Command) {
 }
 
 // createTransferEthMode eth 交易构造
-func createTransferEthMode(cmd *cobra.Command, args []string) {
+func createTransferEthMode(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	toAddr, _ := cmd.Flags().GetString("to")
 	amount, _ := cmd.Flags().GetFloat64("amount")
@@ -139,7 +139,7 @@ func addCreateTransferFlags(cmd *cobra.Command) {
 	cmd.Flags().StringP("note", "n", "", "transaction note info")
 }
 
-func createTransfer(cmd *cobra.Command, args []string) {
+func createTransfer(cmd *cobra.Command, _ []string) {
 	toAddr, _ := cmd.Flags().GetString("to")
 	amount, _ := cmd.Flags().GetFloat64("amount")
 	note, _ := cmd.Flags().GetString("note")
@@ -179,7 +179,7 @@ func addCreateWithdrawFlags(cmd *cobra.Command) {
 	cmd.Flags().StringP("note", "n", "", "transaction note info")
 }
 
-func createWithdraw(cmd *cobra.Command, args []string) {
+func createWithdraw(cmd *cobra.Command, _ []string) {
 	exec, _ := cmd.Flags().GetString("exec")
 	amount, _ := cmd.Flags().GetFloat64("amount")
 	note, _ := cmd.Flags().GetString("note")
@@ -227,7 +227,7 @@ func addCreateRawSendToExecFlags(cmd *cobra.Command) {
 	cmd.Flags().StringP("note", "n", "", "transaction note info")
 }
 
-func sendToExec(cmd *cobra.Command, args []string) {
+func sendToExec(cmd *cobra.Command, _ []string) {
 	exec, _ := cmd.Flags().GetString("exec")
 	amount, _ := cmd.Flags().GetFloat64("amount")
 	note, _ := cmd.Flags().GetString("note")
@@ -271,7 +271,7 @@ func addCreateTxGroupFlags(cmd *cobra.Command) {
 	cmd.Flags().StringP("file", "f", "", "name of file which contains hex style transactions, separated by new line")
 }
 
-func createTxGroup(cmd *cobra.Command, args []string) {
+func createTxGroup(cmd *cobra.Command, _ []string) {
 	title, _ := cmd.Flags().GetString("title")
 	cfg := types.GetCliSysParam(title)
 	txs, _ := cmd.Flags().GetString("txs")

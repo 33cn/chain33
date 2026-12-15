@@ -46,7 +46,7 @@ func addGenSeedFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("lang")
 }
 
-func genSeed(cmd *cobra.Command, args []string) {
+func genSeed(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	lang, _ := cmd.Flags().GetInt32("lang")
 	params := types.GenSeedLang{
@@ -78,7 +78,7 @@ func addGetSeedFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("pwd")
 }
 
-func getSeed(cmd *cobra.Command, args []string) {
+func getSeed(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	pwd, _ := cmd.Flags().GetString("pwd")
 	params := types.GetSeedByPw{
@@ -108,7 +108,7 @@ func addSaveSeedFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("pwd")
 }
 
-func saveSeed(cmd *cobra.Command, args []string) {
+func saveSeed(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	seed, _ := cmd.Flags().GetString("seed")
 	pwd, _ := cmd.Flags().GetString("pwd")

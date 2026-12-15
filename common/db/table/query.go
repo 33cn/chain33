@@ -141,7 +141,7 @@ func (query *Query) listPrimary(prefix []byte, primaryKey []byte, count, directi
 func commonPrefix(key1, key2 []byte) []byte {
 	l1 := len(key1)
 	l2 := len(key2)
-	l := min(l1, l2)
+	l := minInt(l1, l2)
 	for i := 0; i < l; i++ {
 		if key1[i] != key2[i] {
 			return key1[:i]
@@ -150,7 +150,7 @@ func commonPrefix(key1, key2 []byte) []byte {
 	return key1[0:l]
 }
 
-func min(a, b int) int {
+func minInt(a, b int) int {
 	if a < b {
 		return a
 	}

@@ -46,7 +46,7 @@ import (
 )
 
 // 执行： go test -cover
-func TestSolo(t *testing.T) {
+func TestSolo(_ *testing.T) {
 	mock33 := testnode.New("", nil)
 	defer mock33.Close()
 	cfg := mock33.GetClient().GetConfig()
@@ -410,6 +410,7 @@ func BenchmarkMsgQueue(b *testing.B) {
 			client := q.Client()
 			client.Sub(topic)
 			for range client.Recv() {
+				continue
 			}
 		}(topics[i])
 		<-start

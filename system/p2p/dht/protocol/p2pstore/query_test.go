@@ -25,7 +25,7 @@ func TestFetchShardPeersReturnsRemoteError(t *testing.T) {
 
 	// 对端返回业务错误时，客户端不能把错误响应当成空 peer 列表。
 	protocol.RegisterStreamHandler(h1, fetchShardPeer, protocol.HandlerWithRW(
-		func(req *types.P2PRequest, res *types.P2PResponse) error {
+		func(_ *types.P2PRequest, _ *types.P2PResponse) error {
 			return types.ErrInvalidParam
 		}))
 

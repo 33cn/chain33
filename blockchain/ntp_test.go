@@ -7,7 +7,7 @@ import (
 	"github.com/33cn/chain33/types"
 )
 
-func TestCheckClockDrift(t *testing.T) {
+func TestCheckClockDrift(_ *testing.T) {
 	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
 	q := queue.New("channel")
 	q.SetConfig(cfg)

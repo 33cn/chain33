@@ -12,7 +12,7 @@ import (
 	swarmt "github.com/libp2p/go-libp2p/p2p/net/swarm/testing"
 )
 
-func getNetHosts(ctx context.Context, n int, t *testing.T) []host.Host {
+func getNetHosts(_ context.Context, n int, t *testing.T) []host.Host {
 	var out []host.Host
 
 	for i := 0; i < n; i++ {

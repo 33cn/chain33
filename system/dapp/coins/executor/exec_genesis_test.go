@@ -41,7 +41,7 @@ func initGenesisTestCoins(t *testing.T) (string, *Coins) {
 	return dbDir, c.(*Coins)
 }
 
-func closeGenesisTestCoins(t *testing.T, dbDir string, c *Coins) {
+func closeGenesisTestCoins(_ *testing.T, dbDir string, c *Coins) {
 	util.CloseTestDB(dbDir, c.GetStateDB().(db.DB))
 }
 

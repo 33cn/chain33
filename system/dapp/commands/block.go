@@ -65,7 +65,7 @@ func addBlockBodyCmdFlags(cmd *cobra.Command) {
 	cmd.Flags().StringP("detail", "d", "f", "whether print block detail info (0/f/false for No; 1/t/true for Yes)")
 }
 
-func blockBodyCmd(cmd *cobra.Command, args []string) {
+func blockBodyCmd(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	startH, _ := cmd.Flags().GetInt64("start")
 	endH, _ := cmd.Flags().GetInt64("end")
@@ -122,7 +122,7 @@ func addBlockHashFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("height")
 }
 
-func blockHeightHash(cmd *cobra.Command, args []string) {
+func blockHeightHash(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	height, _ := cmd.Flags().GetInt64("height")
 	params := types.ReqInt{
@@ -149,7 +149,7 @@ func addBlockViewFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("hash")
 }
 
-func blockViewByHash(cmd *cobra.Command, args []string) {
+func blockViewByHash(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	blockHash, _ := cmd.Flags().GetString("hash")
 	params := rpctypes.QueryParm{
@@ -181,7 +181,7 @@ func addBlockHeaderFlags(cmd *cobra.Command) {
 	cmd.Flags().StringP("detail", "d", "f", "whether print header detail info (0/f/false for No; 1/t/true for Yes)")
 }
 
-func blockHeader(cmd *cobra.Command, args []string) {
+func blockHeader(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	startH, _ := cmd.Flags().GetInt64("start")
 	endH, _ := cmd.Flags().GetInt64("end")
@@ -211,7 +211,7 @@ func GetLastHeaderCmd() *cobra.Command {
 	return cmd
 }
 
-func lastHeader(cmd *cobra.Command, args []string) {
+func lastHeader(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	var res rpctypes.Header
 	ctx := jsonclient.NewRPCCtx(rpcLaddr, "Chain33.GetLastHeader", nil, &res)
@@ -228,7 +228,7 @@ func GetLastBlockSequenceCmd() *cobra.Command {
 	return cmd
 }
 
-func lastSequence(cmd *cobra.Command, args []string) {
+func lastSequence(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	var res int64
 	ctx := jsonclient.NewRPCCtx(rpcLaddr, "Chain33.GetLastBlockSequence", nil, &res)
@@ -246,7 +246,7 @@ func GetBlockSequencesCmd() *cobra.Command {
 	return cmd
 }
 
-func getsequences(cmd *cobra.Command, args []string) {
+func getsequences(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	startH, _ := cmd.Flags().GetInt64("start")
 	endH, _ := cmd.Flags().GetInt64("end")
@@ -286,7 +286,7 @@ func addBlockByHashsFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("hashes")
 }
 
-func getblockbyhashs(cmd *cobra.Command, args []string) {
+func getblockbyhashs(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	hashes, _ := cmd.Flags().GetString("hashes")
 	hashesArr := strings.Fields(hashes)
@@ -329,7 +329,7 @@ func addPushSubscribeFlags(cmd *cobra.Command) {
 	cmd.Flags().StringP("lastBlockHash", "", "", "lastBlockHash")
 }
 
-func addPushSubscribe(cmd *cobra.Command, args []string) {
+func addPushSubscribe(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	name, _ := cmd.Flags().GetString("name")
 	url, _ := cmd.Flags().GetString("url")
@@ -381,7 +381,7 @@ func ListPushesCmd() *cobra.Command {
 	return cmd
 }
 
-func listPushes(cmd *cobra.Command, args []string) {
+func listPushes(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 
 	var res types.PushSubscribes
@@ -405,7 +405,7 @@ func getPushSeqLastNumFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("name")
 }
 
-func getPushSeqLastNumCmd(cmd *cobra.Command, args []string) {
+func getPushSeqLastNumCmd(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	name, _ := cmd.Flags().GetString("name")
 

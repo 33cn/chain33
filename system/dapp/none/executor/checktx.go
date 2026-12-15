@@ -44,7 +44,7 @@ func (n *None) CheckTx(tx *types.Transaction, index int) error {
 
 }
 
-func (n *None) checkCommitDelayTx(tx *types.Transaction, commit *nty.CommitDelayTx, index int) error {
+func (n *None) checkCommitDelayTx(_ *types.Transaction, commit *nty.CommitDelayTx, _ int) error {
 
 	delayTx := &types.Transaction{}
 	txByte, err := common.FromHex(commit.GetDelayTx())

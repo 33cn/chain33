@@ -53,11 +53,11 @@ func (list PeerInfoList) Len() int {
 func (list PeerInfoList) Less(i, j int) bool {
 	if list[i].Height < list[j].Height {
 		return true
-	} else if list[i].Height > list[j].Height {
-		return false
-	} else {
-		return list[i].Name < list[j].Name
 	}
+	if list[i].Height > list[j].Height {
+		return false
+	}
+	return list[i].Name < list[j].Name
 }
 
 // Swap 交换
@@ -449,11 +449,11 @@ func (chain *BlockChain) getForkComparePeer() PeerInfo {
 
 	if chain.peerList.Len() == 0 {
 		return PeerInfo{}
-	} else if chain.peerList.Len() == 1 {
-		return *chain.peerList[0]
-	} else {
-		return *chain.peerList[chain.peerList.Len()-2]
 	}
+	if chain.peerList.Len() == 1 {
+		return *chain.peerList[0]
+	}
+	return *chain.peerList[chain.peerList.Len()-2]
 }
 
 func (chain *BlockChain) getActivePeersByHeight(height int64) []string {
@@ -1108,17 +1108,6 @@ func (chain *BlockChain) GetBestChainPeer(pid string) *BestPeerInfo {
 	chain.bestpeerlock.Lock()
 	defer chain.bestpeerlock.Unlock()
 	return chain.bestChainPeerList[pid]
-}
-
-// isBestChainPeer 指定peer是不是最优链
-func (chain *BlockChain) isBestChainPeer(pid string) bool {
-	chain.bestpeerlock.Lock()
-	defer chain.bestpeerlock.Unlock()
-	peer := chain.bestChainPeerList[pid]
-	if peer != nil && peer.IsBestChain {
-		return true
-	}
-	return false
 }
 
 // GetBestChainPids 定时确保本节点在最优链上,定时向peer请求指定高度的header

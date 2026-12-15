@@ -57,7 +57,7 @@ func (show *ShowMinerAccount) Get(in *TimeAt, out *interface{}) error {
 		return types.ErrInvalidParam
 	}
 	addrs := show.Addrs
-	if in.Addrs != nil && len(in.Addrs) > 0 {
+	if len(in.Addrs) > 0 {
 		addrs = in.Addrs
 	}
 	log.Info("show", "miners", addrs)

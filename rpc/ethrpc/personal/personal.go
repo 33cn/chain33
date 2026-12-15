@@ -1,3 +1,4 @@
+// Package personal implements the ethrpc personal namespace.
 package personal
 
 import (
@@ -66,7 +67,7 @@ func (p *personalHandler) NewAccount(label string) (string, error) {
 }
 
 // UnlockAccount personal_unlockAccount
-func (p *personalHandler) UnlockAccount(account, passwd string, duration int64) bool {
+func (p *personalHandler) UnlockAccount(_, passwd string, duration int64) bool {
 	req := &ctypes.WalletUnLock{Passwd: passwd, Timeout: duration}
 	resp, err := p.cli.ExecWalletFunc("wallet", "WalletUnLock", req)
 	if err != nil {

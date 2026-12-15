@@ -99,38 +99,6 @@ func (p *Protocol) responsePeerAddr(info *types.PeerInfo, remotePid peer.ID) err
 	return protocol.WriteStream(&req, stream)
 }
 
-func (p *Protocol) fetchActivePeers(pid peer.ID, saveAddr bool) ([]peer.ID, error) {
-	ctx, cancel := context.WithTimeout(p.Ctx, time.Second*3)
-	defer cancel()
-	p.Host.ConnManager().Protect(pid, fetchActivePeer)
-	defer p.Host.ConnManager().Unprotect(pid, fetchActivePeer)
-	stream, err := p.Host.NewStream(ctx, pid, fetchActivePeer)
-	if err != nil {
-		return nil, err
-	}
-	_ = stream.SetDeadline(time.Now().Add(time.Second * 5))
-	defer stream.Close()
-
-	var resp types.P2PResponse
-	if err = protocol.ReadStream(&resp, stream); err != nil {
-		return nil, err
-	}
-	data, ok := resp.Response.(*types.P2PResponse_PeerInfos)
-	if !ok {
-		return nil, types2.ErrInvalidMessageType
-	}
-
-	if saveAddr {
-		return savePeers(data.PeerInfos.PeerInfos, p.Host.Peerstore()), nil
-	}
-
-	var peers []peer.ID
-	for _, info := range data.PeerInfos.PeerInfos {
-		peers = append(peers, peer.ID(info.ID))
-	}
-	return peers, nil
-}
-
 func (p *Protocol) fetchShardPeers(key []byte, count int, pid peer.ID) ([]peer.ID, error) {
 	ctx, cancel := context.WithTimeout(p.Ctx, time.Second*3)
 	defer cancel()
@@ -162,65 +130,6 @@ func (p *Protocol) fetchShardPeers(key []byte, count int, pid peer.ID) ([]peer.I
 	}
 	closerPeers := savePeers(resp.CloserPeers, p.Host.Peerstore())
 	return closerPeers, nil
-}
-
-// findChunk
-//  1. 检查本地
-//  2. 检查缓存中记录的提供数据的节点
-//  3. 异步获取数据
-func (p *Protocol) findChunk(req *types.ChunkInfoMsg) (*types.BlockBodys, peer.ID, error) {
-	//优先获取本地p2pStore数据
-	bodys, _ := p.loadChunk(req)
-	if bodys != nil {
-		return bodys, p.Host.ID(), nil
-	}
-	//检查缓存
-	for _, pid := range p.getChunkProviderCache(req.ChunkHash) {
-		if bodys, _, _ := p.fetchChunkFromPeer(req, pid); bodys != nil {
-			return bodys, pid, nil
-		}
-	}
-	// 异步获取数据
-	return p.findChunkAsync(req)
-}
-
-func (p *Protocol) findChunkAsync(req *types.ChunkInfoMsg) (*types.BlockBodys, peer.ID, error) {
-	chunkHash := hex.EncodeToString(req.ChunkHash)
-	wakeupCh := make(chan struct{}, 1)
-	p.wakeupMutex.Lock()
-	p.wakeup[chunkHash] = wakeupCh
-	p.wakeupMutex.Unlock()
-
-	// 发起异步请求
-	for _, pid := range p.RoutingTable.NearestPeers(genDHTID(req.ChunkHash), AlphaValue) {
-		if err := p.requestPeerInfoForChunk(req, pid); err != nil {
-			log.Error("findChunkAsync", "requestPeerInfoForChunk error", err, "pid", pid)
-		}
-	}
-
-	// 等待异步消息
-	select {
-	case <-wakeupCh:
-		for _, pid := range p.getChunkProviderCache(req.ChunkHash) {
-			bodys, _, err := p.fetchChunkFromPeer(req, pid)
-			if err != nil {
-				log.Error("findChunkAsync", "fetchChunkFromPeer error", err, "pid", pid)
-				continue
-			}
-			if bodys != nil {
-				return bodys, pid, nil
-			}
-		}
-
-	case <-time.After(time.Minute * 3):
-		p.wakeupMutex.Lock()
-		delete(p.wakeup, chunkHash)
-		p.wakeupMutex.Unlock()
-		log.Error("findChunkAsync", "error", "timeout", "chunkHash", chunkHash)
-		break
-	}
-
-	return nil, "", types2.ErrNotFound
 }
 
 func (p *Protocol) getBlocks(req *types.ChunkInfoMsg) (*types.Blocks, error) {
@@ -674,37 +583,6 @@ func (p *Protocol) getChunkRecordFromBlockchain(req *types.ReqChunkRecords) (*ty
 	}
 
 	return nil, types2.ErrNotFound
-}
-
-// TODO: 备用
-func (p *Protocol) queryAddrInfo(pid peer.ID, queryPeer peer.ID) (*types.PeerInfo, error) {
-	ctx, cancel := context.WithTimeout(p.Ctx, time.Second*3)
-	defer cancel()
-	stream, err := p.Host.NewStream(ctx, queryPeer, fetchPeerAddr)
-	if err != nil {
-		return nil, err
-	}
-	defer stream.Close()
-	_ = stream.SetDeadline(time.Now().Add(time.Second * 5))
-	req := types.P2PRequest{
-		Request: &types.P2PRequest_Pid{
-			Pid: string(pid),
-		},
-	}
-	err = protocol.WriteStream(&req, stream)
-	if err != nil {
-		return nil, err
-	}
-	var resp types.P2PResponse
-	err = protocol.ReadStream(&resp, stream)
-	if err != nil {
-		return nil, err
-	}
-	data, ok := resp.Response.(*types.P2PResponse_PeerInfo)
-	if !ok {
-		return nil, types2.ErrInvalidMessageType
-	}
-	return data.PeerInfo, nil
 }
 
 func savePeers(peerInfos []*types.PeerInfo, store peerstore.Peerstore) []peer.ID {

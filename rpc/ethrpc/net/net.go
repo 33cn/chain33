@@ -1,3 +1,4 @@
+// Package net implements the ethrpc net namespace.
 package net
 
 import (

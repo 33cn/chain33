@@ -45,7 +45,7 @@ func GetPeerInfoCmd() *cobra.Command {
 	return cmd
 }
 
-func peerInfo(cmd *cobra.Command, args []string) {
+func peerInfo(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	var res rpctypes.PeerList
 	p2pty, _ := cmd.Flags().GetString("type")
@@ -64,7 +64,7 @@ func IsClockSyncCmd() *cobra.Command {
 	return cmd
 }
 
-func isClockSync(cmd *cobra.Command, args []string) {
+func isClockSync(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	var res bool
 	ctx := jsonclient.NewRPCCtx(rpcLaddr, "Chain33.IsNtpClockSync", nil, &res)
@@ -81,7 +81,7 @@ func IsSyncCmd() *cobra.Command {
 	return cmd
 }
 
-func isSync(cmd *cobra.Command, args []string) {
+func isSync(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	var res bool
 	ctx := jsonclient.NewRPCCtx(rpcLaddr, "Chain33.IsSync", nil, &res)
@@ -99,7 +99,7 @@ func GetNetInfoCmd() *cobra.Command {
 	return cmd
 }
 
-func netInfo(cmd *cobra.Command, args []string) {
+func netInfo(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	p2pty, _ := cmd.Flags().GetString("type")
 	req := types.P2PGetNetInfoReq{P2PType: p2pty}
@@ -119,7 +119,7 @@ func NetProtocolsCmd() *cobra.Command {
 	return cmd
 }
 
-func netProtocols(cmd *cobra.Command, args []string) {
+func netProtocols(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	var res types.NetProtocolInfos
 	ctx := jsonclient.NewRPCCtx(rpcLaddr, "Chain33.NetProtocols", &types.ReqNil{}, &res)
@@ -136,7 +136,7 @@ func GetFatalFailureCmd() *cobra.Command {
 	return cmd
 }
 
-func fatalFailure(cmd *cobra.Command, args []string) {
+func fatalFailure(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	var res int64
 	ctx := jsonclient.NewRPCCtx(rpcLaddr, "Chain33.GetFatalFailure", nil, &res)
@@ -153,7 +153,7 @@ func GetTimeStausCmd() *cobra.Command {
 	return cmd
 }
 
-func timestatus(cmd *cobra.Command, args []string) {
+func timestatus(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	var res rpctypes.TimeStatus
 	ctx := jsonclient.NewRPCCtx(rpcLaddr, "Chain33.GetTimeStatus", nil, &res)
@@ -216,7 +216,7 @@ func addBlackFlags(cmd *cobra.Command) {
 	cmd.Flags().StringP("pid", "", "", "add  peer id to blacklist")
 }
 
-func addblacklist(cmd *cobra.Command, args []string) {
+func addblacklist(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	peerName, _ := cmd.Flags().GetString("pid")
 	PeerAddr, _ := cmd.Flags().GetString("addr")
@@ -238,7 +238,7 @@ func addblacklist(cmd *cobra.Command, args []string) {
 	ctx.Run()
 }
 
-func delblacklist(cmd *cobra.Command, args []string) {
+func delblacklist(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	peerName, _ := cmd.Flags().GetString("pid")
 	PeerAddr, _ := cmd.Flags().GetString("addr")
@@ -259,7 +259,7 @@ func delblacklist(cmd *cobra.Command, args []string) {
 
 }
 
-func showblacklist(cmd *cobra.Command, args []string) {
+func showblacklist(cmd *cobra.Command, _ []string) {
 	var res = new([]*types.BlackInfo)
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	ctx := jsonclient.NewRPCCtx(rpcLaddr, "Chain33.ShowBlacklist", nil, &res)
@@ -280,7 +280,7 @@ func DialCmd() *cobra.Command {
 	return cmd
 }
 
-func dialPeer(cmd *cobra.Command, args []string) {
+func dialPeer(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	peerAddr, _ := cmd.Flags().GetString("peer")
 	isseed, _ := cmd.Flags().GetBool("seed")
@@ -307,7 +307,7 @@ func CloseCmd() *cobra.Command {
 	return cmd
 }
 
-func closePeer(cmd *cobra.Command, args []string) {
+func closePeer(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	pid, _ := cmd.Flags().GetString("pid")
 	if pid == "" {

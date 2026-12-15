@@ -17,7 +17,7 @@ import (
 func TestHTTPServerCloseResourceLeak(t *testing.T) {
 	// Start a simple HTTP server
 	mux := http.NewServeMux()
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(200)
 	})
 

@@ -60,8 +60,8 @@ func TestCreateGroupTx(t *testing.T) {
 
 func TestCreateParaGroupTx(t *testing.T) {
 	str := GetDefaultCfgstring()
-	new := strings.Replace(str, "Title=\"local\"", "Title=\"chain33\"", 1)
-	cfg := NewChain33Config(new)
+	cfgStr := strings.Replace(str, "Title=\"local\"", "Title=\"chain33\"", 1)
+	cfg := NewChain33Config(cfgStr)
 
 	testHeight := int64(1687250 + 1)
 	tx1 := "0a05636f696e73120e18010a0a1080c2d72f1a036f746520a08d0630f1cdebc8f7efa5e9283a22313271796f6361794e46374c7636433971573461767873324537553431664b536676"

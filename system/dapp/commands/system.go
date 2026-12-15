@@ -34,7 +34,7 @@ func getConfigCmd() *cobra.Command {
 	return cmd
 }
 
-func config(cmd *cobra.Command, args []string) {
+func config(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	var res rpctypes.ChainConfigInfo
 	ctx := jsonclient.NewRPCCtx(rpcLaddr, "Chain33.GetChainConfig", nil, &res)

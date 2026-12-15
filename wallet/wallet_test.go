@@ -620,7 +620,7 @@ func testProcWalletSetLabel(t *testing.T, wallet *Wallet) {
 }
 
 // ProcMergeBalance(MergeBalance *types.ReqWalletMergeBalance) (*types.ReplyHashes, error) {
-func testProcMergeBalance(t *testing.T, wallet *Wallet) {
+func testProcMergeBalance(_ *testing.T, wallet *Wallet) {
 	println("TestProcMergeBalance begin")
 	mergeBalance := &types.ReqWalletMergeBalance{To: ToAddr2}
 	resp, _ := wallet.GetAPI().ExecWalletFunc("wallet", "WalletMergeBalance", mergeBalance)
@@ -800,7 +800,7 @@ func testSignRawTx(t *testing.T, wallet *Wallet) {
 }
 
 // setFatalFailure
-func testsetFatalFailure(t *testing.T, wallet *Wallet) {
+func testsetFatalFailure(_ *testing.T, wallet *Wallet) {
 	println("testsetFatalFailure begin")
 	var reportErrEvent types.ReportErrEvent
 	reportErrEvent.Frommodule = "wallet"

@@ -2,7 +2,6 @@ package p2pstore
 
 import (
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"time"
 
@@ -156,15 +155,6 @@ func (p *Protocol) initLocalChunkInfoMap() {
 		}
 	}
 	log.Info("initLocalChunkInfoMap", "time cost", time.Since(start), "len", len(p.localChunkInfo))
-}
-
-func (p *Protocol) saveLocalChunkInfoMap(m map[string]LocalChunkInfo) error {
-	value, err := json.Marshal(m)
-	if err != nil {
-		return err
-	}
-
-	return p.DB.Set([]byte(LocalChunkInfoKey), value)
 }
 
 func (p *Protocol) getChunkInfoByHash(hash []byte) (LocalChunkInfo, bool) {

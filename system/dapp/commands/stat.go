@@ -54,7 +54,7 @@ func addTotalCoinsCmdFlags(cmd *cobra.Command) {
 	cmd.Flags().Int64P("height", "t", -1, `block height, "-1" stands for current height`)
 }
 
-func totalCoins(cmd *cobra.Command, args []string) {
+func totalCoins(cmd *cobra.Command, _ []string) {
 	rpcAddr, _ := cmd.Flags().GetString("rpc_laddr")
 	symbol, _ := cmd.Flags().GetString("symbol")
 	height, _ := cmd.Flags().GetInt64("height")
@@ -210,7 +210,7 @@ func addExecBalanceCmdFlags(cmd *cobra.Command) {
 	cmd.Flags().Int64P("height", "t", -1, `block height, "-1" stands for current height`)
 }
 
-func execBalance(cmd *cobra.Command, args []string) {
+func execBalance(cmd *cobra.Command, _ []string) {
 	rpcAddr, _ := cmd.Flags().GetString("rpc_laddr")
 	symbol, _ := cmd.Flags().GetString("symbol")
 	exec, _ := cmd.Flags().GetString("exec")
@@ -352,7 +352,7 @@ func totalFeeCmd() *cobra.Command {
 	return cmd
 }
 
-func totalFee(cmd *cobra.Command, args []string) {
+func totalFee(cmd *cobra.Command, _ []string) {
 	rpcAddr, _ := cmd.Flags().GetString("rpc_laddr")
 	start, _ := cmd.Flags().GetInt64("start_height")
 	end, _ := cmd.Flags().GetInt64("end_height")

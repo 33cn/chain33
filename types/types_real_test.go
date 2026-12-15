@@ -18,8 +18,8 @@ import (
 // how to create transafer for para
 func TestCallCreateTxPara(t *testing.T) {
 	str := types.ReadFile("testdata/guodun2.toml")
-	new := strings.Replace(str, "Title=\"user.p.guodun2.\"", "Title=\"user.p.sto.\"", 1)
-	cfg := types.NewChain33Config(new)
+	cfgStr := strings.Replace(str, "Title=\"user.p.guodun2.\"", "Title=\"user.p.sto.\"", 1)
+	cfg := types.NewChain33Config(cfgStr)
 
 	req := &types.CreateTx{
 		To:          "184wj4nsgVxKyz2NhM3Yb5RK5Ap6AFRFq2",

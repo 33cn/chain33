@@ -14,7 +14,7 @@ import (
 	"github.com/33cn/chain33/wallet/bipwallet"
 )
 
-func TestBipwallet(t *testing.T) {
+func TestBipwallet(_ *testing.T) {
 	/*目前暂时支持这些币种创建地址
 
 	    TypeEther:        "ETH",

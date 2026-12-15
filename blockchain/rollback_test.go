@@ -18,8 +18,8 @@ import (
 
 func TestRollbackblock(t *testing.T) {
 	str := types.GetDefaultCfgstring()
-	new := strings.Replace(str, "Title=\"local\"", "Title=\"chain33\"", 1)
-	cfg := types.NewChain33Config(types.MergeCfg(types.ReadFile("../cmd/chain33/chain33.fork.toml"), new))
+	cfgStr := strings.Replace(str, "Title=\"local\"", "Title=\"chain33\"", 1)
+	cfg := types.NewChain33Config(types.MergeCfg(types.ReadFile("../cmd/chain33/chain33.fork.toml"), cfgStr))
 	cfg.SetDappFork("store-kvmvccmavl", "ForkKvmvccmavl", 20*10000)
 	mfg := cfg.GetModuleConfig()
 	mfg.BlockChain.RollbackBlock = 0
@@ -39,8 +39,8 @@ func TestRollbackblock(t *testing.T) {
 
 func TestNeedRollback(t *testing.T) {
 	str := types.GetDefaultCfgstring()
-	new := strings.Replace(str, "Title=\"local\"", "Title=\"chain33\"", 1)
-	cfg := types.NewChain33Config(new)
+	cfgStr := strings.Replace(str, "Title=\"local\"", "Title=\"chain33\"", 1)
+	cfg := types.NewChain33Config(cfgStr)
 	cfg.SetDappFork("store-kvmvccmavl", "ForkKvmvccmavl", 20*10000)
 	mock33 := testnode.NewWithConfig(cfg, nil)
 	chain := mock33.GetBlockChain()

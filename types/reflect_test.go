@@ -2,6 +2,10 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
+// The framework names user types Type_Action and methods Query_Method; buildFuncList
+// splits on "_", so the underscore is part of the reflection convention.
+//revive:disable:var-naming
+
 package types
 
 import (
@@ -16,7 +20,7 @@ type T struct {
 	b *int
 }
 
-func (t *T) Query_Add(in *ReqNil) (Message, error) {
+func (t *T) Query_Add(_ *ReqNil) (Message, error) {
 	result := t.a + *t.b
 	return &Int64{Data: int64(result)}, nil
 }

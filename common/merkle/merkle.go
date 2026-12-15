@@ -233,7 +233,9 @@ func Computation(leaves [][]byte, flage int, branchpos uint32) (roothash []byte,
 		}
 	}
 
-	for level = 0; 0 == (count & (1 << level)); level++ {
+	level = 0
+	for 0 == (count & (1 << level)) {
+		level++
 	}
 	h = inner[level]
 	matchh = matchlevel == level

@@ -36,7 +36,7 @@ func (t testConn) ID() string {
 }
 
 // NewStream constructs a new Stream over this conn.
-func (t testConn) NewStream(ctx context.Context) (network.Stream, error) { return nil, nil }
+func (t testConn) NewStream(_ context.Context) (network.Stream, error) { return nil, nil }
 
 // GetStreams returns all open streams over this conn.
 func (t testConn) GetStreams() []network.Stream { return nil }

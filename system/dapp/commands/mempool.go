@@ -44,7 +44,7 @@ func addGetMempoolFlags(cmd *cobra.Command) {
 	cmd.Flags().BoolP("all", "a", false, "show all tx in mempool")
 }
 
-func listMempoolTxs(cmd *cobra.Command, args []string) {
+func listMempoolTxs(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	isAll, _ := cmd.Flags().GetBool("all")
 	params := &ctypes.ReqGetMempool{
@@ -75,7 +75,7 @@ func GetLastMempoolCmd() *cobra.Command {
 	return cmd
 }
 
-func lastMempoolTxs(cmd *cobra.Command, args []string) {
+func lastMempoolTxs(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	var res rpctypes.ReplyTxList
 	ctx := jsonclient.NewRPCCtx(rpcLaddr, "Chain33.GetLastMemPool", nil, &res)
@@ -102,7 +102,7 @@ func GetProperFeeCmd() *cobra.Command {
 	return cmd
 }
 
-func properFee(cmd *cobra.Command, args []string) {
+func properFee(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	var res rpctypes.ReplyProperFee
 	ctx := jsonclient.NewRPCCtx(rpcLaddr, "Chain33.GetProperFee", nil, &res)

@@ -2,6 +2,10 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
+// Exec_/ExecLocal_/ExecDelLocal_/Query_ methods are dispatched by reflection
+// (types.ListMethod / InitFuncList), so the underscore is the framework convention.
+//revive:disable:var-naming
+
 package executor
 
 import (

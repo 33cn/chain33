@@ -1,3 +1,4 @@
+// Package mempool defines the mempool interfaces.
 package mempool
 
 //交易打包排序相关的模块
