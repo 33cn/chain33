@@ -6,6 +6,7 @@ package client
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"testing"
 
@@ -348,6 +349,46 @@ func TestChannelClient_GetTotalCoins(t *testing.T) {
 	//data, err = client.GetTotalCoins(token)
 	//assert.NotNil(t, data)
 	//assert.Nil(t, err)
+}
+
+type largeFeeDriver struct{ crypto.Crypto }
+
+func (largeFeeDriver) SignatureSize() int { return 7740 }
+func (largeFeeDriver) PubkeySize() int    { return 32 }
+
+func TestCreateNoBalanceTxsPaySignID(t *testing.T) {
+	const id = 3997
+	crypto.Register("rpcLargeFee", largeFeeDriver{}, crypto.WithRegOptionTypeID(id))
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	rate := cfg.GetMinTxFeeRate()
+	api := new(mocks.QueueProtocolAPI)
+	api.On("GetConfig", mock.Anything).Return(cfg)
+	api.On("GetProperFee", mock.Anything).Return(&types.ReplyProperFee{ProperFee: rate}, nil)
+	client := &ChannelClient{QueueProtocolAPI: api}
+	member := &types.Transaction{Execer: []byte("coins"), Signature: &types.Signature{Ty: id}}
+	for _, tc := range []struct {
+		request  string
+		segments int64
+	}{
+		{`{}`, 9},
+		{`{"paySignID":0}`, 9},
+		{`{"paySignID":3997}`, 16},
+	} {
+		t.Run(tc.request, func(t *testing.T) {
+			var req types.NoBalanceTxs
+			require.NoError(t, json.Unmarshal([]byte(tc.request), &req))
+			req.TxHexs = []string{hex.EncodeToString(types.Encode(member))}
+			tx, err := client.CreateNoBalanceTxs(&req)
+			require.NoError(t, err)
+			group, err := tx.GetTxGroup()
+			require.NoError(t, err)
+			require.Equal(t, tc.segments*rate, group.Txs[0].Fee)
+			require.Equal(t, int32(id), group.Txs[1].GetSignature().GetTy())
+			if tc.segments == 9 {
+				require.Nil(t, group.Txs[0].Signature)
+			}
+		})
+	}
 }
 
 func TestChannelClient_CreateNoBalanceTransaction(t *testing.T) {

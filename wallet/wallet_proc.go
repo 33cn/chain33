@@ -146,10 +146,8 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 		if int(index) > len(group.GetTxs()) {
 			return "", types.ErrIndex
 		}
-		// Signing the whole group (index <= 0) or the head member (index == 1) is the
-		// point where Txs[0].Fee is still changeable: rebuilding the group after the
-		// head was signed would invalidate that signature.
-		if index <= 1 {
+		// 仅整组签名时可调整组费和过期时间。单签组头也不能改变其他成员已签的 Header。
+		if index <= 0 {
 			proper, err := wallet.api.GetProperFee(nil)
 			if err != nil {
 				return "", err
@@ -157,16 +155,9 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 			//设置过期需要重构
 			group.SetExpire(cfg, 0, time.Duration(expire))
 			group.RebuiltGroup()
-			// 交易组的总费落在第一笔，且第一笔的 Fee 也参与签名。各成员可能使用不同
-			// 的 SignID：签整组时都用本次 signID，只签 head 时 head 用本次 signID，
-			// 其他成员保留自己的签名/签名类型提示，逐笔用 GetRealFee 估算后写回
-			// Txs[0].Fee，再重建 Header/Next 后签名。
-			if index <= 0 {
-				for _, member := range group.Txs {
-					member.Signature = &types.Signature{Ty: signID}
-				}
-			} else {
-				group.Txs[0].Signature = &types.Signature{Ty: signID}
+			// 整组使用本次 signID 估费，组费写回第一笔后再重建 Header。
+			for _, member := range group.Txs {
+				member.Signature = &types.Signature{Ty: signID}
 			}
 			total, err := group.GetRealFee(proper.ProperFee)
 			if err != nil {

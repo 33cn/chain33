@@ -296,20 +296,18 @@ func TestProcSignRawTxChargesForEveryGroupMember(t *testing.T) {
 	require.NoError(t, signedGroup.Check(cfg, 0, properFee, 0))
 }
 
-func TestProcSignRawTxChargesGroupWhenSigningHeadAtIndexOne(t *testing.T) {
-	registerFeeTestDriver()
-
+func TestProcSignRawTxSigningHeadPreservesSignedMember(t *testing.T) {
 	const properFee = 100000
 	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
 	qm := &qmocks.Client{}
 	qm.On("GetConfig").Return(cfg)
 	api := &mocks.QueueProtocolAPI{}
-	api.On("GetProperFee", mock.Anything).Return(&types.ReplyProperFee{ProperFee: properFee}, nil)
+	api.On("GetProperFee", mock.Anything).Return(&types.ReplyProperFee{ProperFee: 2 * properFee}, nil)
 
 	wallet := &Wallet{
 		client:     qm,
 		api:        api,
-		SignType:   feeTestCryptoID,
+		SignType:   types.SECP256K1,
 		lastHeader: &types.Header{},
 	}
 	cr, err := crypto.Load(types.GetSignName("", wallet.SignType), 0)
@@ -323,15 +321,21 @@ func TestProcSignRawTxChargesGroupWhenSigningHeadAtIndexOne(t *testing.T) {
 	}
 	group, err := types.CreateTxGroup(members, properFee)
 	require.NoError(t, err)
-	head := group.Tx()
-	unsigned := &types.ReqSignRawTx{
-		TxHex:   hex.EncodeToString(types.Encode(head)),
+	memberKey, err := cr.GenKey()
+	require.NoError(t, err)
+	memberHex, err := wallet.ProcSignRawTx(&types.ReqSignRawTx{
+		TxHex:   hex.EncodeToString(types.Encode(group.Tx())),
+		Privkey: hex.EncodeToString(memberKey.Bytes()),
+		Expire:  "0",
+		Index:   2,
+	})
+	require.NoError(t, err)
+	signedHex, err := wallet.ProcSignRawTx(&types.ReqSignRawTx{
+		TxHex:   memberHex,
 		Privkey: hex.EncodeToString(key.Bytes()),
 		Expire:  "120s",
 		Index:   1,
-	}
-
-	signedHex, err := wallet.ProcSignRawTx(unsigned)
+	})
 	require.NoError(t, err)
 
 	raw, err := common.FromHex(signedHex)
@@ -341,17 +345,11 @@ func TestProcSignRawTxChargesGroupWhenSigningHeadAtIndexOne(t *testing.T) {
 	signedGroup, err := signedHead.GetTxGroup()
 	require.NoError(t, err)
 	require.Len(t, signedGroup.Txs, 2)
-	require.Len(t, signedGroup.Txs[0].GetSignature().GetSignature(), feeTestSigSize)
-	require.Nil(t, signedGroup.Txs[1].GetSignature())
-
-	var totalRequired int64
-	for _, member := range signedGroup.Txs {
-		required, err := member.GetRealFee(properFee)
-		require.NoError(t, err)
-		totalRequired += required
-	}
-	require.GreaterOrEqual(t, signedGroup.Txs[0].GetFee(), totalRequired,
-		"signing the group head must charge for every member")
+	require.Equal(t, group.Txs[0].Fee, signedGroup.Txs[0].Fee)
+	require.Equal(t, group.Txs[0].Expire, signedGroup.Txs[0].Expire)
+	require.Equal(t, group.Txs[1].Header, signedGroup.Txs[1].Header)
+	require.Equal(t, memberKey.PubKey().Bytes(), signedGroup.Txs[1].Signature.Pubkey)
+	require.True(t, signedGroup.CheckSign(0))
 	require.NoError(t, signedGroup.Check(cfg, 0, properFee, 0))
 }
 

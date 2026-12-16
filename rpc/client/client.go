@@ -244,6 +244,9 @@ func (c *ChannelClient) CreateNoBalanceTxs(in *types.NoBalanceTxs) (*types.Trans
 	}
 	//交易组只需要设置单笔交易超时
 	txNone.SetExpire(cfg, time.Duration(expire))
+	if in.PaySignID != 0 {
+		txNone.Signature = &types.Signature{Ty: in.PaySignID}
+	}
 	isParaTx := false
 	transactions := []*types.Transaction{txNone}
 	for _, txhex := range in.TxHexs {
