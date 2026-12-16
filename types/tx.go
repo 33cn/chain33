@@ -36,7 +36,9 @@ var (
 // MaxVersion is the highest transaction version accepted by consensus.
 const MaxVersion int32 = 0
 
-func checkTxVersion(version int32) error {
+// checkTxVersion enforces the version range. height is reserved for a future fork rule.
+func checkTxVersion(version int32, height int64) error {
+	_ = height
 	if version < 0 || version > MaxVersion {
 		return ErrVersion
 	}
@@ -363,7 +365,7 @@ func (tx *TransactionCache) Tx() *Transaction {
 func (tx *TransactionCache) Check(cfg *Chain33Config, height, minfee, maxFee int64) error {
 	if !tx.checked {
 		tx.checked = true
-		if err := checkTxVersion(tx.Transaction.Version); err != nil {
+		if err := checkTxVersion(tx.Transaction.Version, height); err != nil {
 			tx.checkok = err
 			return err
 		}
@@ -523,7 +525,7 @@ func (tx *Transaction) Check(cfg *Chain33Config, height, minfee, maxFee int64) e
 // header time so that the envelope rule reads consensus data instead of the verifier's own
 // clock; other callers pass zero and keep the local-clock behaviour.
 func (tx *Transaction) CheckAtBlockTime(cfg *Chain33Config, height, minfee, maxFee, blockTime int64) error {
-	if err := checkTxVersion(tx.Version); err != nil {
+	if err := checkTxVersion(tx.Version, height); err != nil {
 		return err
 	}
 	group, err := tx.GetTxGroup()
@@ -538,7 +540,7 @@ func (tx *Transaction) CheckAtBlockTime(cfg *Chain33Config, height, minfee, maxF
 
 func (tx *Transaction) check(cfg *Chain33Config, height, minfee, maxFee, blockTime int64) error {
 	// 版本是共识规则, 与手续费无关, 必须在 minfee 提前返回之前检查, 也要覆盖交易组成员。
-	if err := checkTxVersion(tx.Version); err != nil {
+	if err := checkTxVersion(tx.Version, height); err != nil {
 		return err
 	}
 	// chainID 校验与手续费无关, 必须位于 minfee 提前返回之前。

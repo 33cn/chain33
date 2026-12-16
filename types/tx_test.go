@@ -717,6 +717,14 @@ func TestTxVersionRule(t *testing.T) {
 	}
 }
 
+func TestTxVersionRuleAtHeight(t *testing.T) {
+	for _, height := range []int64{0, 1, 1000000} {
+		require.NoError(t, checkTxVersion(MaxVersion, height))
+		require.ErrorIs(t, checkTxVersion(MaxVersion+1, height), ErrVersion)
+		require.ErrorIs(t, checkTxVersion(-1, height), ErrVersion)
+	}
+}
+
 func TestTxGroupVersionRule(t *testing.T) {
 	cfg := NewChain33Config(GetDefaultCfgstring())
 	newGroup := func(secondVersion int32) (*Transactions, *Transaction) {
