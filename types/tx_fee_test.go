@@ -9,6 +9,7 @@ import (
 	"github.com/33cn/chain33/common"
 	"github.com/33cn/chain33/common/crypto"
 	_ "github.com/33cn/chain33/system/address"
+	_ "github.com/33cn/chain33/system/crypto/btcscript"
 	_ "github.com/33cn/chain33/system/crypto/init"
 	"github.com/33cn/chain33/types"
 	"github.com/stretchr/testify/require"
@@ -201,14 +202,32 @@ func TestGetRealFeeMatchesSignedTransactionWithSignatureTypeHint(t *testing.T) {
 
 func TestGetRealFeeWithPrefilledPubkey(t *testing.T) {
 	registerBigSigDriver()
-	tx := &types.Transaction{Signature: &types.Signature{
-		Ty: testBigSigCryptoID, Pubkey: make([]byte, testBigPubSize),
-	}}
-	// Leave less than one public key's worth of space before the next fee bucket.
-	tx.Payload = make([]byte, 170)
-	fee, err := tx.GetRealFee(100000)
-	require.NoError(t, err)
-	require.Equal(t, int64(800000), fee)
+	const minFee = 100000
+	for _, tc := range []struct {
+		name    string
+		payload int
+		pubkey  int
+		wantFee int64
+	}{
+		// 170 bytes of payload leaves less than one public key's worth of space before
+		// the next fee bucket.
+		{"exact", 170, testBigPubSize, 8 * minFee},
+		// A prefilled key longer than reported must count in full, not be shrunk.
+		{"longer", 180, testBigPubSize + 8, 9 * minFee},
+		// A shorter or absent key must still be charged the reported length.
+		{"shorter", 190, testBigPubSize - 22, 9 * minFee},
+		{"absent", 190, 0, 9 * minFee},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tx := &types.Transaction{Signature: &types.Signature{
+				Ty: testBigSigCryptoID, Pubkey: make([]byte, tc.pubkey),
+			}}
+			tx.Payload = make([]byte, tc.payload)
+			fee, err := tx.GetRealFee(minFee)
+			require.NoError(t, err)
+			require.Equal(t, tc.wantFee, fee)
+		})
+	}
 }
 
 func TestGetRealFeeKeepsLegacyBehaviourForUnsizedDriver(t *testing.T) {
@@ -227,6 +246,44 @@ func TestGetRealFeeKeepsLegacyBehaviourForUnsizedDriver(t *testing.T) {
 	got, err := hint.GetRealFee(minFee)
 	require.NoError(t, err)
 	require.Equal(t, want, got)
+}
+
+func TestGetRealFeeKeepsLegacyAllowanceForZeroSizeReporter(t *testing.T) {
+	const minFee = 100000
+	payload := bytes.Repeat([]byte("b"), 700)
+	unsigned := &types.Transaction{Execer: []byte("coins"), Payload: payload}
+	want, err := unsigned.GetRealFee(minFee)
+	require.NoError(t, err)
+
+	signID := types.EncodeSignID(int32(types.GetSignType("", "btcscript")), 2)
+	sigLen, pubLen, ok := types.SignSizeHint("", signID)
+	require.False(t, ok, "btcscript cannot report a fixed signature size")
+	require.Zero(t, sigLen)
+	require.Zero(t, pubLen)
+
+	hinted := &types.Transaction{
+		Execer:    []byte("coins"),
+		Payload:   payload,
+		Signature: &types.Signature{Ty: signID},
+	}
+	got, err := hinted.GetRealFee(minFee)
+	require.NoError(t, err)
+	require.Equal(t, want, got)
+}
+
+func TestSignSizeHintCoversBuiltInDriverOutput(t *testing.T) {
+	for _, name := range []string{"secp256k1", "secp256k1eth", "ed25519", "sm2", "secp256r1"} {
+		signID := types.EncodeSignID(int32(types.GetSignType("", name)), 2)
+		sigLen, pubLen, ok := types.SignSizeHint("", signID)
+		require.True(t, ok, name)
+
+		cr, err := crypto.Load(name, -1)
+		require.NoError(t, err, name)
+		priv, err := cr.GenKey()
+		require.NoError(t, err, name)
+		require.LessOrEqual(t, len(priv.Sign([]byte("fee size check")).Bytes()), sigLen, name)
+		require.LessOrEqual(t, len(priv.PubKey().Bytes()), pubLen, name)
+	}
 }
 
 func TestGetRealFeeCountsFinalFeeAcrossBucketBoundary(t *testing.T) {
@@ -337,13 +394,12 @@ func TestTransactionsGetRealFeeUsesEachMemberSignatureType(t *testing.T) {
 }
 
 func TestGetRealFeeRejectsOversizedReportedSignature(t *testing.T) {
-	const hugeCryptoID = 4004
-	crypto.Register("testHugeSig", hugeSigCrypto{}, crypto.WithRegOptionTypeID(hugeCryptoID))
+	registerHugeSigDriver()
 
 	tx := &types.Transaction{
 		Execer:    []byte("coins"),
 		Payload:   []byte("payload"),
-		Signature: &types.Signature{Ty: types.EncodeSignID(hugeCryptoID, 2)},
+		Signature: &types.Signature{Ty: types.EncodeSignID(testHugeSigCryptoID, 2)},
 	}
 	var err error
 	// Check extreme sizes before adding the two reported lengths.
@@ -351,6 +407,16 @@ func TestGetRealFeeRejectsOversizedReportedSignature(t *testing.T) {
 		_, err = tx.GetRealFee(100000)
 	})
 	require.ErrorIs(t, err, types.ErrTxMsgSizeTooBig)
+}
+
+const testHugeSigCryptoID = 4004
+
+var registerHugeSigOnce sync.Once
+
+func registerHugeSigDriver() {
+	registerHugeSigOnce.Do(func() {
+		crypto.Register("testHugeSig", hugeSigCrypto{}, crypto.WithRegOptionTypeID(testHugeSigCryptoID))
+	})
 }
 
 type hugeSigCrypto struct{ bigSigCrypto }
