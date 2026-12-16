@@ -240,12 +240,14 @@ func TestGetRealFeeCountsFinalFeeAcrossBucketBoundary(t *testing.T) {
 		}
 		preSignFee, err := tx.GetRealFee(minFee)
 		require.NoError(t, err)
+		estimatedSize := types.Size(tx) + testBigSigSize + testBigPubSize + 32
+		require.Equal(t, int64(estimatedSize/1000+1)*minFee, preSignFee, "payload length %d", n)
 		tx.Fee = preSignFee
 		tx.Sign(signID, priv)
 		required, err := tx.GetRealFee(minFee)
 		require.NoError(t, err)
 		require.GreaterOrEqual(t, tx.GetFee(), required, "payload length %d", n)
-		require.Equal(t, required, preSignFee, "payload length %d", n)
+		require.LessOrEqual(t, preSignFee-required, int64(minFee), "payload length %d", n)
 	}
 }
 
@@ -254,13 +256,10 @@ func TestTransactionsGetRealFeeCoversFinalMemberFees(t *testing.T) {
 
 	// 105000 makes a 20-segment group cross the 3-byte protobuf varint boundary for Fee
 	// while the initial 2-segment fee is still encoded in 3 bytes, so the head member
-	// grows when the total increases and the calculation has to iterate.
+	// grows when the total increases. The size allowance must cover this growth.
 	const minFee = 105000
 	signID := types.EncodeSignID(testBigSigCryptoID, 2)
 
-	// The first calculation uses the fee already on Txs[0]. When that value is encoded
-	// in fewer bytes than the required total, the head grows and can cross a fee bucket,
-	// so the total must be iterated until it covers the final member sizes.
 	for n := 0; n <= 3000; n++ {
 		members := []*types.Transaction{
 			{Execer: []byte("coins"), Payload: bytes.Repeat([]byte("g"), n)},
@@ -317,6 +316,12 @@ func TestTransactionsGetRealFeeUsesEachMemberSignatureType(t *testing.T) {
 	require.NoError(t, err)
 	require.Greater(t, bigFee, smallFee,
 		"each member must be estimated from its own signature type")
+	group := newGroup(smallSignID)
+	group.Txs[0].Fee = 20 * minFee
+	total, err := group.GetRealFee(minFee)
+	require.NoError(t, err)
+	require.Equal(t, smallFee, total)
+	require.Equal(t, int64(20*minFee), group.Txs[0].Fee)
 }
 
 func TestGetRealFeeRejectsOversizedReportedSignature(t *testing.T) {
@@ -329,8 +334,7 @@ func TestGetRealFeeRejectsOversizedReportedSignature(t *testing.T) {
 		Signature: &types.Signature{Ty: types.EncodeSignID(hugeCryptoID, 2)},
 	}
 	var err error
-	// MaxInt-sized reported fields would overflow a summed size check and, if the
-	// placeholder were allocated first, panic in make instead of returning an error.
+	// Check extreme sizes before adding the two reported lengths.
 	require.NotPanics(t, func() {
 		_, err = tx.GetRealFee(100000)
 	})

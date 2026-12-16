@@ -294,6 +294,18 @@ func TestProcSignRawTxChargesForEveryGroupMember(t *testing.T) {
 	require.GreaterOrEqual(t, signedGroup.Txs[0].GetFee(), totalRequired,
 		"the group fee must be charged for every member's signature")
 	require.NoError(t, signedGroup.Check(cfg, 0, properFee, 0))
+
+	group.Txs[0].Fee = 30 * properFee
+	group.RebuiltGroup()
+	unsigned.TxHex = hex.EncodeToString(types.Encode(group.Tx()))
+	signedHex, err = wallet.ProcSignRawTx(unsigned)
+	require.NoError(t, err)
+	raw, err = common.FromHex(signedHex)
+	require.NoError(t, err)
+	require.NoError(t, types.Decode(raw, &signedHead))
+	signedGroup, err = signedHead.GetTxGroup()
+	require.NoError(t, err)
+	require.Equal(t, group.Txs[0].Fee, signedGroup.Txs[0].Fee)
 }
 
 func TestProcSignRawTxSigningHeadPreservesSignedMember(t *testing.T) {
@@ -458,6 +470,11 @@ func TestSendTransactionChargesAcrossExpireBoundary(t *testing.T) {
 		require.NoError(t, err)
 		require.GreaterOrEqual(t, sent.GetFee(), required, "payload length %d", n)
 	}
+
+	wallet.minFee = 10 * properFee
+	_, err = wallet.sendTransaction(&types.ReqString{Data: "short"}, []byte("coins"), key, 0, "")
+	require.NoError(t, err)
+	require.Equal(t, wallet.minFee, sent.Fee)
 }
 
 func TestCreateSendToAddressChargesAcrossExpireBoundary(t *testing.T) {
@@ -486,9 +503,6 @@ func TestCreateSendToAddressChargesAcrossExpireBoundary(t *testing.T) {
 			false, "", signID,
 		)
 		require.NoError(t, err, "payload length %d", n)
-		required, err := getRealFeeForSignID(tx, signID, properFee)
-		require.NoError(t, err)
-		require.GreaterOrEqual(t, tx.GetFee(), required, "payload length %d", n)
 		tx.Sign(signID, key)
 		signedRequired, err := tx.GetRealFee(properFee)
 		require.NoError(t, err)

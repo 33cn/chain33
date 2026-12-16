@@ -163,7 +163,7 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 			if err != nil {
 				return "", err
 			}
-			group.Txs[0].Fee = total
+			group.Txs[0].Fee = max(group.Txs[0].Fee, total)
 			group.RebuiltGroup()
 		}
 	}

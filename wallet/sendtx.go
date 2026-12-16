@@ -130,7 +130,7 @@ func (wallet *Wallet) sendTransaction(payload types.Message, execer []byte, priv
 	if err != nil {
 		return nil, err
 	}
-	tx.Fee = fee
+	tx.Fee = max(tx.Fee, fee)
 	tx.Sign(signID, priv)
 	reply, err := wallet.sendTx(tx)
 	if err != nil {
@@ -278,7 +278,7 @@ func (wallet *Wallet) createSendToAddress(addrto string, amount int64, note stri
 	if err != nil {
 		return nil, err
 	}
-	tx.Fee = fee
+	tx.Fee = max(tx.Fee, fee)
 
 	return tx, nil
 }
