@@ -802,6 +802,22 @@ func (e *executor) execTx(_ *Executor, tx *types.Transaction, index int) (*types
 	if isProxyExec {
 		proxyExecBookkeeping(proxyCarrierTx)
 	}
+	// A kept transaction whose execution failed never runs ExecLocalSameTime, so the EVM
+	// nonce it consumes stays put for the rest of the block and every following Expire
+	// variant of the same embedded Ethereum transaction passes the pre-fee gate and pays
+	// another fee. Advance the in-block LocalDB here (ForkEthSignEnvelopeV3) so the next
+	// variant is rejected before the fee. Persistence is not handled here: the EVM
+	// executor's own ExecLocal emits the advance for a failed eth-signed transaction in the
+	// later block-level pass, together with its rollback record. A successful transaction
+	// already bumped through ExecLocalSameTime, and a proxy carrier keeps its own
+	// bookkeeping; neither reaches here.
+	if err != nil && !isProxyExec {
+		if kv, ok := e.ethNonceBumpKV(tx); ok {
+			if setErr := e.localDB.Set(kv.Key, kv.Value); setErr != nil {
+				elog.Error("execTx.ethNonceBump", "txhash", common.ToHex(tx.Hash()), "err", setErr)
+			}
+		}
+	}
 	return feelog, nil
 }
 
@@ -869,6 +885,61 @@ func compareEthNonce(nonceV []byte, getErr error, txNonce int64) error {
 		return errEthNonceTooHigh
 	}
 	return nil
+}
+
+// ethNonceBumpKV builds the LocalDB entry that advances the signer's EVM nonce by one for an
+// eth-signed envelope transaction that failed execution but stays in the block. The pre-fee
+// gate lets only the exact stored nonce through, so the advance it was missing is "stored + 1";
+// the stored record stays authoritative. It returns false for a transaction outside the fork's
+// scope, a proxy carrier (which has its own bookkeeping), or one that does not carry the stored
+// nonce.
+func (e *executor) ethNonceBumpKV(tx *types.Transaction) (*types.KeyValue, bool) {
+	if e.localDB == nil || tx == nil {
+		return nil, false
+	}
+	// A proxy carrier's nonce belongs to the inner transaction and is advanced by the proxy
+	// bookkeeping, not here.
+	if e.checkProxyExecTx(tx) {
+		return nil, false
+	}
+	if _, ok := types.EthSignedTxEnvelope(tx); !ok {
+		return nil, false
+	}
+	// A para transaction stored on the main chain is not executed by the EVM driver here.
+	if types.IsForward2MainChainTx(e.cfg, tx) {
+		return nil, false
+	}
+	// Pair the bump with the gate: without all of these the gate never runs, and advancing
+	// the nonce on its own would skip a value the signer still needs.
+	if !e.cfg.IsFork(e.height, types.ForkEthSignEnvelope) ||
+		!e.cfg.IsFork(e.height, types.ForkEthSignEnvelopeV2) ||
+		!e.cfg.IsFork(e.height, types.ForkEthSignEnvelopeV3) {
+		return nil, false
+	}
+	if !e.cfg.IsDappFork(e.height, "evm", "ForkEvmExecNonceV2") {
+		return nil, false
+	}
+	key := secp256k1eth.CaculCoinsEvmAccountKey(tx.From())
+	evmNonce := int64(0)
+	nonceV, err := e.localDB.Get(key)
+	if err == nil {
+		rec := &types.EvmAccountNonce{}
+		_ = types.Decode(nonceV, rec)
+		evmNonce = rec.GetNonce()
+	} else if err != types.ErrNotFound {
+		// A missing record counts as nonce zero for the gate; any other read error means the
+		// stored value cannot be established, so leave it alone.
+		return nil, false
+	}
+	// The stored nonce is authoritative: only the transaction the gate accepted, whose nonce
+	// equals the record, may advance it.
+	if tx.GetNonce() != evmNonce {
+		return nil, false
+	}
+	return &types.KeyValue{
+		Key:   key,
+		Value: types.Encode(&types.EvmAccountNonce{Addr: tx.From(), Nonce: evmNonce + 1}),
+	}, true
 }
 
 func (e *executor) isExecLocalSameTime(tx *types.Transaction, index int) bool {

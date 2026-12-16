@@ -44,6 +44,16 @@ const ForkEthSignEnvelope = "ForkEthSignEnvelope"
 // 关闭(缺省 MaxHeight 或配置为 -1)时保持旧行为, 历史区块按旧规则重放。
 const ForkEthSignEnvelopeV2 = "ForkEthSignEnvelopeV2"
 
+// ForkEthSignEnvelopeV3 补齐 ForkEthSignEnvelopeV2 对执行失败交易的遗漏, 配置在 [fork.system] 节。
+// V2 的扣费前 nonce 校验只挡住了执行成功的交易: 执行失败的交易在 ExecLocal 运行前就返回,
+// 区块执行期间存储的 EVM nonce 不会前进, 同一笔 eth 交易改写 Expire 造出的后续变体仍能
+// 通过校验、被留在区块里并再次扣费。启用后, 被保留但执行失败的 eth 签名信封交易会推进
+// 存储的 EVM nonce, 后续变体在扣费前被拒绝。需同时开启 ForkEthSignEnvelope 与 V2。
+// 关闭(缺省 MaxHeight 或配置为 -1)时保持旧行为, 历史区块按旧规则重放。
+// 注意: 必须配置为未来高度。对已包含"同一区块内重复出现同一嵌入 eth 交易变体"的历史
+// 高度生效时, 重放会在扣费前的 gate 处得到与该块执行时不同的结论, 验证节点会拒绝该块。
+const ForkEthSignEnvelopeV3 = "ForkEthSignEnvelopeV3"
+
 // Forks fork分叉结构体
 type Forks struct {
 	forks map[string]int64
@@ -185,6 +195,8 @@ func (f *Forks) RegisterSystemFork() {
 	f.SetFork(ForkEthSignEnvelope, MaxHeight)
 	// eth 信封的收尾修复, 同上默认关闭。
 	f.SetFork(ForkEthSignEnvelopeV2, MaxHeight)
+	// eth 信封执行失败交易的 nonce 收尾修复, 同上默认关闭。
+	f.SetFork(ForkEthSignEnvelopeV3, MaxHeight)
 	// 创世动作只允许在高度 0 执行。历史链上只有执行器自身漏写 height 校验时才可能
 	// 在高度 != 0 成功执行创世动作(属于缺陷), 因此该分叉默认按 0 生效;
 	// 若某条链确认历史区块中存在此类交易, 需在 [fork.system] 中显式配置为 -1 或未来高度。

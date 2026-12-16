@@ -1,5 +1,20 @@
 changelog
 
+## [1.75.12](https://github.com/33cn/chain33/compare/v1.75.11...v1.75.12) (2026-12-16)
+
+
+### Bug Fixes
+
+* **executor:** advance the evm nonce of a kept eth transaction that failed to execute ([#1437](https://github.com/33cn/chain33/issues/1437)) ([e9454c3](https://github.com/33cn/chain33/commit/e9454c3da22c154304ddcc4973dacf4d82c95aab))
+
+## [1.75.11](https://github.com/33cn/chain33/compare/v1.75.10...v1.75.11) (2026-12-16)
+
+
+### Bug Fixes
+
+* **util,mempool:** verify on misaligned mempool replies and rollback re-entry ([221cd45](https://github.com/33cn/chain33/commit/221cd4513168d6c80300c412afe9439e410803b4))
+* **util:** only skip signature checks for the identical pooled transaction ([fca5f76](https://github.com/33cn/chain33/commit/fca5f7671d32175a7b097734456cd0815343fee8))
+
 ## [1.75.10](https://github.com/33cn/chain33/compare/v1.75.9...v1.75.10) (2026-12-16)
 
 
