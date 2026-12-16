@@ -521,6 +521,11 @@ func (tx *Transaction) Check(cfg *Chain33Config, height, minfee, maxFee int64) e
 	return tx.CheckAtBlockTime(cfg, height, minfee, maxFee, 0)
 }
 
+// CheckVersion enforces the consensus transaction version range at height.
+func (tx *Transaction) CheckVersion(height int64) error {
+	return checkTxVersion(tx.Version, height)
+}
+
 // CheckAtBlockTime is Check with the block time made explicit. Block execution passes the
 // header time so that the envelope rule reads consensus data instead of the verifier's own
 // clock; other callers pass zero and keep the local-clock behaviour.

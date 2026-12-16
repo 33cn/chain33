@@ -511,6 +511,11 @@ func TestEthHandler_SendRawTransaction(t *testing.T) {
 			}
 			if tc.envelope {
 				require.Error(t, mutated.Check(ethCli.cfg, 0, 0, 0))
+				if tc.name == "version" || tc.name == "negativeVersion" {
+					// Pin the envelope rule's own version guard independently of the general
+					// version check in Transaction.Check, which would otherwise reject first.
+					require.ErrorIs(t, mutated.CheckEthSignEnvelopeAtBlockTime(ethCli.cfg, 0, 0), ctypes.ErrSign)
+				}
 			}
 		})
 	}
