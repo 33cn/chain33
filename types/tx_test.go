@@ -617,8 +617,9 @@ func TestCloneTx(t *testing.T) {
 }
 
 func TestClone(t *testing.T) {
-	tx := &Transaction{Execer: []byte("coins"), Fee: 100}
+	tx := &Transaction{Execer: []byte("coins"), Fee: 100, Version: 1}
 	clone := tx.Clone()
+	assert.Equal(t, tx.Version, clone.Version)
 	assert.Equal(t, "coins", string(clone.Execer))
 	assert.NotNil(t, clone)
 
@@ -659,10 +660,22 @@ func TestTransactionJSON(t *testing.T) {
 	assert.Contains(t, jsonStr, `"version": 1`)
 }
 
+func TestTxVersionEncoding(t *testing.T) {
+	tx := &Transaction{Version: 0}
+	assert.Empty(t, Encode(tx))
+	tx.Version = 1
+	encoded := Encode(tx)
+	assert.Equal(t, []byte{0x60, 0x01}, encoded) // field 12, varint 1
+	var decoded Transaction
+	assert.NoError(t, Decode(encoded, &decoded))
+	assert.Equal(t, tx.Version, decoded.Version)
+}
+
 func TestTxVersionAffectsHash(t *testing.T) {
 	tx0 := &Transaction{Execer: []byte("coins"), Payload: []byte("test"), Version: 0}
 	tx1 := &Transaction{Execer: []byte("coins"), Payload: []byte("test"), Version: 1}
 	assert.NotEqual(t, tx0.Hash(), tx1.Hash())
+	assert.NotEqual(t, tx0.FullHash(), tx1.FullHash())
 }
 
 func TestTxVersionIsSigned(t *testing.T) {
