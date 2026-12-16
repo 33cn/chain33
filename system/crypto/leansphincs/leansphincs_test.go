@@ -230,15 +230,21 @@ func TestTxSignMessage(t *testing.T) {
 	}
 }
 
-// TestCheckAddressType checks the driver only accepts the pq-v2 address format.
-func TestCheckAddressType(t *testing.T) {
-	var checker crypto.SignAddressTypeChecker = leansphincs.Driver{}
-	if !checker.CheckAddressType(pq.AddressID) {
-		t.Fatalf("pq address ID %d rejected", pq.AddressID)
+// TestValidSignTy checks the driver only accepts the canonical CIP-002 signature type.
+func TestValidSignTy(t *testing.T) {
+	var binder crypto.SignTyBinder = leansphincs.Driver{}
+	canonical := int32(pq.AddressID<<12) | leansphincs.ID
+	if !binder.ValidSignTy(canonical) {
+		t.Fatalf("canonical type %d rejected", canonical)
 	}
 	for _, id := range []int32{0, 1, 2, 3, 4, 6, 7} {
-		if checker.CheckAddressType(id) {
+		if binder.ValidSignTy(int32(id<<12) | leansphincs.ID) {
 			t.Fatalf("address ID %d accepted for leanSPHINCS", id)
+		}
+	}
+	for _, id := range []int32{0, 1, 2, 260} {
+		if binder.ValidSignTy(int32(pq.AddressID<<12) | id) {
+			t.Fatalf("crypto type %d accepted for leanSPHINCS", id)
 		}
 	}
 }

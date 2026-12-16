@@ -261,7 +261,23 @@ func (mem *Mempool) removeTxs(hashes [][]byte) {
 func (mem *Mempool) PushTx(tx *types.Transaction) error {
 	mem.proxyMtx.Lock()
 	defer mem.proxyMtx.Unlock()
-	err := mem.cache.Push(tx)
+	// PushTx is also reached by block rollback, which bypasses the EventTx ingress
+	// checks. Keep the "in the pool means checked" invariant here.
+	if err := types.CheckSignAddress(tx.GetSignature()); err != nil {
+		return err
+	}
+	group, err := tx.GetTxGroup()
+	if err != nil {
+		return err
+	}
+	if group != nil {
+		for _, member := range group.GetTxs() {
+			if err := types.CheckSignAddress(member.GetSignature()); err != nil {
+				return err
+			}
+		}
+	}
+	err = mem.cache.Push(tx)
 	return err
 }
 

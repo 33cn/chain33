@@ -213,7 +213,10 @@ func checkSign(data []byte, execer string, sign *Signature, blockHeight int64, t
 	if err != nil {
 		return false
 	}
-	if !crypto.AcceptsAddressType(c, ExtractAddressID(sign.Ty)) {
+	// A driver can restrict the signature types it accepts, so that a signature whose
+	// type carries another address id (or any other rewritten field) is rejected even
+	// though the bytes still verify under the original key.
+	if binder, ok := c.(crypto.SignTyBinder); ok && !binder.ValidSignTy(sign.Ty) {
 		return false
 	}
 	if txCtx != nil {

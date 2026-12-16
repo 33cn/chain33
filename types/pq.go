@@ -12,7 +12,7 @@ import (
 // The CIP-002 post-quantum sign type. leanSPHINCS-layered is crypto ID 262 and the
 // pq-v2 address format is address ID 5; the canonical signature type is their
 // EncodeSignID combination. The leanSPHINCS driver accepts only this address type
-// through crypto.SignAddressTypeChecker, so a signature cannot derive a legacy
+// through crypto.SignTyBinder, so a signature cannot derive a legacy
 // address from the same public key.
 const (
 	// PQCryptoID is the leanSPHINCS crypto ID reserved by CIP-002.

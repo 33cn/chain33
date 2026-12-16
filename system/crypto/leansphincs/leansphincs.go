@@ -119,14 +119,19 @@ func (d Driver) TxSignMessage(ctx crypto.TxSignContext, msg []byte) []byte {
 
 var _ crypto.TxSignMessageBuilder = Driver{}
 
-// CheckAddressType implements crypto.SignAddressTypeChecker. A leanSPHINCS signature
-// is only valid with the pq-v2 address format; other address types would derive a
-// legacy address from the same public key.
-func (d Driver) CheckAddressType(addressID int32) bool {
-	return addressID == pq.AddressID
+// signTyAddressIDOffset is the address ID offset used by types.EncodeSignID. The
+// crypto package cannot import types, so the canonical type is assembled here.
+const signTyAddressIDOffset = 12
+
+// ValidSignTy implements crypto.SignTyBinder. A leanSPHINCS signature is only valid
+// with the canonical CIP-002 signature type: crypto ID ID and pq-v2 address ID
+// pq.AddressID. Relabeling it with another address id would derive a legacy address
+// from the same public key.
+func (d Driver) ValidSignTy(ty int32) bool {
+	return ty == (pq.AddressID<<signTyAddressIDOffset)|ID
 }
 
-var _ crypto.SignAddressTypeChecker = Driver{}
+var _ crypto.SignTyBinder = Driver{}
 
 // GenKey generates a secret key from the CSPRNG.
 func (d Driver) GenKey() (crypto.PrivKey, error) {

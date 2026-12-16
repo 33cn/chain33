@@ -114,7 +114,7 @@ func CheckSignAddress(sign *Signature) error {
 	// driver is not loaded here, consensus CheckSign still performs the authoritative
 	// address-type check.
 	if c, err := crypto.Load(GetSignName("", int(sign.Ty)), -1); err == nil {
-		if !crypto.AcceptsAddressType(c, ExtractAddressID(sign.Ty)) {
+		if binder, ok := c.(crypto.SignTyBinder); ok && !binder.ValidSignTy(sign.Ty) {
 			return ErrSign
 		}
 	}

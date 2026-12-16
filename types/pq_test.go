@@ -213,13 +213,23 @@ func TestPQSignTypeConstants(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load PQ driver: %v", err)
 	}
-	if !crypto.AcceptsAddressType(c, PQAddressID) {
-		t.Fatalf("pq address ID %d rejected", PQAddressID)
+	binder, ok := c.(crypto.SignTyBinder)
+	if !ok {
+		t.Fatalf("PQ driver %T does not implement crypto.SignTyBinder", c)
+	}
+	if !binder.ValidSignTy(pqSignID) {
+		t.Fatalf("canonical PQ sign type %d rejected", pqSignID)
 	}
 	// Crypto ID 262 must not accept a legacy address format.
 	for _, addrID := range []int32{0, 1, 2, 3, 4, 6, 7} {
-		if crypto.AcceptsAddressType(c, addrID) {
+		if binder.ValidSignTy(EncodeSignID(PQCryptoID, addrID)) {
 			t.Fatalf("address ID %d accepted for leanSPHINCS", addrID)
+		}
+	}
+	// A legacy crypto ID must not borrow the pq-v2 address format.
+	for _, cryptoID := range []int32{1, 2, 260} {
+		if binder.ValidSignTy(EncodeSignID(cryptoID, PQAddressID)) {
+			t.Fatalf("crypto type %d accepted for leanSPHINCS", cryptoID)
 		}
 	}
 }
