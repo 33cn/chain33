@@ -1,5 +1,12 @@
 changelog
 
+## [1.75.12](https://github.com/33cn/chain33/compare/v1.75.11...v1.75.12) (2026-12-16)
+
+
+### Bug Fixes
+
+* **executor:** advance the evm nonce of a kept eth transaction that failed to execute ([#1437](https://github.com/33cn/chain33/issues/1437)) ([e9454c3](https://github.com/33cn/chain33/commit/e9454c3da22c154304ddcc4973dacf4d82c95aab))
+
 ## [1.75.11](https://github.com/33cn/chain33/compare/v1.75.10...v1.75.11) (2026-12-16)
 
 
