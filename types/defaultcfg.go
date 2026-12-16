@@ -96,6 +96,8 @@ grpcFuncWhitelist=["*"]
 [rpc.sub.eth]
 enable=false
 web3CliVer="Geth/v1.8.15-omnibus-255989da/linux-amd64/go1.10.1"
+# true 启用 eth_sign（用节点钱包私钥签名）；默认 false 禁用
+enableEthSign=false
 
 [rpc.parachain]
 mainChainGrpcAddr="localhost:8802"
