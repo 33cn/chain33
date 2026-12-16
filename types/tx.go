@@ -1003,6 +1003,11 @@ func (tx *Transaction) checkEthSignEnvelope(cfg *Chain33Config, blockTime int64)
 	if !IsEthSignID(tx.GetSignature().GetTy()) {
 		return ErrSign
 	}
+	// The eth assembler only produces version zero. The embedded signature does not
+	// cover Version, and TransactionChain33 has no version field to compare below.
+	if tx.Version != 0 {
+		return ErrSign
+	}
 	envelope := &stypes.TransactionChain33{
 		Execer:     tx.Execer,
 		Payload:    tx.Payload,

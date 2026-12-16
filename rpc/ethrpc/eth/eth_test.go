@@ -497,6 +497,8 @@ func TestEthHandler_SendRawTransaction(t *testing.T) {
 		{"execer", func(tx *ctypes.Transaction) { tx.Execer = []byte("coinsX") }, false, true},
 		{"payload", func(tx *ctypes.Transaction) { tx.Payload = append(tx.GetPayload(), uint8(8)) }, false, false},
 		{"chainID", func(tx *ctypes.Transaction) { tx.ChainID = 666 }, true, true},
+		{"version", func(tx *ctypes.Transaction) { tx.Version = 1 }, true, true},
+		{"negativeVersion", func(tx *ctypes.Transaction) { tx.Version = -1 }, true, true},
 	}
 	for _, tc := range mutations {
 		t.Run(tc.name, func(t *testing.T) {
