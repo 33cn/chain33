@@ -570,11 +570,9 @@ func (tx *Transaction) SetExpire(cfg *Chain33Config, expire time.Duration) {
 	}
 }
 
-// hasSignTypeHint reports whether tx carries only the signature type needed to estimate
-// the signature size before signing. Wallets set Signature{Ty: ty} for that purpose;
-// Sign replaces the placeholder with the real signature.
+// hasSignTypeHint reports whether the signature is still missing, even if the public key is set.
 func (tx *Transaction) hasSignTypeHint() bool {
-	return tx.Signature != nil && len(tx.Signature.Pubkey) == 0 && len(tx.Signature.Signature) == 0
+	return tx.Signature != nil && len(tx.Signature.Signature) == 0
 }
 
 // GetRealFee 获取交易真实费用。未签名交易可以用 Signature.Ty 作为签名类型提示，由
@@ -591,8 +589,8 @@ func (tx *Transaction) GetRealFee(minFee int64) (int64, error) {
 			if sigSize > MaxTxSize || pubSize > MaxTxSize {
 				return 0, ErrTxMsgSizeTooBig
 			}
-			// 预留 protobuf 编码开销和写入 Fee 后增加的字节。
-			txSize += sigSize + pubSize + 32
+			// Size(tx) 已包含预填的公钥。另预留 32 字节用于 protobuf 编码和 Fee 增长。
+			txSize += sigSize + max(0, pubSize-len(tx.Signature.Pubkey)) + 32
 		}
 	}
 	if txSize > MaxTxSize {

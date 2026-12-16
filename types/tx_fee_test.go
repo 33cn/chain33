@@ -199,6 +199,18 @@ func TestGetRealFeeMatchesSignedTransactionWithSignatureTypeHint(t *testing.T) {
 	require.Greater(t, preSignFee, unsignedFee, "the legacy allowance must not be enough for a large signature")
 }
 
+func TestGetRealFeeWithPrefilledPubkey(t *testing.T) {
+	registerBigSigDriver()
+	tx := &types.Transaction{Signature: &types.Signature{
+		Ty: testBigSigCryptoID, Pubkey: make([]byte, testBigPubSize),
+	}}
+	// Leave less than one public key's worth of space before the next fee bucket.
+	tx.Payload = make([]byte, 170)
+	fee, err := tx.GetRealFee(100000)
+	require.NoError(t, err)
+	require.Equal(t, int64(800000), fee)
+}
+
 func TestGetRealFeeKeepsLegacyBehaviourForUnsizedDriver(t *testing.T) {
 	const minFee = 100000
 	payload := bytes.Repeat([]byte("u"), 700)
