@@ -202,12 +202,6 @@ func CheckSign(data []byte, execer string, sign *Signature, blockHeight int64) (
 	if err != nil {
 		return false
 	}
-	// A driver can restrict the signature types it accepts, so that a signature whose
-	// type carries another address id (or any other rewritten field) is rejected even
-	// though the bytes still verify under the original key.
-	if binder, ok := c.(crypto.SignTyBinder); ok && !binder.ValidSignTy(sign.Ty) {
-		return false
-	}
 	return c.Validate(data, sign.Pubkey, sign.Signature) == nil
 }
 
