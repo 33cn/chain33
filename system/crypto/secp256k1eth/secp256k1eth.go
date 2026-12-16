@@ -83,10 +83,10 @@ func (d Driver) Validate(msg, pub, sig []byte) error {
 	return crypto.BasicValidation(d, msg, pub, sig)
 }
 
-// SignatureSize and PubkeySize implement crypto.SignSizeReporter. Signatures are
-// [R || S || V] and public keys are uncompressed.
+// SignatureSize implements crypto.SignSizeReporter. Signatures are [R || S || V].
 func (d Driver) SignatureSize() int { return 65 }
 
+// PubkeySize implements crypto.SignSizeReporter. Public keys are uncompressed.
 func (d Driver) PubkeySize() int { return pubkeyBytesLen }
 
 // GenKey 生成私钥

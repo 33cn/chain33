@@ -58,9 +58,10 @@ func (d Driver) Validate(msg, pub, sig []byte) error {
 	return crypto.BasicValidation(d, msg, pub, sig)
 }
 
-// SignatureSize and PubkeySize implement crypto.SignSizeReporter.
+// SignatureSize implements crypto.SignSizeReporter.
 func (d Driver) SignatureSize() int { return ed25519.SignatureSize }
 
+// PubkeySize implements crypto.SignSizeReporter.
 func (d Driver) PubkeySize() int { return ed25519.PublicKeySize }
 
 // PrivKeyEd25519 PrivKey
