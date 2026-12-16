@@ -416,7 +416,7 @@ func TestCreateNoBalanceTxsPaySignIDWithPayerKey(t *testing.T) {
 
 	var signed *types.ReqSignRawTx
 	api.On("ExecWalletFunc", "wallet", "SignRawTx", mock.Anything).Return(
-		func(driver, funcname string, param types.Message) (types.Message, error) {
+		func(_, _ string, param types.Message) (types.Message, error) {
 			signed = param.(*types.ReqSignRawTx)
 			return &types.ReplySignRawTx{TxHex: signed.TxHex}, nil
 		})
