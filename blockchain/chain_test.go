@@ -222,17 +222,20 @@ func testProcAddBlockMsg(t *testing.T, mock33 *testnode.Chain33Mock, blockchain 
 		require.NoError(t, err)
 	}
 	cfg := mock33.GetClient().GetConfig()
-	for {
+
+	// 确保只出指定数量的区块: 等待上一笔交易出块后再发送下一笔, 避免遗留未打包交易,
+	// 在后续用例执行期间继续出块导致高度和区块序列不一致。
+	for curheight < addblockheight {
 		_, _, err = addTx(cfg, mock33.GetGenesisKey(), mock33.GetAPI())
 		require.NoError(t, err)
-		curheight = blockchain.GetBlockHeight()
-		chainlog.Debug("testProcAddBlockMsg ", "curheight", curheight)
+		prevheight := curheight
+		for curheight <= prevheight {
+			time.Sleep(sendTxWait)
+			curheight = blockchain.GetBlockHeight()
+		}
 		_, err = blockchain.GetBlock(curheight)
 		require.NoError(t, err)
-		if curheight >= addblockheight {
-			break
-		}
-		time.Sleep(sendTxWait)
+		chainlog.Debug("testProcAddBlockMsg ", "curheight", curheight)
 	}
 	chainlog.Debug("testProcAddBlockMsg end --------------------")
 }
