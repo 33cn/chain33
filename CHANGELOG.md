@@ -1,5 +1,14 @@
 changelog
 
+## [1.75.10](https://github.com/33cn/chain33/compare/v1.75.9...v1.75.10) (2026-12-16)
+
+
+### Bug Fixes
+
+* **ethrpc:** align eth_sign V encoding and harden Sign input handling ([1e33047](https://github.com/33cn/chain33/commit/1e33047fb452fb984c83716d0c6f04890dfd93a1))
+* **ethrpc:** format personal_sign messages from raw bytes ([0776c79](https://github.com/33cn/chain33/commit/0776c790ff69e8f2482c23b2ea04b3945429a325))
+* **ethrpc:** sign eth_sign messages with the EIP-191 prefix ([b767465](https://github.com/33cn/chain33/commit/b76746513f5c3ac5874134f3787cc9998fed2f8f))
+
 ## [1.75.9](https://github.com/33cn/chain33/compare/v1.75.8...v1.75.9) (2026-12-11)
 
 
