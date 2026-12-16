@@ -33,6 +33,18 @@ var (
 	txCache  *lru.Cache
 )
 
+// MaxVersion is the highest transaction version accepted by consensus.
+const MaxVersion int32 = 0
+
+// checkTxVersion enforces the version range. height is reserved for a future fork rule.
+func checkTxVersion(version int32, height int64) error {
+	_ = height
+	if version < 0 || version > MaxVersion {
+		return ErrVersion
+	}
+	return nil
+}
+
 func init() {
 	var err error
 	txCache, err = lru.New(10240)
@@ -355,6 +367,10 @@ func (tx *TransactionCache) Tx() *Transaction {
 func (tx *TransactionCache) Check(cfg *Chain33Config, height, minfee, maxFee int64) error {
 	if !tx.checked {
 		tx.checked = true
+		if err := checkTxVersion(tx.Transaction.Version, height); err != nil {
+			tx.checkok = err
+			return err
+		}
 		txs, err := tx.GetTxGroup()
 		if err != nil {
 			tx.checkok = err
@@ -498,10 +514,18 @@ func (tx *Transaction) Check(cfg *Chain33Config, height, minfee, maxFee int64) e
 	return tx.CheckAtBlockTime(cfg, height, minfee, maxFee, 0)
 }
 
+// CheckVersion enforces the consensus transaction version range at height.
+func (tx *Transaction) CheckVersion(height int64) error {
+	return checkTxVersion(tx.Version, height)
+}
+
 // CheckAtBlockTime is Check with the block time made explicit. Block execution passes the
 // header time so that the envelope rule reads consensus data instead of the verifier's own
 // clock; other callers pass zero and keep the local-clock behaviour.
 func (tx *Transaction) CheckAtBlockTime(cfg *Chain33Config, height, minfee, maxFee, blockTime int64) error {
+	if err := checkTxVersion(tx.Version, height); err != nil {
+		return err
+	}
 	group, err := tx.GetTxGroup()
 	if err != nil {
 		return err
@@ -513,6 +537,10 @@ func (tx *Transaction) CheckAtBlockTime(cfg *Chain33Config, height, minfee, maxF
 }
 
 func (tx *Transaction) check(cfg *Chain33Config, height, minfee, maxFee, blockTime int64) error {
+	// 版本是共识规则, 与手续费无关, 必须在 minfee 提前返回之前检查, 也要覆盖交易组成员。
+	if err := checkTxVersion(tx.Version, height); err != nil {
+		return err
+	}
 	// chainID 校验与手续费无关, 必须位于 minfee 提前返回之前。
 	// 该提前返回的语义只是「不收最低手续费」, 不应连带跳过 chainID ——
 	// 历史上 chainID 检查写在手续费逻辑内, 导致 minfee=0 时(单笔交易,
@@ -709,6 +737,7 @@ func (tx *Transaction) JSON() string {
 		Header     string `json:"header,omitempty"`
 		Next       string `json:"next,omitempty"`
 		ChainID    int32  `json:"chainID,omitempty"`
+		Version    int32  `json:"version,omitempty"`
 	}
 
 	newtx := &transaction{}
@@ -724,6 +753,7 @@ func (tx *Transaction) JSON() string {
 	newtx.Header = hex.EncodeToString(tx.Header)
 	newtx.Next = hex.EncodeToString(tx.Next)
 	newtx.ChainID = tx.ChainID
+	newtx.Version = tx.Version
 
 	data, err := json.MarshalIndent(newtx, "", "\t")
 	if err != nil {
@@ -951,6 +981,7 @@ func CloneTx(tx *Transaction) *Transaction {
 	copytx.Header = tx.Header
 	copytx.Next = tx.Next
 	copytx.ChainID = tx.ChainID
+	copytx.Version = tx.Version
 	return copytx
 }
 
@@ -1026,6 +1057,11 @@ func (tx *Transaction) checkEthSignEnvelope(cfg *Chain33Config, blockTime int64)
 	// derives a different sender and skips the eth nonce and write-permission rules, so
 	// only the exact type the eth assembler produces is accepted once this rule is active.
 	if !IsEthSignID(tx.GetSignature().GetTy()) {
+		return ErrSign
+	}
+	// The eth assembler only produces version zero. The embedded signature does not
+	// cover Version, and TransactionChain33 has no version field to compare below.
+	if tx.Version != 0 {
 		return ErrSign
 	}
 	envelope := &stypes.TransactionChain33{

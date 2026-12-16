@@ -62,6 +62,24 @@ func TestDecodeTx(t *testing.T) {
 	assert.Nil(t, err)
 }
 
+func TestDecodeTxVersion(t *testing.T) {
+	for _, version := range []int32{0, 1, -1} {
+		tx := &types.Transaction{Execer: []byte("coins"), Version: version}
+		result, err := DecodeTx(tx, types.DefaultCoinPrecision)
+		assert.NoError(t, err)
+		data, err := json.Marshal(result)
+		assert.NoError(t, err)
+		var fields map[string]json.RawMessage
+		assert.NoError(t, json.Unmarshal(data, &fields))
+		if version == 0 {
+			assert.NotContains(t, fields, "version")
+		} else {
+			want, _ := json.Marshal(version)
+			assert.Equal(t, string(want), string(fields["version"]))
+		}
+	}
+}
+
 func TestDecodeLog(t *testing.T) {
 	execer := []byte("coins")
 	log := &ReceiptLog{}

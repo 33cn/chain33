@@ -49,6 +49,7 @@ func DecodeTransaction(tx *rpctypes.Transaction) *TxResult {
 		Next:       tx.Next,
 		Hash:       tx.Hash,
 		ChainID:    tx.ChainID,
+		Version:    tx.Version,
 	}
 	return result
 }

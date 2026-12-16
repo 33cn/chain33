@@ -1,5 +1,19 @@
 changelog
 
+# [1.76.0](https://github.com/33cn/chain33/compare/v1.75.12...v1.76.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* **executor:** validate proxy carrier version before unwrapping ([8c866aa](https://github.com/33cn/chain33/commit/8c866aa43158d93d4a2656e6f56c61904dd8d9f4))
+* **types:** enforce transaction MaxVersion and expose version in RPC ([1c78b43](https://github.com/33cn/chain33/commit/1c78b435946089ae9a141b07b4da03840aa678b5))
+* **types:** reject nonzero versions in ETH transaction envelopes ([1b0d884](https://github.com/33cn/chain33/commit/1b0d884efdacf98f9496f67ea23b9a6f8aebef05))
+
+
+### Features
+
+* **types:** add transaction version field ([15c8c89](https://github.com/33cn/chain33/commit/15c8c8998fc63e66079bd1a203875ea3313e87b8))
+
 ## [1.75.12](https://github.com/33cn/chain33/compare/v1.75.11...v1.75.12) (2026-12-16)
 
 

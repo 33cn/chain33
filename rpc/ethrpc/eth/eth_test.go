@@ -497,6 +497,8 @@ func TestEthHandler_SendRawTransaction(t *testing.T) {
 		{"execer", func(tx *ctypes.Transaction) { tx.Execer = []byte("coinsX") }, false, true},
 		{"payload", func(tx *ctypes.Transaction) { tx.Payload = append(tx.GetPayload(), uint8(8)) }, false, false},
 		{"chainID", func(tx *ctypes.Transaction) { tx.ChainID = 666 }, true, true},
+		{"version", func(tx *ctypes.Transaction) { tx.Version = 1 }, true, true},
+		{"negativeVersion", func(tx *ctypes.Transaction) { tx.Version = -1 }, true, true},
 	}
 	for _, tc := range mutations {
 		t.Run(tc.name, func(t *testing.T) {
@@ -509,6 +511,11 @@ func TestEthHandler_SendRawTransaction(t *testing.T) {
 			}
 			if tc.envelope {
 				require.Error(t, mutated.Check(ethCli.cfg, 0, 0, 0))
+				if tc.name == "version" || tc.name == "negativeVersion" {
+					// Pin the envelope rule's own version guard independently of the general
+					// version check in Transaction.Check, which would otherwise reject first.
+					require.ErrorIs(t, mutated.CheckEthSignEnvelopeAtBlockTime(ethCli.cfg, 0, 0), ctypes.ErrSign)
+				}
 			}
 		})
 	}
