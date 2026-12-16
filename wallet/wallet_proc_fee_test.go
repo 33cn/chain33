@@ -394,6 +394,27 @@ func TestNewMergeBalanceTxChargesForTheSignatureItWillProduce(t *testing.T) {
 	require.GreaterOrEqual(t, tx.GetFee(), requiredFee)
 }
 
+func TestNewMergeBalanceTxDynamicFeeBoundary(t *testing.T) {
+	registerFeeTestDriver()
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	const rate int64 = 100000
+	// The large signature raises the initial one-segment fee to eight segments.
+	const fee = 8 * rate
+	for _, balance := range []int64{fee - 1, fee, fee + 1} {
+		tx, err := newMergeBalanceTx(cfg, "1L1zEgVcjqdM2KkQixENd7SZTaudKkcyDu", "merge", balance, rate, types.EncodeSignID(feeTestCryptoID, 0), rate, 1)
+		require.NoError(t, err)
+		if balance <= fee {
+			require.Nil(t, tx, "balance %d", balance)
+			continue
+		}
+		require.NotNil(t, tx)
+		require.Equal(t, fee, tx.Fee)
+		var action cty.CoinsAction
+		require.NoError(t, types.Decode(tx.Payload, &action))
+		require.Equal(t, int64(1), action.GetTransfer().GetAmount())
+	}
+}
+
 func TestProcSignRawTxChargesAcrossExpireBoundary(t *testing.T) {
 	registerFeeTestDriver()
 

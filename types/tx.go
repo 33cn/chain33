@@ -570,7 +570,8 @@ func (tx *Transaction) SetExpire(cfg *Chain33Config, expire time.Duration) {
 	}
 }
 
-// hasSignTypeHint reports whether the signature is still missing, even if the public key is set.
+// hasSignTypeHint treats empty signature bytes as a fee estimation hint, even with a public key.
+// This assumes completed transactions carry non-empty signature bytes.
 func (tx *Transaction) hasSignTypeHint() bool {
 	return tx.Signature != nil && len(tx.Signature.Signature) == 0
 }

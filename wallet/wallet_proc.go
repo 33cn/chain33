@@ -792,7 +792,7 @@ func newMergeBalanceTx(cfg *types.Chain33Config, addrto, note string, balance, f
 	tx.SetExpire(cfg, time.Second*120)
 	fee := feeAmount
 	for {
-		if balance < fee {
+		if balance <= fee {
 			return nil, nil
 		}
 		v := &cty.CoinsAction_Transfer{
