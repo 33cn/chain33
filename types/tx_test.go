@@ -688,6 +688,75 @@ func TestTxVersionIsSigned(t *testing.T) {
 	assert.False(t, tx.CheckSign(0))
 }
 
+func TestTxVersionRule(t *testing.T) {
+	cfg := NewChain33Config(GetDefaultCfgstring())
+	for _, tc := range []struct {
+		name    string
+		version int32
+		wantErr error
+	}{
+		{"negative", -1, ErrVersion},
+		{"minimum", 0, nil},
+		{"maximum", MaxVersion, nil},
+		{"aboveMaximum", MaxVersion + 1, ErrVersion},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tx := &Transaction{
+				Execer:  []byte("coins"),
+				Payload: []byte("test"),
+				ChainID: cfg.GetChainID(),
+				Version: tc.version,
+			}
+			err := tx.CheckAtBlockTime(cfg, 0, 0, 0, 0)
+			if tc.wantErr == nil {
+				require.NoError(t, err)
+			} else {
+				require.ErrorIs(t, err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestTxGroupVersionRule(t *testing.T) {
+	cfg := NewChain33Config(GetDefaultCfgstring())
+	newGroup := func(secondVersion int32) (*Transactions, *Transaction) {
+		group, err := CreateTxGroup([]*Transaction{
+			{Execer: []byte("coins"), Payload: []byte("test"), ChainID: cfg.GetChainID()},
+			{Execer: []byte("coins"), Payload: []byte("test"), ChainID: cfg.GetChainID(), Version: secondVersion},
+		}, cfg.GetMinTxFeeRate())
+		require.NoError(t, err)
+		return group, group.Tx()
+	}
+
+	t.Run("member", func(t *testing.T) {
+		_, outer := newGroup(MaxVersion + 1)
+		require.ErrorIs(t, outer.CheckAtBlockTime(cfg, 0, 0, 0, 0), ErrVersion)
+	})
+	t.Run("outer", func(t *testing.T) {
+		_, outer := newGroup(0)
+		outer.Version = MaxVersion + 1
+		require.ErrorIs(t, outer.CheckAtBlockTime(cfg, 0, 0, 0, 0), ErrVersion)
+	})
+	t.Run("cachedOuter", func(t *testing.T) {
+		_, outer := newGroup(0)
+		outer.Version = MaxVersion + 1
+		require.ErrorIs(t, NewTransactionCache(outer).Check(cfg, 0, 0, 0), ErrVersion)
+	})
+}
+
+func TestLegacyTransactionVersionCompatibility(t *testing.T) {
+	const legacyTx = "0a05636f696e73122d18010a291080c2d72f222231387674787946483662636873536d7a396157427842543674657044727a784a32471a6d08011221034b0452139ef45a81dc90a29e90167046a30ac919ebaba6264b2d71e30f0264721a4630440220503123d7279b0ffab7a1321c9f1fa88dfd4e3247ba2a44fa171de10b5d2a9ff9022020461dfa8fe19a46796fcbb10e5aa152e8551b3921b0bbaf3f1f2d57243269ff20a08d0630be92d6bbf5ac90e8773a2231387674787946483662636873536d7a396157427842543674657044727a784a32475821"
+	raw, err := hex.DecodeString(legacyTx)
+	require.NoError(t, err)
+	var tx Transaction
+	require.NoError(t, Decode(raw, &tx))
+	require.Zero(t, tx.Version)
+	require.Equal(t, raw, Encode(&tx))
+	require.Equal(t, "f7a40837556e068a264f6df629f1a3196fbe9479e3b107addd04afaa47e9a86e", hex.EncodeToString(tx.Hash()))
+	require.Equal(t, "b4dd8a81a51ccf02a0646e78db6a86098a945bca29e5d5b7488f30dd4ece09f9", hex.EncodeToString(tx.FullHash()))
+	require.True(t, tx.CheckSign(0))
+}
+
 func TestTransactionGetTxFee(t *testing.T) {
 	tx := &Transaction{Fee: 200}
 	assert.Equal(t, int64(200), tx.GetTxFee())

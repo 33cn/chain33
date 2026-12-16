@@ -131,6 +131,7 @@ func DecodeTx(tx *types.Transaction, coinPrecision int64) (*Transaction, error) 
 		Next:       common.ToHex(tx.Next),
 		Hash:       common.ToHex(tx.Hash()),
 		ChainID:    tx.ChainID,
+		Version:    tx.Version,
 	}
 	feeResult := types.FormatAmount2FloatDisplay(tx.Fee, coinPrecision, true)
 	result.FeeFmt = feeResult
