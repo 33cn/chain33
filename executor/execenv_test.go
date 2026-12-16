@@ -5,6 +5,7 @@
 package executor
 
 import (
+	"fmt"
 	"math/big"
 	"testing"
 	"time"
@@ -229,6 +230,78 @@ func TestProxyExecRejectsRewrittenEnvelope(t *testing.T) {
 	_, err = execute.execTx(nil, rewritten, 0)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "fee")
+}
+
+// TestProxyExecVersionRule: the block transaction of a proxy carrier is replaced by the
+// inner transaction before checkTx runs, so the carrier's own version has to be validated
+// before the swap. The envelope rule is not sufficient: it is fork-gated and only applies
+// when the carrier has a decodable Note.
+func TestProxyExecVersionRule(t *testing.T) {
+	exec, _ := initEnv(types.GetDefaultCfgstring())
+	cfg := exec.client.GetConfig()
+	proxyAddrHex := cfg.GetModuleConfig().Exec.ProxyExecAddress
+	require.NotEmpty(t, proxyAddrHex)
+	cfg.SetFork("ForkProxyExec", 0)
+	cfg.SetTxFeeConfig(0, 1e7, 1e9)
+	prevAllow := types.AllowUserExec
+	types.AllowUserExec = append(types.AllowUserExec, []byte("evm"))
+	t.Cleanup(func() { types.AllowUserExec = prevAllow })
+
+	proxyAddr := ecommon.HexToAddress(proxyAddrHex)
+	to, _ := util.Genaddress()
+	inner := util.CreateCoinsTx(cfg, nil, to, 1000)
+	carrier := newEthSignedCarrier(t, cfg, proxyAddr, 0, types.Encode(inner))
+	ldb := newNonceLocalDB(t, carrier.From(), 0)
+
+	clearNote := func(tx *types.Transaction) {
+		var action types.EVMContractAction4Chain33
+		require.NoError(t, types.Decode(tx.Payload, &action))
+		action.Note = ""
+		tx.Payload = types.Encode(&action)
+	}
+	for _, tc := range []struct {
+		name       string
+		forkActive bool
+		emptyNote  bool
+		version    int32
+	}{
+		{"fork off, note set, version 1", false, false, 1},
+		{"fork off, note set, version -1", false, false, -1},
+		{"fork off, note empty, version 1", false, true, 1},
+		{"fork off, note empty, version -1", false, true, -1},
+		{"fork on, note set, version 1", true, false, 1},
+		{"fork on, note set, version -1", true, false, -1},
+		{"fork on, note empty, version 1", true, true, 1},
+		{"fork on, note empty, version -1", true, true, -1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.forkActive {
+				cfg.SetFork(types.ForkEthSignEnvelope, 0)
+			} else {
+				cfg.SetFork(types.ForkEthSignEnvelope, testEthExecCtx().height+100)
+			}
+			tx := carrier.Clone()
+			tx.Version = tc.version
+			if tc.emptyNote {
+				clearNote(tx)
+			}
+			execute := newExecutor(testEthExecCtx(), exec, ldb, nil, nil)
+			_, err := execute.execTx(nil, tx, 0)
+			require.ErrorIs(t, err, types.ErrVersion)
+		})
+	}
+
+	for _, version := range []int32{1, -1} {
+		t.Run(fmt.Sprintf("inner version %d", version), func(t *testing.T) {
+			cfg.SetFork(types.ForkEthSignEnvelope, 0)
+			innerTx := util.CreateCoinsTx(cfg, nil, to, 1000)
+			innerTx.Version = version
+			tx := newEthSignedCarrier(t, cfg, proxyAddr, 0, types.Encode(innerTx))
+			execute := newExecutor(testEthExecCtx(), exec, newNonceLocalDB(t, tx.From(), 0), nil, nil)
+			_, err := execute.execTx(nil, tx, 0)
+			require.ErrorIs(t, err, types.ErrVersion)
+		})
+	}
 }
 
 // feeTestApp 用于execFee测试

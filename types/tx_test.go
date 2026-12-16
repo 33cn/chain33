@@ -669,6 +669,12 @@ func TestTxVersionEncoding(t *testing.T) {
 	var decoded Transaction
 	assert.NoError(t, Decode(encoded, &decoded))
 	assert.Equal(t, tx.Version, decoded.Version)
+	tx.Version = -1
+	encoded = Encode(tx)
+	assert.Len(t, encoded, 11) // field 12 tag + 10-byte varint for a negative int32
+	decoded = Transaction{}
+	assert.NoError(t, Decode(encoded, &decoded))
+	assert.Equal(t, tx.Version, decoded.Version)
 }
 
 func TestTxVersionAffectsHash(t *testing.T) {

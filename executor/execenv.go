@@ -700,6 +700,19 @@ func (e *executor) execTx(_ *Executor, tx *types.Transaction, index int) (*types
 	//代理执行 EVM-->txpayload-->chain33 tx
 	isProxyExec := e.checkProxyExecTx(tx)
 	if isProxyExec {
+		// The carrier is replaced by the inner transaction below, so the general version
+		// rule has to run on the transaction as it appears in the block before the swap.
+		// The envelope rule alone cannot cover this: it is fork-gated and skips carriers
+		// without a decodable Note.
+		if err := tx.CheckVersion(e.height); err != nil {
+			elog.Error("proxyExec version", "txhash", common.ToHex(tx.Hash()), "err", err)
+			// Match checkTx: on a para chain a returned error becomes an ExecErr receipt,
+			// which would drop the transaction and rewrite the block instead of rejecting it.
+			if e.cfg.IsPara() {
+				panic(err)
+			}
+			return nil, err
+		}
 		// The carrier is unpacked below and the inner transaction is what checkTx sees,
 		// so the envelope rule never runs on the transaction that sits in the block.
 		// Apply it to the original transaction before the swap.
