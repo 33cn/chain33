@@ -91,7 +91,10 @@ func (p *personalHandler) ImportRawKey(keydata, label string) (string, error) {
 
 // Sign personal_sign
 func (p *personalHandler) Sign(data *hexutil.Bytes, address, passwd string) (string, error) {
-	msg := fmt.Sprintf("\x19Ethereum Signed Message:\n%d%s", len(*data), *data)
+	// Convert to []byte first: hexutil.Bytes implements String() and would
+	// otherwise render as a hex string under %s.
+	msgBytes := []byte(*data)
+	msg := fmt.Sprintf("\x19Ethereum Signed Message:\n%d%s", len(msgBytes), msgBytes)
 	sha3Hash := common.Sha3([]byte(msg))
 	//解锁钱包
 	var key string
