@@ -6,6 +6,7 @@ package types
 
 import (
 	"bytes"
+	"encoding/hex"
 	"testing"
 
 	"github.com/33cn/chain33/common/address"
@@ -15,6 +16,20 @@ import (
 
 // pqSignID is the canonical CIP-002 signature type.
 var pqSignID = EncodeSignID(PQCryptoID, PQAddressID)
+
+// init enables the CIP-002 driver for the tests in this package. The driver is
+// disabled by default in a node and tests of the enabled behaviour have to opt in,
+// the same way an operator lists it in crypto.enableTypes.
+func init() {
+	names, _ := crypto.GetCryptoList()
+	enable := make([]string, 0, len(names))
+	for _, name := range names {
+		if name != "none" {
+			enable = append(enable, name)
+		}
+	}
+	crypto.Init(&crypto.Config{EnableTypes: enable, EnableHeight: map[string]int64{"leansphincs": 0}}, nil)
+}
 
 // newPQTx builds an unsigned transaction on chain 33.
 func newPQTx(t *testing.T) *Transaction {
@@ -161,6 +176,62 @@ func TestPQTxMsgDomain(t *testing.T) {
 	// The tx verification must sign exactly this preimage.
 	if !priv.PubKey().VerifyBytes(preimage, leansphincs.SignatureLeansphincs(tx.signForTest(priv))) {
 		t.Fatal("Sign does not sign PQTxPreimage")
+	}
+}
+
+// TestPQTxDomainVector pins the CIP-002 transaction preimage and digest byte for byte.
+// The tag, field order and little-endian integers are part of the consensus format:
+// a change to any of them would let a signature be replayed under another type or chain.
+func TestPQTxDomainVector(t *testing.T) {
+	const (
+		signID   = int32(0x5106) // EncodeSignID(PQCryptoID, PQAddressID)
+		chainID  = int32(33)
+		payload  = "00112233445566778899aabbccddeeff"
+		preimage = "4333332d50512d54582d7631065100002100000000112233445566778899aabbccddeeff"
+		digest   = "281f8c2c1a73be196d42193837674be775e68dfb2610e2038d5b58f4f8ec0846"
+	)
+	unsigned, err := hex.DecodeString(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := hex.EncodeToString(PQTxPreimage(signID, chainID, unsigned)); got != preimage {
+		t.Fatalf("preimage=%s, want %s", got, preimage)
+	}
+	if got := hex.EncodeToString(PQTxMsg(signID, chainID, unsigned)); got != digest {
+		t.Fatalf("digest=%s, want %s", got, digest)
+	}
+	// The crypto driver must build the same protocol domain.
+	if got := hex.EncodeToString(leansphincs.PQTxPreimage(signID, chainID, unsigned)); got != preimage {
+		t.Fatalf("driver preimage=%s, want %s", got, preimage)
+	}
+	if got := hex.EncodeToString(leansphincs.PQTxMsg(signID, chainID, unsigned)); got != digest {
+		t.Fatalf("driver digest=%s, want %s", got, digest)
+	}
+}
+
+// TestPQSignSizeHint pins the fee estimator input for a PQ transaction. Without these
+// sizes GetRealFee falls back to the 300-byte allowance, which is far below the 7,740
+// byte signature and makes the mempool reject the signed transaction.
+func TestPQSignSizeHint(t *testing.T) {
+	sigLen, pubLen, ok := SignSizeHint("", pqSignID)
+	if !ok {
+		t.Fatal("SignSizeHint did not report the leanSPHINCS driver")
+	}
+	if sigLen != leansphincs.SigSize {
+		t.Fatalf("signature size=%d, want %d", sigLen, leansphincs.SigSize)
+	}
+	if pubLen != leansphincs.PubKeySize {
+		t.Fatalf("public key size=%d, want %d", pubLen, leansphincs.PubKeySize)
+	}
+	// GetRealFee with a signature type hint must reserve the whole signature.
+	tx := newPQTx(t)
+	tx.Signature = &Signature{Ty: pqSignID}
+	fee, err := tx.GetRealFee(100000)
+	if err != nil {
+		t.Fatalf("GetRealFee: %v", err)
+	}
+	if fee < 774000 {
+		t.Fatalf("fee=%d is below the 7,740-byte signature rate", fee)
 	}
 }
 

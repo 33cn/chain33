@@ -18,6 +18,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// init enables the CIP-002 driver for these wallet tests; the driver is disabled by
+// default in a node and is enabled through crypto.enableTypes.
+func init() {
+	names, _ := crypto.GetCryptoList()
+	enable := make([]string, 0, len(names))
+	for _, name := range names {
+		if name != "none" {
+			enable = append(enable, name)
+		}
+	}
+	crypto.Init(&crypto.Config{EnableTypes: enable, EnableHeight: map[string]int64{"leansphincs": 0}}, nil)
+}
+
 // TestSignTypeForAddress pins the CIP-002 rule: a pq-v2 address is bound to
 // leanSPHINCS, every other format keeps the caller's default.
 func TestSignTypeForAddress(t *testing.T) {
@@ -49,7 +62,7 @@ func TestProcSignRawTxSelectsPQCryptoForPQAddressID(t *testing.T) {
 	qm := &qmocks.Client{}
 	qm.On("GetConfig").Return(cfg)
 	api := &mocks.QueueProtocolAPI{}
-	api.On("GetProperFee", mock.Anything).Return(&types.ReplyProperFee{ProperFee: 1}, nil)
+	api.On("GetProperFee", mock.Anything).Return(&types.ReplyProperFee{ProperFee: 100000}, nil)
 
 	w := &Wallet{
 		client:     qm,
@@ -88,6 +101,9 @@ func TestProcSignRawTxSelectsPQCryptoForPQAddressID(t *testing.T) {
 	require.Equal(t, wantTy, out.GetSignature().GetTy(), "-p 5 must select the PQ sign type")
 	require.Len(t, out.GetSignature().GetSignature(), leansphincs.SigSize)
 	require.True(t, out.CheckSign(1), "PQ transaction signed by the wallet must verify")
+	requiredFee, err := out.GetRealFee(100000)
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, out.GetFee(), requiredFee, "the fee must cover the 7,740-byte PQ signature")
 
 	pub, err := leansphincs.Driver{}.PubKeyFromBytes(pqKey.PubKey().Bytes())
 	require.NoError(t, err)

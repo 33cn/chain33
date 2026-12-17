@@ -143,6 +143,13 @@ func CheckSignAddress(sign *Signature) error {
 	if !address.CanPubKeyToAddr(id) {
 		return ErrSign
 	}
+	// An address format can be bound to one crypto driver (the pq-v2 address of
+	// CIP-002 is bound to leanSPHINCS). A legacy driver over that address format
+	// would derive a valid account address from its own public key, so the binding
+	// has to be enforced from both directions.
+	if cryptoID := address.GetCryptoID(id); cryptoID > 0 && cryptoID != ExtractCryptoID(sign.Ty) {
+		return ErrSign
+	}
 	if len(sign.Pubkey) == 0 && id == EthAddressID {
 		return ErrSign
 	}

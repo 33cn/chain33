@@ -5,8 +5,9 @@
 package types
 
 import (
-	"github.com/33cn/chain33/system/address/pq"
-	lsp "github.com/33cn/chain33/system/crypto/leansphincs"
+	"encoding/binary"
+
+	"github.com/33cn/chain33/common/crypto/sha3"
 )
 
 // The CIP-002 post-quantum sign type. leanSPHINCS-layered is crypto ID 262 and the
@@ -16,9 +17,12 @@ import (
 // address from the same public key.
 const (
 	// PQCryptoID is the leanSPHINCS crypto ID reserved by CIP-002.
-	PQCryptoID = lsp.ID
+	PQCryptoID int32 = 262
 	// PQAddressID is the pq-v2 address ID reserved by CIP-002.
-	PQAddressID = pq.AddressID
+	PQAddressID int32 = 5
+
+	// pqTxDomain is the CIP-002 transaction domain separation tag.
+	pqTxDomain = "C33-PQ-TX-v1"
 )
 
 // PQTxMsg returns the 32-byte message a CIP-002 PQ transaction signs:
@@ -26,7 +30,11 @@ const (
 // Binding Ty and chainID into the signed message is what stops a PQ signature
 // from being replayed under another address type or on another chain.
 func PQTxMsg(signID, chainID int32, unsignedTx []byte) []byte {
-	return lsp.PQTxMsg(signID, chainID, unsignedTx)
+	h := sha3.NewLegacyKeccak256()
+	h.Write(PQTxPreimage(signID, chainID, unsignedTx))
+	var out [32]byte
+	h.Sum(out[:0])
+	return out[:]
 }
 
 // PQTxPreimage returns the CIP-002 transaction signing preimage
@@ -34,5 +42,12 @@ func PQTxMsg(signID, chainID int32, unsignedTx []byte) []byte {
 // driver hashes its input, so transaction signing and verification hand the driver
 // this preimage rather than the 32-byte PQTxMsg digest.
 func PQTxPreimage(signID, chainID int32, unsignedTx []byte) []byte {
-	return lsp.PQTxPreimage(signID, chainID, unsignedTx)
+	var prefix [8]byte
+	binary.LittleEndian.PutUint32(prefix[:4], uint32(signID))
+	binary.LittleEndian.PutUint32(prefix[4:], uint32(chainID))
+	out := make([]byte, 0, len(pqTxDomain)+len(prefix)+len(unsignedTx))
+	out = append(out, pqTxDomain...)
+	out = append(out, prefix[:]...)
+	out = append(out, unsignedTx...)
+	return out
 }

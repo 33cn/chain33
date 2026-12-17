@@ -219,6 +219,15 @@ func TestSignVerifyRoundtrip(t *testing.T) {
 	if Verify(pk[:PubKeySize-1], msg, sig) {
 		t.Fatal("short public key accepted")
 	}
+	if Verify(append(append([]byte(nil), pk...), 0), msg, sig) {
+		t.Fatal("overlong public key accepted")
+	}
+	if Verify(pk, append(append([]byte(nil), msg...), 0), sig) {
+		t.Fatal("overlong message accepted")
+	}
+	if Verify(pk, msg, append(append([]byte(nil), sig...), 0)) {
+		t.Fatal("overlong signature accepted")
+	}
 }
 
 // TestSignRejectsBadInput checks the input length gates on the signer.
@@ -235,6 +244,11 @@ func TestSignRejectsBadInput(t *testing.T) {
 	}
 	if _, err := s.Sign(make([]byte, MessageLen+1)); err != ErrInvalidMessageLen {
 		t.Fatalf("long message: %v", err)
+	}
+	for _, n := range []int{0, 1, MessageLen - 1} {
+		if _, err := s.Sign(make([]byte, n)); err != ErrInvalidMessageLen {
+			t.Fatalf("short message length %d: %v", n, err)
+		}
 	}
 }
 

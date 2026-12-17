@@ -14,8 +14,6 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/33cn/chain33/system/address/eth"
-
 	"github.com/pkg/errors"
 
 	"github.com/33cn/chain33/account"
@@ -346,6 +344,7 @@ func (wallet *Wallet) ProcCreateNewAccount(Label *types.ReqNewAccount) (*types.W
 	var privkeybyte []byte
 
 	cointype := wallet.GetCoinType()
+	signType := signTypeForAddress(wallet.SignType, Label.GetAddressID())
 	//通过seed获取私钥, 首先通过钱包密码解锁seed然后通过seed生成私钥
 	seed, err := wallet.getSeed(wallet.Password)
 	if err != nil {
@@ -354,7 +353,7 @@ func (wallet *Wallet) ProcCreateNewAccount(Label *types.ReqNewAccount) (*types.W
 	}
 
 	for {
-		privkeyhex, err := GetPrivkeyBySeed(wallet.walletStore.GetDB(), seed, 0, wallet.SignType, wallet.CoinType)
+		privkeyhex, err := GetPrivkeyBySeed(wallet.walletStore.GetDB(), seed, 0, signType, wallet.CoinType)
 		if err != nil {
 			walletlog.Error("ProcCreateNewAccount", "GetPrivkeyBySeed err", err)
 			return nil, err
@@ -365,7 +364,7 @@ func (wallet *Wallet) ProcCreateNewAccount(Label *types.ReqNewAccount) (*types.W
 			return nil, err
 		}
 
-		pub, err := bipwallet.PrivkeyToPub(cointype, uint32(wallet.SignType), privkeybyte)
+		pub, err := bipwallet.PrivkeyToPub(cointype, uint32(signType), privkeybyte)
 		if err != nil {
 			seedlog.Error("ProcCreateNewAccount PrivkeyToPub", "err", err)
 			return nil, types.ErrPrivkeyToPub
@@ -551,6 +550,7 @@ func (wallet *Wallet) procImportPrivKey(PrivKey *types.ReqWalletImportPrivkey) (
 	}
 
 	cointype := wallet.GetCoinType()
+	signType := signTypeForAddress(wallet.SignType, PrivKey.GetAddressID())
 
 	privkeybyte, err := common.FromHex(PrivKey.Privkey)
 	if err != nil || len(privkeybyte) == 0 {
@@ -558,7 +558,7 @@ func (wallet *Wallet) procImportPrivKey(PrivKey *types.ReqWalletImportPrivkey) (
 		return nil, types.ErrFromHex
 	}
 
-	pub, err := bipwallet.PrivkeyToPub(cointype, uint32(wallet.SignType), privkeybyte)
+	pub, err := bipwallet.PrivkeyToPub(cointype, uint32(signType), privkeybyte)
 	if err != nil {
 		seedlog.Error("ProcImportPrivKey PrivkeyToPub", "err", err)
 		return nil, types.ErrPrivkeyToPub
@@ -697,9 +697,10 @@ func (wallet *Wallet) ProcSendToAddress(SendToAddress *types.ReqWalletSendToAddr
 	if err != nil {
 		return nil, err
 	}
-	addressID := address.GetDefaultAddressID()
-	if common.IsHex(addrs[0]) {
-		addressID = eth.ID
+	addressID, err := address.GetAddressType(addrs[0])
+	if err != nil {
+		walletlog.Error("ProcSendToAddress", "GetAddressType err", err, "from", addrs[0])
+		return nil, types.ErrInvalidAddress
 	}
 	return wallet.sendToAddress(priv, addressID, addrto, amount, note, SendToAddress.IsToken, SendToAddress.TokenSymbol)
 }
@@ -868,13 +869,6 @@ func (wallet *Wallet) ProcMergeBalance(MergeBalance *types.ReqWalletMergeBalance
 	if len(WalletAccStores) != len(accounts) {
 		walletlog.Error("ProcMergeBalance", "AccStores", len(WalletAccStores), "accounts", len(accounts))
 	}
-	//通过privkey生成一个pubkey然后换算成对应的addr
-	cr, err := crypto.Load(types.GetSignName("", wallet.SignType), wallet.lastHeader.GetHeight())
-	if err != nil {
-		walletlog.Error("ProcMergeBalance", "err", err)
-		return nil, err
-	}
-
 	addrto := MergeBalance.GetTo()
 	note := "MergeBalance"
 
@@ -889,6 +883,17 @@ func (wallet *Wallet) ProcMergeBalance(MergeBalance *types.ReqWalletMergeBalance
 	}
 	for index, Account := range accounts {
 		Privkey := WalletAccStores[index].Privkey
+		addressID, err := address.GetAddressType(Account.Addr)
+		if err != nil {
+			walletlog.Error("ProcMergeBalance", "GetAddressType err", err, "index", index)
+			continue
+		}
+		signType := signTypeForAddress(wallet.SignType, addressID)
+		cr, err := crypto.Load(types.GetSignName("", signType), wallet.lastHeader.GetHeight())
+		if err != nil {
+			walletlog.Error("ProcMergeBalance", "Load crypto err", err, "index", index)
+			continue
+		}
 		//解密存储的私钥
 		prikeybyte, err := common.FromHex(Privkey)
 		if err != nil || len(prikeybyte) == 0 {
@@ -906,12 +911,7 @@ func (wallet *Wallet) ProcMergeBalance(MergeBalance *types.ReqWalletMergeBalance
 		if Account.Addr == addrto {
 			continue
 		}
-		addressID, err := address.GetAddressType(Account.Addr)
-		if err != nil {
-			walletlog.Error("ProcMergeBalance", "GetAddressType err", err, "index", index)
-			continue
-		}
-		signID := types.EncodeSignID(int32(wallet.SignType), addressID)
+		signID := types.EncodeSignID(int32(signType), addressID)
 		tx, err := newMergeBalanceTx(cfg, addrto, note, Account.GetBalance(), wallet.FeeAmount, signID, proper.ProperFee, crypto.CRandInt63())
 		if err != nil {
 			walletlog.Error("ProcMergeBalance", "newMergeBalanceTx err", err, "index", index)

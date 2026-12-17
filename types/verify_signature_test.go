@@ -36,13 +36,13 @@ func (signTyBinderCrypto) PubKeyFromBytes([]byte) (crypto.PubKey, error) {
 func (signTyBinderCrypto) Validate(_, _, _ []byte) error { return nil }
 
 func (signTyBinderCrypto) ValidSignTy(ty int32) bool {
-	return ty == types.EncodeSignID(testSignTyCryptoID, 5)
+	return ty == types.EncodeSignID(testSignTyCryptoID, 1)
 }
 
 func TestCheckSignHonorsSignTyBinder(t *testing.T) {
 	crypto.Register("testSignTyBinder", signTyBinderCrypto{}, crypto.WithRegOptionTypeID(testSignTyCryptoID))
 
-	canonical := &types.Signature{Ty: types.EncodeSignID(testSignTyCryptoID, 5)}
+	canonical := &types.Signature{Ty: types.EncodeSignID(testSignTyCryptoID, 1)}
 	require.True(t, types.CheckSign([]byte("msg"), "", canonical, 1))
 
 	relabeled := &types.Signature{Ty: types.EncodeSignID(testSignTyCryptoID, 4)}

@@ -6,12 +6,26 @@ package pq
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/33cn/chain33/common/address"
+	spx "github.com/33cn/chain33/system/crypto/leansphincs/leansphincs"
 	"github.com/decred/base58"
 )
+
+// TestDriverDisabledByDefault checks the pq-v2 driver cannot validate addresses at a
+// block height until the node enables it through [address.enableHeight].
+func TestDriverDisabledByDefault(t *testing.T) {
+	if _, err := address.LoadDriver(AddressID, 0); !errors.Is(err, address.ErrAddressDriverNotEnable) {
+		t.Fatalf("load at height 0 err=%v, want ErrAddressDriverNotEnable", err)
+	}
+	// Decoding does not depend on the enable height and stays available.
+	if _, err := address.LoadDriver(AddressID, -1); err != nil {
+		t.Fatalf("load without height: %v", err)
+	}
+}
 
 // testPubKey is the fixed public key the pinned vector was computed from.
 func testPubKey() []byte {
@@ -106,21 +120,47 @@ func TestValidateAddr(t *testing.T) {
 	}
 }
 
-// TestWrongAlgoID checks the algorithm ID is part of the address contract.
+// encodeWith assembles version ‖ algoID ‖ hash with a valid checksum, including for
+// invalid header bytes, so the header gates are tested independently of the checksum.
+func encodeWith(version, algo byte, hash []byte) []byte {
+	raw := make([]byte, AddrLen)
+	raw[0] = version
+	raw[1] = algo
+	copy(raw[2:2+HashLen], hash)
+	inner := spx.Keccak256(raw[:2+HashLen])
+	outer := spx.Keccak256(inner[:])
+	copy(raw[2+HashLen:], outer[:4])
+	return raw
+}
+
+// TestWrongVersion checks the version byte is enforced even with a valid checksum.
+func TestWrongVersion(t *testing.T) {
+	d := &pqDriver{}
+	raw := base58.Decode(d.PubKeyToAddr(testPubKey()))
+	hash := raw[2 : 2+HashLen]
+	// The helper must reproduce a valid address before it is used for the negative cases.
+	if got := encodeWith(Version, AlgoLeanSPHINCS, hash); !bytes.Equal(got, raw) {
+		t.Fatal("encodeWith does not reproduce the valid address")
+	}
+	for _, version := range []byte{0, 8, 10, 255} {
+		err := d.ValidateAddr(base58.Encode(encodeWith(version, AlgoLeanSPHINCS, hash)))
+		if !errors.Is(err, address.ErrCheckVersion) {
+			t.Fatalf("version %d: err=%v, want ErrCheckVersion", version, err)
+		}
+	}
+}
+
+// TestWrongAlgoID checks the algorithm ID is part of the address contract even with
+// a recomputed checksum.
 func TestWrongAlgoID(t *testing.T) {
 	d := &pqDriver{}
 	raw := base58.Decode(d.PubKeyToAddr(testPubKey()))
-	bad := make([]byte, len(raw))
-	copy(bad, raw)
-	bad[1] = 2 // algoID 2 is not defined by CIP-002
-	if err := d.ValidateAddr(base58.Encode(bad)); err == nil {
-		t.Fatal("unknown algorithm ID accepted")
-	}
-	// Even with a recomputed checksum the unknown algorithm must be refused.
-	fixed := encodeAddr(raw[2 : 2+HashLen])
-	fixed[1] = 2
-	if err := d.ValidateAddr(base58.Encode(fixed)); err == nil {
-		t.Fatal("unknown algorithm ID accepted with a valid checksum")
+	hash := raw[2 : 2+HashLen]
+	for _, algo := range []byte{0, 2, 255} {
+		err := d.ValidateAddr(base58.Encode(encodeWith(Version, algo, hash)))
+		if !errors.Is(err, ErrInvalidAddr) {
+			t.Fatalf("algoID %d: err=%v, want ErrInvalidAddr", algo, err)
+		}
 	}
 }
 

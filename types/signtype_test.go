@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/33cn/chain33/common"
+	"github.com/33cn/chain33/common/crypto"
 	_ "github.com/33cn/chain33/system/address"
 	_ "github.com/33cn/chain33/system/crypto/init"
 	"github.com/33cn/chain33/system/crypto/sm2"
@@ -35,4 +36,29 @@ func TestCheckSignRecoversFromDriverPanic(t *testing.T) {
 	require.NotPanics(t, func() {
 		require.False(t, types.CheckSign([]byte("data"), "coins", sign, 1))
 	})
+}
+
+// TestCheckSignRejectsLegacyCryptoOverPQAddress pins the reverse address-to-crypto
+// binding: a legacy crypto driver must not borrow the pq-v2 address format, even
+// though its own signature type check has no opinion about the address ID. The
+// signature does not cover Ty, so without this check a secp256k1 or ed25519
+// signature could be retyped to derive a pq-v2 address from the same public key.
+func TestCheckSignRejectsLegacyCryptoOverPQAddress(t *testing.T) {
+	for _, cryptoID := range []int32{types.SECP256K1, types.ED25519} {
+		cr, err := crypto.Load(types.GetSignName("", int(cryptoID)), -1)
+		require.NoError(t, err)
+		priv, err := cr.GenKey()
+		require.NoError(t, err)
+
+		tx := &types.Transaction{
+			Execer:  []byte("coins"),
+			Payload: []byte("legacy crypto over pq address"),
+			Fee:     1,
+			Nonce:   1,
+			ChainID: 1,
+		}
+		tx.Sign(types.EncodeSignID(cryptoID, types.PQAddressID), priv)
+		require.ErrorIs(t, types.CheckSignAddress(tx.GetSignature()), types.ErrSign)
+		require.False(t, tx.CheckSign(1), "crypto ID %d was accepted over a pq-v2 address", cryptoID)
+	}
 }

@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/33cn/chain33/common"
+	"github.com/33cn/chain33/common/address"
 	"github.com/33cn/chain33/common/crypto"
 )
 
@@ -217,6 +218,11 @@ func checkSign(data []byte, execer string, sign *Signature, blockHeight int64, t
 	// type carries another address id (or any other rewritten field) is rejected even
 	// though the bytes still verify under the original key.
 	if binder, ok := c.(crypto.SignTyBinder); ok && !binder.ValidSignTy(sign.Ty) {
+		return false
+	}
+	// The address format may only be used with the crypto driver it declares, so a
+	// legacy signature cannot be retyped to derive a pq-v2 address from its key.
+	if cryptoID := address.GetCryptoID(ExtractAddressID(sign.Ty)); cryptoID > 0 && cryptoID != ExtractCryptoID(sign.Ty) {
 		return false
 	}
 	if txCtx != nil {

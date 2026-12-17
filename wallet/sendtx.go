@@ -118,7 +118,7 @@ func (wallet *Wallet) sendTransaction(payload types.Message, execer []byte, priv
 	if err != nil {
 		return nil, err
 	}
-	signID := types.EncodeSignID(int32(wallet.SignType), addressID)
+	signID := types.EncodeSignID(int32(signTypeForAddress(wallet.SignType, addressID)), addressID)
 	tx.SetExpire(wallet.client.GetConfig(), time.Second*120)
 	// 手续费在签名前确定且被签名覆盖, 必须按驱动实际产出的签名长度估算。
 	fee, err := getRealFeeForSignID(tx, signID, proper.ProperFee)
@@ -279,7 +279,7 @@ func (wallet *Wallet) createSendToAddress(addrto string, amount int64, note stri
 }
 
 func (wallet *Wallet) sendToAddress(priv crypto.PrivKey, addressID int32, addrto string, amount int64, note string, Istoken bool, tokenSymbol string) (*types.ReplyHash, error) {
-	signID := types.EncodeSignID(int32(wallet.SignType), addressID)
+	signID := types.EncodeSignID(int32(signTypeForAddress(wallet.SignType, addressID)), addressID)
 	tx, err := wallet.createSendToAddress(addrto, amount, note, Istoken, tokenSymbol, signID)
 	if err != nil {
 		return nil, err

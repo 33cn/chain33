@@ -45,7 +45,9 @@ var ErrInvalidAddr = errors.New("pq: invalid address")
 type pqDriver struct{}
 
 func init() {
-	address.RegisterDriver(AddressID, &pqDriver{}, 0)
+	// The pq-v2 format is disabled by default; enable it at a block height through
+	// [address.enableHeight] pq=<height> together with the leanSPHINCS crypto driver.
+	address.RegisterDriver(AddressID, &pqDriver{}, -1)
 }
 
 // hashPubKey returns keccak256("C33-PQ-ADDR-v1" ‖ algoID ‖ pubkey).

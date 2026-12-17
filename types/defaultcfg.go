@@ -16,12 +16,14 @@ ChainID=33
 defaultDriver="btc"
 [address.enableHeight]
 eth=-2
+# pq=0 # CIP-002 pq-v2 address is disabled by default; uncomment and set the activation height to enable it
 
 # crypto模块配置
 [crypto]
-enableTypes=[]    #设置启用的加密插件名称，不配置启用所有
+enableTypes=[]    #设置启用的加密插件名称，不配置启用所有默认启用的插件；默认禁用的插件（如 leansphincs）需显式列出
 [crypto.enableHeight]  #配置已启用插件的启用高度，不配置采用默认高度0， 负数表示不启用
 secp256k1=0
+# leansphincs=0 # CIP-002 PQ signature; list leansphincs in enableTypes to activate it
 [crypto.sub.secp256k1] #支持插件子配置
 
 [crypto.sub.secp256k1eth]

@@ -119,6 +119,15 @@ func (d Driver) TxSignMessage(ctx crypto.TxSignContext, msg []byte) []byte {
 
 var _ crypto.TxSignMessageBuilder = Driver{}
 
+// SignatureSize implements crypto.SignSizeReporter. A PQ signature is 7,740 bytes,
+// far larger than the fixed allowance GetRealFee uses for an unreported driver.
+func (d Driver) SignatureSize() int { return SigSize }
+
+// PubkeySize implements crypto.SignSizeReporter: the public key is root ‖ P.
+func (d Driver) PubkeySize() int { return PubKeySize }
+
+var _ crypto.SignSizeReporter = Driver{}
+
 // signTyAddressIDOffset is the address ID offset used by types.EncodeSignID. The
 // crypto package cannot import types, so the canonical type is assembled here.
 const signTyAddressIDOffset = 12
@@ -294,5 +303,8 @@ func (sig SignatureLeansphincs) Equals(other crypto.Signature) bool {
 }
 
 func init() {
-	crypto.Register(Name, &Driver{}, crypto.WithRegOptionTypeID(ID))
+	// CIP-002 stage A changes the accepted transaction set, so the driver stays
+	// disabled until an operator lists it in crypto.enableTypes (and, if desired,
+	// sets its activation height in crypto.enableHeight).
+	crypto.Register(Name, &Driver{}, crypto.WithRegOptionTypeID(ID), crypto.WithRegOptionDefaultDisable())
 }

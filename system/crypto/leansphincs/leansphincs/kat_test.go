@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-// ethlibVectors is the trimmed EthLib vector file (CC0-1.0) vendored from
+// ethlibVectors is the complete EthLib vector file (CC0-1.0) vendored from
 // nconsigny/SPHINCS- test/fixtures/leansphincs-layered-ethlib.json.
 type ethlibVectors struct {
 	KeyGen []struct {
@@ -116,7 +116,24 @@ func TestSignEthlibVectors(t *testing.T) {
 	for _, c := range fx.Sign {
 		c := c
 		t.Run(c.Name, func(t *testing.T) {
-			s, err := NewSigner(mustHex(t, c.Seed))
+			seed := mustHex(t, c.Seed)
+			s, err := NewSigner(seed)
+			if c.Output == nil {
+				// The negative sign vectors exercise one malformed input each.
+				if len(seed) != SeedLen {
+					if !errors.Is(err, ErrInvalidSeedLen) {
+						t.Fatalf("want ErrInvalidSeedLen, got %v", err)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatalf("new signer: %v", err)
+				}
+				if _, err := s.Sign(mustHex(t, c.Message)); !errors.Is(err, ErrInvalidMessageLen) {
+					t.Fatalf("want ErrInvalidMessageLen, got %v", err)
+				}
+				return
+			}
 			if err != nil {
 				t.Fatalf("new signer: %v", err)
 			}

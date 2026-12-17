@@ -6,6 +6,7 @@ package leansphincs_test
 
 import (
 	"bytes"
+	"errors"
 	"testing"
 
 	"github.com/33cn/chain33/common/crypto"
@@ -31,8 +32,25 @@ func TestDriverRegistered(t *testing.T) {
 	if got := crypto.GetName(leansphincs.ID); got != leansphincs.Name {
 		t.Fatalf("GetName(%d)=%q, want %q", leansphincs.ID, got, leansphincs.Name)
 	}
+	// Stage A changes the accepted transaction set, so the driver is disabled
+	// unless the node configuration explicitly enables it.
+	if _, err := crypto.Load(leansphincs.Name, 0); !errors.Is(err, crypto.ErrDriverNotEnable) {
+		t.Fatalf("default load error=%v, want ErrDriverNotEnable", err)
+	}
+	crypto.Init(&crypto.Config{EnableTypes: []string{leansphincs.Name}}, nil)
 	if _, err := crypto.Load(leansphincs.Name, 0); err != nil {
-		t.Fatalf("load driver: %v", err)
+		t.Fatalf("enabled driver load: %v", err)
+	}
+	c, err := crypto.Load(leansphincs.Name, -1)
+	if err != nil {
+		t.Fatalf("load driver for size report: %v", err)
+	}
+	reporter, ok := c.(crypto.SignSizeReporter)
+	if !ok {
+		t.Fatal("leansphincs driver does not implement crypto.SignSizeReporter")
+	}
+	if sigLen, pubLen := reporter.SignatureSize(), reporter.PubkeySize(); sigLen != leansphincs.SigSize || pubLen != leansphincs.PubKeySize {
+		t.Fatalf("size report=(%d,%d), want (%d,%d)", sigLen, pubLen, leansphincs.SigSize, leansphincs.PubKeySize)
 	}
 	// crypto IDs must fit the 12-bit field the sign ID layout reserves.
 	if leansphincs.ID > crypto.MaxManualTypeID {

@@ -387,6 +387,15 @@ func (wallet *Wallet) getPrivKeyByAddr(addr string) (crypto.PrivKey, error) {
 		walletlog.Error("getPrivKeyByAddr", "PrivKeyFromBytes err", err)
 		return nil, err
 	}
+	addressID, err := address.GetAddressType(addr)
+	if err != nil {
+		walletlog.Error("getPrivKeyByAddr", "GetAddressType err", err, "addr", addr)
+		return nil, types.ErrInvalidAddress
+	}
+	if derived := address.PubKeyToAddr(addressID, priv.PubKey().Bytes()); derived != addr {
+		walletlog.Error("getPrivKeyByAddr", "derived address mismatch", "addr", addr, "derived", derived)
+		return nil, types.ErrInvalidAddress
+	}
 	return priv, nil
 }
 
