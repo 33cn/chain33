@@ -95,13 +95,15 @@ func TestProcImportPrivKeySelectsPQCryptoForPQAddress(t *testing.T) {
 // TestCreateNewAccountSelectsPQCryptoForPQAddress creates a pq-v2 account from the
 // wallet seed. The stored key must be the one leanSPHINCS expands to the derived address.
 func TestCreateNewAccountSelectsPQCryptoForPQAddress(t *testing.T) {
+	const (
+		mnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+		wantSeed = "1f0924d3bd85804e1d354564042de2fc39e511d50d93e723d8b8cde65a1d8fe1"
+	)
 	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
 	wallet, _, api := newPQTestWallet(t, cfg)
 	api.On("GetLastHeader").Return(&types.Header{StateHash: []byte("state")}, nil)
 	api.On("StoreGet", mock.Anything).Return(&types.StoreReplyValue{Values: [][]byte{nil}}, nil)
 
-	mnemonic, err := bipwallet.NewMnemonicString(0, 160)
-	require.NoError(t, err)
 	batch := wallet.walletStore.NewBatch(true)
 	ok, err := SaveSeedInBatch(wallet.walletStore.GetDB(), mnemonic, wallet.Password, batch)
 	require.NoError(t, err)
@@ -120,6 +122,28 @@ func TestCreateNewAccountSelectsPQCryptoForPQAddress(t *testing.T) {
 	loaded, err := wallet.getPrivKeyByAddr(got.Acc.Addr)
 	require.NoError(t, err, "created pq-v2 account must sign from its own address")
 	require.Equal(t, got.Acc.Addr, address.PubKeyToAddr(types.PQAddressID, loaded.PubKey().Bytes()))
+	require.Equal(t, wantSeed, hex.EncodeToString(loaded.Bytes()), "CIP-002 4.3.3 seed for account 0")
+}
+
+// TestGetPrivkeyBySeedCIP002 pins the CIP-002 section 4.3.3 derivation: BIP-39 seed
+// as the root secret, then HKDF-SHA256 with info "C33-PQ-LEANSPHINCS" to S_0. Account
+// 0 is the CIP vector; the next account appends its big-endian index to that info.
+func TestGetPrivkeyBySeedCIP002(t *testing.T) {
+	const (
+		mnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+		want0    = "1f0924d3bd85804e1d354564042de2fc39e511d50d93e723d8b8cde65a1d8fe1"
+		want1    = "3ad447d25e0e3078bcdb1f76830655467365f103dab69d272d91464d658e3d95"
+	)
+	db, err := dbm.NewGoMemDB("pq-seed-test", "", 0)
+	require.NoError(t, err)
+
+	got0, err := GetPrivkeyBySeed(db, mnemonic, 0, int(types.PQCryptoID), bipwallet.TypeBty)
+	require.NoError(t, err)
+	require.Equal(t, want0, got0)
+
+	got1, err := GetPrivkeyBySeed(db, mnemonic, 0, int(types.PQCryptoID), bipwallet.TypeBty)
+	require.NoError(t, err)
+	require.Equal(t, want1, got1)
 }
 
 // TestGetPrivKeyByAddrRejectsMismatch checks the stored key is verified against the
