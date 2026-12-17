@@ -1,5 +1,18 @@
 changelog
 
+## [1.76.1](https://github.com/33cn/chain33/compare/v1.76.0...v1.76.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **rpc,wallet:** estimate payer fees at group creation and preserve signed members ([0e9184f](https://github.com/33cn/chain33/commit/0e9184f9303c75b1adc938888f6c28fbafa71927))
+* **types,crypto,wallet:** bind signature type to driver and size fees before signing ([a5f35af](https://github.com/33cn/chain33/commit/a5f35af48a71dcc6884c2a158944b9614628ceda))
+* **types,wallet,mempool:** address review on PQ fee estimation ([489c239](https://github.com/33cn/chain33/commit/489c239d375858042233c67d9c9e5bcf00155646))
+* **types,wallet:** use secure RNG for transaction nonces ([2ff6ef2](https://github.com/33cn/chain33/commit/2ff6ef2352d1c4a8efc059af561c9fbb3455d9d3))
+* **types:** estimate unsigned transaction fees with a prefilled public key ([7c2a447](https://github.com/33cn/chain33/commit/7c2a447310dc90ce03094c8280bbc7bf4d90494e))
+* **wallet,mempool,types:** charge group head and check group members ([aa2060e](https://github.com/33cn/chain33/commit/aa2060ee500dd5b132d9ecdf5aef19ad18f18714))
+* **wallet:** skip balance merges when fees consume the entire balance ([ffa90ed](https://github.com/33cn/chain33/commit/ffa90edc2a2530f3f32557b376be8e69c91fc724))
+
 # [1.76.0](https://github.com/33cn/chain33/compare/v1.75.12...v1.76.0) (2026-12-16)
 
 
