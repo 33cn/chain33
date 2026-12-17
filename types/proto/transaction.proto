@@ -75,6 +75,8 @@ message NoBalanceTxs {
     string          payAddr = 2;
     string          privkey = 3;
     string          expire  = 4;
+    // 仅用于预估代付交易的签名尺寸，未指定或为 0 时预留 300 字节
+    int32 paySignID = 5;
 }
 
 // payAddr 可以支持 1. 地址 2. 私钥

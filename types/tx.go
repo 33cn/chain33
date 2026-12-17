@@ -71,7 +71,9 @@ func TxCacheSet(tx *Transaction, txc *TransactionCache) {
 	txCache.Add(tx, txc)
 }
 
-// CreateTxGroup 创建组交易, feeRate传入交易费率, 建议通过系统GetProperFee获取
+// CreateTxGroup 创建组交易, feeRate传入交易费率, 建议通过系统GetProperFee获取。
+// 这里还不知道用哪个签名驱动, 因此按未签名交易的固定预留估算; 钱包签名交易组时
+// 可以设置 Signature.Ty 提示签名类型，并用 Transactions.GetRealFee 抬高 Txs[0].Fee。
 func CreateTxGroup(txs []*Transaction, feeRate int64) (*Transactions, error) {
 	if len(txs) < 2 {
 		return nil, ErrTxGroupCountLessThanTwo
@@ -390,19 +392,10 @@ func (tx *TransactionCache) GetTotalFee(minFee int64) (int64, error) {
 		tx.checkok = err
 		return 0, err
 	}
-	var totalfee int64
 	if txgroup == nil {
 		return tx.GetRealFee(minFee)
 	}
-	txs := txgroup.Txs
-	for i := 0; i < len(txs); i++ {
-		fee, err := txs[i].GetRealFee(minFee)
-		if err != nil {
-			return 0, err
-		}
-		totalfee += fee
-	}
-	return totalfee, nil
+	return txgroup.GetRealFee(minFee)
 }
 
 // GetTxGroup 获取交易组
@@ -605,19 +598,54 @@ func (tx *Transaction) SetExpire(cfg *Chain33Config, expire time.Duration) {
 	}
 }
 
-// GetRealFee 获取交易真实费用
+// hasSignTypeHint treats empty signature bytes as a fee estimation hint, even with a public key.
+// This assumes completed transactions carry non-empty signature bytes.
+func (tx *Transaction) hasSignTypeHint() bool {
+	return tx.Signature != nil && len(tx.Signature.Signature) == 0
+}
+
+// GetRealFee 获取交易真实费用。未签名交易可以用 Signature.Ty 作为签名类型提示，由
+// 实现 crypto.SignSizeReporter 的驱动报告签名/公钥长度；未报告时沿用 300 字节预留。
 func (tx *Transaction) GetRealFee(minFee int64) (int64, error) {
 	txSize := Size(tx)
-	//如果签名为空，那么加上签名的空间
 	if tx.Signature == nil {
 		txSize += 300
+	} else if tx.hasSignTypeHint() {
+		sigSize, pubSize, ok := SignSizeHint(string(tx.Execer), tx.Signature.Ty)
+		if !ok {
+			txSize += 300
+		} else {
+			if sigSize > MaxTxSize || pubSize > MaxTxSize {
+				return 0, ErrTxMsgSizeTooBig
+			}
+			// Size(tx) 已包含预填的公钥。另预留 32 字节用于 protobuf 编码和 Fee 增长。
+			txSize += sigSize + max(0, pubSize-len(tx.Signature.Pubkey)) + 32
+		}
 	}
 	if txSize > MaxTxSize {
 		return 0, ErrTxMsgSizeTooBig
 	}
-	// 检查交易费是否小于最低值
-	realFee := int64(txSize/1000+1) * minFee
-	return realFee, nil
+	return int64(txSize/1000+1) * minFee, nil
+}
+
+// GetRealFee 按每笔交易自己的签名或签名类型提示累加组费。
+func (txgroup *Transactions) GetRealFee(minFee int64) (int64, error) {
+	txs := txgroup.GetTxs()
+	if len(txs) < 2 {
+		return 0, ErrTxGroupCountLessThanTwo
+	}
+	var total int64
+	for _, tx := range txs {
+		if tx == nil {
+			return 0, ErrTxGroupEmpty
+		}
+		fee, err := tx.GetRealFee(minFee)
+		if err != nil {
+			return 0, err
+		}
+		total += fee
+	}
+	return total, nil
 }
 
 // SetRealFee 设置交易真实费用

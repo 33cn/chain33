@@ -7,7 +7,6 @@ package types
 import (
 	"bytes"
 	"encoding/json"
-	"math/rand"
 	"reflect"
 	"strings"
 	"unicode"
@@ -16,12 +15,9 @@ import (
 	"google.golang.org/protobuf/types/dynamicpb"
 
 	"github.com/33cn/chain33/common/address"
+	"github.com/33cn/chain33/common/crypto"
 	"github.com/golang/protobuf/proto"
 )
-
-func init() {
-	rand.Seed(Now().UnixNano())
-}
 
 // LogType 结构体类型
 type LogType interface {
@@ -172,7 +168,7 @@ func CreateFormatTx(c *Chain33Config, execName string, payload []byte) (*Transac
 // FormatTx 格式化tx交易
 func FormatTx(c *Chain33Config, execName string, tx *Transaction) (*Transaction, error) {
 	//填写nonce,execer,to, fee 等信息, 后面会增加一个修改transaction的函数，会加上execer fee 等的修改
-	tx.Nonce = rand.Int63()
+	tx.Nonce = crypto.CRandInt63()
 	tx.ChainID = c.GetChainID()
 	tx.Execer = []byte(execName)
 	//平行链，所有的to地址都是合约地址
@@ -192,7 +188,7 @@ func FormatTx(c *Chain33Config, execName string, tx *Transaction) (*Transaction,
 // FormatTxExt 根据输入参数格式化tx
 func FormatTxExt(chainID int32, isPara bool, minFee int64, execName string, tx *Transaction) (*Transaction, error) {
 	//填写nonce,execer,to, fee 等信息, 后面会增加一个修改transaction的函数，会加上execer fee 等的修改
-	tx.Nonce = rand.Int63()
+	tx.Nonce = crypto.CRandInt63()
 	tx.ChainID = chainID
 	tx.Execer = []byte(execName)
 	//平行链，所有的to地址都是合约地址
