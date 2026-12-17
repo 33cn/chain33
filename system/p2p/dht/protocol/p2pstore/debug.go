@@ -1,3 +1,4 @@
+// Package p2pstore stores chunks in the DHT.
 package p2pstore
 
 // TODO: debug, to delete soon

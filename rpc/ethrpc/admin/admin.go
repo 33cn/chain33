@@ -1,3 +1,4 @@
+// Package admin implements the ethrpc admin namespace.
 package admin
 
 import (

@@ -1,5 +1,79 @@
 changelog
 
+## [1.76.1](https://github.com/33cn/chain33/compare/v1.76.0...v1.76.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **rpc,wallet:** estimate payer fees at group creation and preserve signed members ([0e9184f](https://github.com/33cn/chain33/commit/0e9184f9303c75b1adc938888f6c28fbafa71927))
+* **types,crypto,wallet:** bind signature type to driver and size fees before signing ([a5f35af](https://github.com/33cn/chain33/commit/a5f35af48a71dcc6884c2a158944b9614628ceda))
+* **types,wallet,mempool:** address review on PQ fee estimation ([489c239](https://github.com/33cn/chain33/commit/489c239d375858042233c67d9c9e5bcf00155646))
+* **types,wallet:** use secure RNG for transaction nonces ([2ff6ef2](https://github.com/33cn/chain33/commit/2ff6ef2352d1c4a8efc059af561c9fbb3455d9d3))
+* **types:** estimate unsigned transaction fees with a prefilled public key ([7c2a447](https://github.com/33cn/chain33/commit/7c2a447310dc90ce03094c8280bbc7bf4d90494e))
+* **wallet,mempool,types:** charge group head and check group members ([aa2060e](https://github.com/33cn/chain33/commit/aa2060ee500dd5b132d9ecdf5aef19ad18f18714))
+* **wallet:** skip balance merges when fees consume the entire balance ([ffa90ed](https://github.com/33cn/chain33/commit/ffa90edc2a2530f3f32557b376be8e69c91fc724))
+
+# [1.76.0](https://github.com/33cn/chain33/compare/v1.75.12...v1.76.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* **executor:** validate proxy carrier version before unwrapping ([8c866aa](https://github.com/33cn/chain33/commit/8c866aa43158d93d4a2656e6f56c61904dd8d9f4))
+* **types:** enforce transaction MaxVersion and expose version in RPC ([1c78b43](https://github.com/33cn/chain33/commit/1c78b435946089ae9a141b07b4da03840aa678b5))
+* **types:** reject nonzero versions in ETH transaction envelopes ([1b0d884](https://github.com/33cn/chain33/commit/1b0d884efdacf98f9496f67ea23b9a6f8aebef05))
+
+
+### Features
+
+* **types:** add transaction version field ([15c8c89](https://github.com/33cn/chain33/commit/15c8c8998fc63e66079bd1a203875ea3313e87b8))
+
+## [1.75.12](https://github.com/33cn/chain33/compare/v1.75.11...v1.75.12) (2026-12-16)
+
+
+### Bug Fixes
+
+* **executor:** advance the evm nonce of a kept eth transaction that failed to execute ([#1437](https://github.com/33cn/chain33/issues/1437)) ([e9454c3](https://github.com/33cn/chain33/commit/e9454c3da22c154304ddcc4973dacf4d82c95aab))
+
+## [1.75.11](https://github.com/33cn/chain33/compare/v1.75.10...v1.75.11) (2026-12-16)
+
+
+### Bug Fixes
+
+* **util,mempool:** verify on misaligned mempool replies and rollback re-entry ([221cd45](https://github.com/33cn/chain33/commit/221cd4513168d6c80300c412afe9439e410803b4))
+* **util:** only skip signature checks for the identical pooled transaction ([fca5f76](https://github.com/33cn/chain33/commit/fca5f7671d32175a7b097734456cd0815343fee8))
+
+## [1.75.10](https://github.com/33cn/chain33/compare/v1.75.9...v1.75.10) (2026-12-16)
+
+
+### Bug Fixes
+
+* **ethrpc:** align eth_sign V encoding and harden Sign input handling ([1e33047](https://github.com/33cn/chain33/commit/1e33047fb452fb984c83716d0c6f04890dfd93a1))
+* **ethrpc:** format personal_sign messages from raw bytes ([0776c79](https://github.com/33cn/chain33/commit/0776c790ff69e8f2482c23b2ea04b3945429a325))
+* **ethrpc:** sign eth_sign messages with the EIP-191 prefix ([b767465](https://github.com/33cn/chain33/commit/b76746513f5c3ac5874134f3787cc9998fed2f8f))
+
+## [1.75.9](https://github.com/33cn/chain33/compare/v1.75.8...v1.75.9) (2026-12-11)
+
+
+### Bug Fixes
+
+* **executor:** clear pending LocalDB writes on rollback ([8bd41ba](https://github.com/33cn/chain33/commit/8bd41ba335bb05df12c6237f97d570b3b8227f3b))
+* **executor:** discard rolled-back LocalDB writes ([eb96ad2](https://github.com/33cn/chain33/commit/eb96ad2c02894c7024f1b9d5ff48276a53c99c8d))
+* **executor:** preserve pending writes across rollback ([62b1df5](https://github.com/33cn/chain33/commit/62b1df5d387e3e99372150f2f8b84cff1be6f3cf))
+
+## [1.75.8](https://github.com/33cn/chain33/compare/v1.75.7...v1.75.8) (2026-12-11)
+
+
+### Bug Fixes
+
+* **lint:** make the lint gate effective on Go 1.23 ([#1434](https://github.com/33cn/chain33/issues/1434)) ([b7714c2](https://github.com/33cn/chain33/commit/b7714c2737924a197b0d0c9d999892ec430a9190))
+
+## [1.75.7](https://github.com/33cn/chain33/compare/v1.75.6...v1.75.7) (2026-12-09)
+
+
+### Bug Fixes
+
+* **types,mempool,executor:** harden signature type handling ([#1430](https://github.com/33cn/chain33/issues/1430)) ([c194e91](https://github.com/33cn/chain33/commit/c194e91e182124a7eda2bac25c019ec70d7a6de2))
+
 ## [1.75.6](https://github.com/33cn/chain33/compare/v1.75.5...v1.75.6) (2026-12-08)
 
 

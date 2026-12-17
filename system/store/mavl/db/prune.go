@@ -236,7 +236,7 @@ func pruningFirstLevelNode(db dbm.DB, curHeight int64, treeCfg *TreeConfig) {
 	}
 }
 
-func addLeafCountKeyToSecondLevel(db dbm.DB, kvs []*types.KeyValue, batch dbm.Batch) {
+func addLeafCountKeyToSecondLevel(_ dbm.DB, kvs []*types.KeyValue, batch dbm.Batch) {
 	batch.Reset()
 	for _, kv := range kvs {
 		batch.Delete(kv.Key)

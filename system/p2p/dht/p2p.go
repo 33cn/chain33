@@ -614,13 +614,12 @@ func (p *P2P) doGenAirDropKey() bool {
 		return false
 	}
 	var walletPrivkey string
-	if reply, ok := msg.(*types.ReplyString); !ok {
+	reply, ok := msg.(*types.ReplyString)
+	if !ok {
 		log.Error("genAirDropKey", "wrong format data", "")
 		panic(err)
-
-	} else {
-		walletPrivkey = reply.GetData()
 	}
+	walletPrivkey = reply.GetData()
 	if walletPrivkey != "" && walletPrivkey[:2] == "0x" {
 		walletPrivkey = walletPrivkey[2:]
 	}

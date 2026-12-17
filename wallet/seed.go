@@ -45,7 +45,7 @@ const BACKUPKEYINDEX = "backupkeyindex"
 // lang = 0 通过英语单词生成种子
 // lang = 1 通过中文生成种子
 // bitsize=128 返回12个单词或者汉子，bitsize+32=160  返回15个单词或者汉子，bitszie=256 返回24个单词或者汉子
-func CreateSeed(folderpath string, lang int32) (string, error) {
+func CreateSeed(_ string, lang int32) (string, error) {
 	mnem, err := bipwallet.NewMnemonicString(int(lang), 160)
 	if err != nil {
 		seedlog.Error("CreateSeed", "NewMnemonicString err", err)
@@ -82,7 +82,7 @@ func VerifySeed(seed string, signType int, coinType uint32) (bool, error) {
 }
 
 // SaveSeedInBatch 保存种子数据到数据库
-func SaveSeedInBatch(db dbm.DB, seed string, password string, batch dbm.Batch) (bool, error) {
+func SaveSeedInBatch(_ dbm.DB, seed string, password string, batch dbm.Batch) (bool, error) {
 	if len(seed) == 0 || len(password) == 0 {
 		return false, types.ErrInvalidParam
 	}

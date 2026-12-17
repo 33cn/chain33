@@ -405,10 +405,9 @@ func (c *SDBClient) recv() (resp []string, err error) {
 				break
 			} else if n == -2 {
 				return nil, newErrorf(err, "parse error")
-			} else {
-				resp = append(resp, rsp)
-				packetBuf = packetBuf[n+1:]
 			}
+			resp = append(resp, rsp)
+			packetBuf = packetBuf[n+1:]
 		}
 	}
 }
@@ -482,10 +481,9 @@ func toValue(val interface{}) *Value {
 		return &Value{val: []byte(v)}
 	} else if v, ok := val.([]byte); ok {
 		return &Value{val: v}
-	} else {
-		dlog.Error("unsupported value type", "value", val)
-		return nil
 	}
+	dlog.Error("unsupported value type", "value", val)
+	return nil
 }
 
 var (

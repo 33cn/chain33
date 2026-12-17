@@ -27,7 +27,7 @@ func ImportCmd() *cobra.Command {
 }
 
 // import 之前默认做处理
-func importPackage(cmd *cobra.Command, args []string) {
+func importPackage(cmd *cobra.Command, _ []string) {
 	out, _ := cmd.Flags().GetString("out")
 	conf, _ := cmd.Flags().GetString("conf")
 	path, _ := cmd.Flags().GetString("path")

@@ -209,7 +209,7 @@ func (v *validator) addBlockHeader(header *types.Header) {
 	}
 }
 
-func (v *validator) validateBlock(ctx context.Context, _ peer.ID, msg *ps.Message) ps.ValidationResult {
+func (v *validator) validateBlock(_ context.Context, _ peer.ID, msg *ps.Message) ps.ValidationResult {
 
 	id := msg.GetFrom()
 	if id == v.Host.ID() {
@@ -281,7 +281,7 @@ func (v *validator) validateBlock(ctx context.Context, _ peer.ID, msg *ps.Messag
 	return ps.ValidationAccept
 }
 
-func (v *validator) validatePeer(ctx context.Context, _ peer.ID, msg *ps.Message) ps.ValidationResult {
+func (v *validator) validatePeer(_ context.Context, _ peer.ID, msg *ps.Message) ps.ValidationResult {
 	id := msg.GetFrom()
 	if v.isDeniedPeer(id) {
 		log.Debug("validatePeer", "topic", *msg.Topic, "denied peer", id.String())
@@ -294,7 +294,7 @@ func isTxErr(err error) bool {
 	return (err != types.ErrMemFull) && (err != types.ErrNotSync)
 }
 
-func (v *validator) validateTx(ctx context.Context, id peer.ID, msg *ps.Message) ps.ValidationResult {
+func (v *validator) validateTx(_ context.Context, _ peer.ID, msg *ps.Message) ps.ValidationResult {
 
 	from := msg.GetFrom()
 	if from == v.Host.ID() {
@@ -324,7 +324,7 @@ func (v *validator) validateTx(ctx context.Context, id peer.ID, msg *ps.Message)
 	return ps.ValidationAccept
 }
 
-func (v *validator) validateBatchTx(ctx context.Context, id peer.ID, msg *ps.Message) ps.ValidationResult {
+func (v *validator) validateBatchTx(_ context.Context, _ peer.ID, msg *ps.Message) ps.ValidationResult {
 
 	from := msg.GetFrom()
 	if from == v.Host.ID() {

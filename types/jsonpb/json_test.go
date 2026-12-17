@@ -955,13 +955,13 @@ func TestAnyWithCustomResolver(t *testing.T) {
 		t.Errorf("an unexpected error while marshaling message: %v", err)
 	}
 	// make an Any with a type URL that won't resolve w/out custom resolver
-	any := &anypb.Any{
+	anyMsg := &anypb.Any{
 		TypeUrl: "https://foobar.com/some.random.MessageKind",
 		Value:   msgBytes,
 	}
 
 	m := Marshaler{AnyResolver: resolver}
-	js, err := m.MarshalToString(any)
+	js, err := m.MarshalToString(anyMsg)
 	if err != nil {
 		t.Errorf("an unexpected error while marshaling any to JSON: %v", err)
 	}
@@ -986,8 +986,8 @@ func TestAnyWithCustomResolver(t *testing.T) {
 	} else if resolvedTypeUrls[1] != "https://foobar.com/some.random.MessageKind" {
 		t.Errorf("custom resolver was invoked with wrong URL: got %q, wanted %q", resolvedTypeUrls[1], "https://foobar.com/some.random.MessageKind")
 	}
-	if !proto.Equal(any, roundTrip) {
-		t.Errorf("message contents not set correctly after unmarshaling JSON: got %s, wanted %s", roundTrip, any)
+	if !proto.Equal(anyMsg, roundTrip) {
+		t.Errorf("message contents not set correctly after unmarshaling JSON: got %s, wanted %s", roundTrip, anyMsg)
 	}
 }
 
@@ -1082,7 +1082,7 @@ func (s *stringField) Descriptor() ([]byte, []int) {
 	return testMessageFD, []int{1}
 }
 
-func (s *stringField) UnmarshalJSONPB(jum *Unmarshaler, js []byte) error {
+func (s *stringField) UnmarshalJSONPB(_ *Unmarshaler, js []byte) error {
 	s.IsSet = true
 	s.StringValue = string(js)
 	return nil
@@ -1113,11 +1113,11 @@ func (m *dynamicMessage) Descriptor() ([]byte, []int) {
 	return testMessageFD, []int{2}
 }
 
-func (m *dynamicMessage) MarshalJSONPB(jm *Marshaler) ([]byte, error) {
+func (m *dynamicMessage) MarshalJSONPB(_ *Marshaler) ([]byte, error) {
 	return []byte(m.RawJSON), nil
 }
 
-func (m *dynamicMessage) UnmarshalJSONPB(jum *Unmarshaler, js []byte) error {
+func (m *dynamicMessage) UnmarshalJSONPB(_ *Unmarshaler, js []byte) error {
 	m.RawJSON = string(js)
 	return nil
 }

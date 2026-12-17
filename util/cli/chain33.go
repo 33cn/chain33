@@ -8,6 +8,7 @@
 //同时共识模式也是可以插拔的。
 //rpc 服务也是可以插拔的
 
+// Package cli provides command line helpers for chain33 binaries.
 package cli
 
 import (

@@ -5,6 +5,7 @@
 package types
 
 import (
+	"encoding/json"
 	"testing"
 
 	rpctypes "github.com/33cn/chain33/rpc/types"
@@ -45,6 +46,25 @@ func TestCheckExpireOpt(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, "H:123", str)
 
+}
+
+func TestDecodeTransactionVersion(t *testing.T) {
+	for _, version := range []int32{0, 1, -1} {
+		input, err := json.Marshal(map[string]int32{"version": version})
+		assert.NoError(t, err)
+		var tx rpctypes.Transaction
+		assert.NoError(t, json.Unmarshal(input, &tx))
+		data, err := json.Marshal(DecodeTransaction(&tx))
+		assert.NoError(t, err)
+		var fields map[string]json.RawMessage
+		assert.NoError(t, json.Unmarshal(data, &fields))
+		if version == 0 {
+			assert.NotContains(t, fields, "version")
+		} else {
+			want, _ := json.Marshal(version)
+			assert.Equal(t, string(want), string(fields["version"]))
+		}
+	}
 }
 
 func TestDecodeTransaction(t *testing.T) {

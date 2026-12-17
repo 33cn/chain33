@@ -15,10 +15,9 @@ func init() {
 }
 
 type addrindexPlugin struct {
-	pluginBase
 }
 
-func (p *addrindexPlugin) CheckEnable(executor *executor, enable bool) (kvs []*types.KeyValue, ok bool, err error) {
+func (p *addrindexPlugin) CheckEnable(_ *executor, enable bool) (kvs []*types.KeyValue, ok bool, err error) {
 	return nil, enable, nil
 }
 

@@ -443,10 +443,6 @@ func (push *Push) hasSubscriberExist(subscribe *types.PushSubscribeReq) (bool, *
 	return false, nil
 }
 
-func (push *Push) subscriberCount() int64 {
-	return push.store.PrefixCount(pushPrefix)
-}
-
 // 向数据库添加交易回执订阅信息
 func (push *Push) persisAndStart(subscribe *types.PushSubscribeReq) error {
 	if len(subscribe.Name) > 128 || len(subscribe.URL) > 1024 {

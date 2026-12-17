@@ -1,3 +1,4 @@
+// Package ethrpc implements the Ethereum-compatible JSON-RPC server.
 package ethrpc
 
 import (

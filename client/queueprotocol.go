@@ -109,12 +109,6 @@ func (q *QueueProtocol) NewMessage(topic string, msgid int64, data interface{}) 
 	return q.client.NewMessage(topic, msgid, data)
 }
 
-func (q *QueueProtocol) setOption(option *QueueProtocolOption) {
-	if option != nil {
-		q.option = *option
-	}
-}
-
 // Send2Mempool send transaction to mempool
 func (q *QueueProtocol) Send2Mempool(param *types.Transaction) (*types.Reply, error) {
 	if param == nil {

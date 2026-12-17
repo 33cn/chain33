@@ -30,9 +30,9 @@ func TestWebhookInputSanitizationBug(t *testing.T) {
 	}
 
 	for _, tc := range maliciousInputs {
-		t.Run(tc.name, func(t *testing.T) {
+		t.Run(tc.name, func(_ *testing.T) {
 			// BUG: original code does no validation
-			buggyValidate := func(input string) bool {
+			buggyValidate := func(_ string) bool {
 				return true // accepts everything
 			}
 

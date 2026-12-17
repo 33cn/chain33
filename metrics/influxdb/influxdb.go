@@ -1,3 +1,4 @@
+// Package influxdb exports chain33 metrics to InfluxDB.
 package influxdb
 
 import (

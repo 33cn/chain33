@@ -17,7 +17,7 @@ func TestMempoolReg(t *testing.T) {
 		Reg("test_nil_driver", nil)
 	})
 
-	testCreate := func(cfg *types.Mempool, sub []byte) queue.Module {
+	testCreate := func(_ *types.Mempool, _ []byte) queue.Module {
 		return nil
 	}
 	Reg("test_driver_1", testCreate)
@@ -28,7 +28,7 @@ func TestMempoolReg(t *testing.T) {
 }
 
 func TestMempoolLoad(t *testing.T) {
-	testCreate := func(cfg *types.Mempool, sub []byte) queue.Module {
+	testCreate := func(_ *types.Mempool, _ []byte) queue.Module {
 		return nil
 	}
 	Reg("test_load_driver", testCreate)

@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func testMsg(topic string, msg SubMsg) {
+func testMsg(_ string, msg SubMsg) {
 	fmt.Println("testMsg", core.PeerID(msg.From).String(), "data", string(msg.Data))
 }
 

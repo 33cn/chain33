@@ -10,13 +10,13 @@ import (
 	"github.com/33cn/chain33/wallet/bipwallet"
 	bip32 "github.com/33cn/chain33/wallet/bipwallet/go-bip32"
 	bip39 "github.com/33cn/chain33/wallet/bipwallet/go-bip39"
-	. "github.com/33cn/chain33/wallet/bipwallet/go-bip44"
+	bip44 "github.com/33cn/chain33/wallet/bipwallet/go-bip44"
 	"github.com/stretchr/testify/assert"
 )
 
 func TestNewKeyFromMnemonic(t *testing.T) {
 	mnemonic := "yellow yellow yellow yellow yellow yellow yellow yellow yellow yellow yellow yellow"
-	fKey, err := NewKeyFromMnemonic(mnemonic, bipwallet.TypeFactomFactoids, bip32.FirstHardenedChild, 0, 0)
+	fKey, err := bip44.NewKeyFromMnemonic(mnemonic, bipwallet.TypeFactomFactoids, bip32.FirstHardenedChild, 0, 0)
 	if err != nil {
 		panic(err)
 	}
@@ -24,7 +24,7 @@ func TestNewKeyFromMnemonic(t *testing.T) {
 		t.Errorf("Invalid Factoid key - %v", fKey.String())
 	}
 
-	ecKey, err := NewKeyFromMnemonic(mnemonic, bipwallet.TypeFactomEntryCredits, bip32.FirstHardenedChild, 0, 0)
+	ecKey, err := bip44.NewKeyFromMnemonic(mnemonic, bipwallet.TypeFactomEntryCredits, bip32.FirstHardenedChild, 0, 0)
 	if err != nil {
 		panic(err)
 	}
@@ -33,7 +33,7 @@ func TestNewKeyFromMnemonic(t *testing.T) {
 	}
 
 	mnemonic = "aaaaaa"
-	_, err = NewKeyFromMnemonic(mnemonic, bipwallet.TypeFactomFactoids, bip32.FirstHardenedChild, 0, 0)
+	_, err = bip44.NewKeyFromMnemonic(mnemonic, bipwallet.TypeFactomFactoids, bip32.FirstHardenedChild, 0, 0)
 	assert.NotNil(t, err)
 }
 
@@ -50,7 +50,7 @@ func TestNewKeyFromMasterKey(t *testing.T) {
 		panic(err)
 	}
 
-	fKey, err := NewKeyFromMasterKey(masterKey, bipwallet.TypeFactomFactoids, bip32.FirstHardenedChild, 0, 0)
+	fKey, err := bip44.NewKeyFromMasterKey(masterKey, bipwallet.TypeFactomFactoids, bip32.FirstHardenedChild, 0, 0)
 	if err != nil {
 		panic(err)
 	}
@@ -58,7 +58,7 @@ func TestNewKeyFromMasterKey(t *testing.T) {
 		t.Errorf("Invalid Factoid key - %v", fKey.String())
 	}
 
-	ecKey, err := NewKeyFromMasterKey(masterKey, bipwallet.TypeFactomEntryCredits, bip32.FirstHardenedChild, 0, 0)
+	ecKey, err := bip44.NewKeyFromMasterKey(masterKey, bipwallet.TypeFactomEntryCredits, bip32.FirstHardenedChild, 0, 0)
 	if err != nil {
 		panic(err)
 	}
@@ -66,7 +66,7 @@ func TestNewKeyFromMasterKey(t *testing.T) {
 		t.Errorf("Invalid EC key - %v", ecKey.String())
 	}
 
-	_, err = NewKeyFromMasterKey(&bip32.Key{}, bipwallet.TypeFactomFactoids, bip32.FirstHardenedChild, 0, 0)
+	_, err = bip44.NewKeyFromMasterKey(&bip32.Key{}, bipwallet.TypeFactomFactoids, bip32.FirstHardenedChild, 0, 0)
 	assert.NotNil(t, err)
 }
 
@@ -123,7 +123,7 @@ func TestTest(t *testing.T) {
 		}
 */ /*
 
-	key, err := NewKeyFromMnemonic(mnemonic, bip32.FirstHardenedChild, 0, 0, 0)
+	key, err := bip44.NewKeyFromMnemonic(mnemonic, bip32.FirstHardenedChild, 0, 0, 0)
 	if err != nil {
 		panic(err)
 	}

@@ -33,6 +33,18 @@ var (
 	txCache  *lru.Cache
 )
 
+// MaxVersion is the highest transaction version accepted by consensus.
+const MaxVersion int32 = 0
+
+// checkTxVersion enforces the version range. height is reserved for a future fork rule.
+func checkTxVersion(version int32, height int64) error {
+	_ = height
+	if version < 0 || version > MaxVersion {
+		return ErrVersion
+	}
+	return nil
+}
+
 func init() {
 	var err error
 	txCache, err = lru.New(10240)
@@ -59,7 +71,9 @@ func TxCacheSet(tx *Transaction, txc *TransactionCache) {
 	txCache.Add(tx, txc)
 }
 
-// CreateTxGroup 创建组交易, feeRate传入交易费率, 建议通过系统GetProperFee获取
+// CreateTxGroup 创建组交易, feeRate传入交易费率, 建议通过系统GetProperFee获取。
+// 这里还不知道用哪个签名驱动, 因此按未签名交易的固定预留估算; 钱包签名交易组时
+// 可以设置 Signature.Ty 提示签名类型，并用 Transactions.GetRealFee 抬高 Txs[0].Fee。
 func CreateTxGroup(txs []*Transaction, feeRate int64) (*Transactions, error) {
 	if len(txs) < 2 {
 		return nil, ErrTxGroupCountLessThanTwo
@@ -353,6 +367,10 @@ func (tx *TransactionCache) Tx() *Transaction {
 func (tx *TransactionCache) Check(cfg *Chain33Config, height, minfee, maxFee int64) error {
 	if !tx.checked {
 		tx.checked = true
+		if err := checkTxVersion(tx.Transaction.Version, height); err != nil {
+			tx.checkok = err
+			return err
+		}
 		txs, err := tx.GetTxGroup()
 		if err != nil {
 			tx.checkok = err
@@ -374,19 +392,10 @@ func (tx *TransactionCache) GetTotalFee(minFee int64) (int64, error) {
 		tx.checkok = err
 		return 0, err
 	}
-	var totalfee int64
 	if txgroup == nil {
 		return tx.GetRealFee(minFee)
 	}
-	txs := txgroup.Txs
-	for i := 0; i < len(txs); i++ {
-		fee, err := txs[i].GetRealFee(minFee)
-		if err != nil {
-			return 0, err
-		}
-		totalfee += fee
-	}
-	return totalfee, nil
+	return txgroup.GetRealFee(minFee)
 }
 
 // GetTxGroup 获取交易组
@@ -512,10 +521,18 @@ func (tx *Transaction) Check(cfg *Chain33Config, height, minfee, maxFee int64) e
 	return tx.CheckAtBlockTime(cfg, height, minfee, maxFee, 0)
 }
 
+// CheckVersion enforces the consensus transaction version range at height.
+func (tx *Transaction) CheckVersion(height int64) error {
+	return checkTxVersion(tx.Version, height)
+}
+
 // CheckAtBlockTime is Check with the block time made explicit. Block execution passes the
 // header time so that the envelope rule reads consensus data instead of the verifier's own
 // clock; other callers pass zero and keep the local-clock behaviour.
 func (tx *Transaction) CheckAtBlockTime(cfg *Chain33Config, height, minfee, maxFee, blockTime int64) error {
+	if err := checkTxVersion(tx.Version, height); err != nil {
+		return err
+	}
 	group, err := tx.GetTxGroup()
 	if err != nil {
 		return err
@@ -527,6 +544,10 @@ func (tx *Transaction) CheckAtBlockTime(cfg *Chain33Config, height, minfee, maxF
 }
 
 func (tx *Transaction) check(cfg *Chain33Config, height, minfee, maxFee, blockTime int64) error {
+	// 版本是共识规则, 与手续费无关, 必须在 minfee 提前返回之前检查, 也要覆盖交易组成员。
+	if err := checkTxVersion(tx.Version, height); err != nil {
+		return err
+	}
 	// chainID 校验与手续费无关, 必须位于 minfee 提前返回之前。
 	// 该提前返回的语义只是「不收最低手续费」, 不应连带跳过 chainID ——
 	// 历史上 chainID 检查写在手续费逻辑内, 导致 minfee=0 时(单笔交易,
@@ -584,19 +605,54 @@ func (tx *Transaction) SetExpire(cfg *Chain33Config, expire time.Duration) {
 	}
 }
 
-// GetRealFee 获取交易真实费用
+// hasSignTypeHint treats empty signature bytes as a fee estimation hint, even with a public key.
+// This assumes completed transactions carry non-empty signature bytes.
+func (tx *Transaction) hasSignTypeHint() bool {
+	return tx.Signature != nil && len(tx.Signature.Signature) == 0
+}
+
+// GetRealFee 获取交易真实费用。未签名交易可以用 Signature.Ty 作为签名类型提示，由
+// 实现 crypto.SignSizeReporter 的驱动报告签名/公钥长度；未报告时沿用 300 字节预留。
 func (tx *Transaction) GetRealFee(minFee int64) (int64, error) {
 	txSize := Size(tx)
-	//如果签名为空，那么加上签名的空间
 	if tx.Signature == nil {
 		txSize += 300
+	} else if tx.hasSignTypeHint() {
+		sigSize, pubSize, ok := SignSizeHint(string(tx.Execer), tx.Signature.Ty)
+		if !ok {
+			txSize += 300
+		} else {
+			if sigSize > MaxTxSize || pubSize > MaxTxSize {
+				return 0, ErrTxMsgSizeTooBig
+			}
+			// Size(tx) 已包含预填的公钥。另预留 32 字节用于 protobuf 编码和 Fee 增长。
+			txSize += sigSize + max(0, pubSize-len(tx.Signature.Pubkey)) + 32
+		}
 	}
 	if txSize > MaxTxSize {
 		return 0, ErrTxMsgSizeTooBig
 	}
-	// 检查交易费是否小于最低值
-	realFee := int64(txSize/1000+1) * minFee
-	return realFee, nil
+	return int64(txSize/1000+1) * minFee, nil
+}
+
+// GetRealFee 按每笔交易自己的签名或签名类型提示累加组费。
+func (txgroup *Transactions) GetRealFee(minFee int64) (int64, error) {
+	txs := txgroup.GetTxs()
+	if len(txs) < 2 {
+		return 0, ErrTxGroupCountLessThanTwo
+	}
+	var total int64
+	for _, tx := range txs {
+		if tx == nil {
+			return 0, ErrTxGroupEmpty
+		}
+		fee, err := tx.GetRealFee(minFee)
+		if err != nil {
+			return 0, err
+		}
+		total += fee
+	}
+	return total, nil
 }
 
 // SetRealFee 设置交易真实费用
@@ -688,6 +744,7 @@ func (tx *Transaction) JSON() string {
 		Header     string `json:"header,omitempty"`
 		Next       string `json:"next,omitempty"`
 		ChainID    int32  `json:"chainID,omitempty"`
+		Version    int32  `json:"version,omitempty"`
 	}
 
 	newtx := &transaction{}
@@ -703,6 +760,7 @@ func (tx *Transaction) JSON() string {
 	newtx.Header = hex.EncodeToString(tx.Header)
 	newtx.Next = hex.EncodeToString(tx.Next)
 	newtx.ChainID = tx.ChainID
+	newtx.Version = tx.Version
 
 	data, err := json.MarshalIndent(newtx, "", "\t")
 	if err != nil {
@@ -930,6 +988,7 @@ func CloneTx(tx *Transaction) *Transaction {
 	copytx.Header = tx.Header
 	copytx.Next = tx.Next
 	copytx.ChainID = tx.ChainID
+	copytx.Version = tx.Version
 	return copytx
 }
 
@@ -1005,6 +1064,11 @@ func (tx *Transaction) checkEthSignEnvelope(cfg *Chain33Config, blockTime int64)
 	// derives a different sender and skips the eth nonce and write-permission rules, so
 	// only the exact type the eth assembler produces is accepted once this rule is active.
 	if !IsEthSignID(tx.GetSignature().GetTy()) {
+		return ErrSign
+	}
+	// The eth assembler only produces version zero. The embedded signature does not
+	// cover Version, and TransactionChain33 has no version field to compare below.
+	if tx.Version != 0 {
 		return ErrSign
 	}
 	envelope := &stypes.TransactionChain33{

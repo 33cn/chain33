@@ -254,6 +254,6 @@ func (db *BaseDB) BeginTx() (TxKV, error) {
 }
 
 // CompactRange call panic when CompactRange not rewrite
-func (db *BaseDB) CompactRange(start, limit []byte) error {
+func (db *BaseDB) CompactRange(_, _ []byte) error {
 	panic("CompactRange not impl")
 }

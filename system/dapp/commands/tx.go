@@ -61,7 +61,7 @@ func addQueryTxByAddrFlags(cmd *cobra.Command) {
 	cmd.Flags().Int64P("index", "i", 0, "query from index of tx in block height[0-100000] (default 0)")
 }
 
-func queryTxByAddr(cmd *cobra.Command, args []string) {
+func queryTxByAddr(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	addr, _ := cmd.Flags().GetString("addr")
 	flag, _ := cmd.Flags().GetInt32("flag")
@@ -105,7 +105,7 @@ func addQueryTxFeeByAddrFlags(cmd *cobra.Command) {
 	cmd.Flags().Int64P("index", "i", 0, "query from index of tx in block height[0-100000] (default 0)")
 }
 
-func queryTxFeeByAddr(cmd *cobra.Command, args []string) {
+func queryTxFeeByAddr(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	addr, _ := cmd.Flags().GetString("addr")
 	flag, _ := cmd.Flags().GetInt32("flag")
@@ -150,7 +150,7 @@ func addQueryTxFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("hash")
 }
 
-func queryTx(cmd *cobra.Command, args []string) {
+func queryTx(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	hash, _ := cmd.Flags().GetString("hash")
 	if len(hash) != 66 && len(hash) != 64 {
@@ -209,7 +209,7 @@ func addGetTxsByHashesFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("hashes")
 }
 
-func getTxsByHashes(cmd *cobra.Command, args []string) {
+func getTxsByHashes(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	hashes, _ := cmd.Flags().GetString("hashes")
 	hashesArr := strings.Split(hashes, " ")
@@ -273,7 +273,7 @@ func addGetRawTxFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("hash")
 }
 
-func getTxHexByHash(cmd *cobra.Command, args []string) {
+func getTxHexByHash(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	txHash, _ := cmd.Flags().GetString("hash")
 	params := rpctypes.QueryParm{
@@ -300,7 +300,7 @@ func addDecodeTxFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("data")
 }
 
-func decodeTx(cmd *cobra.Command, args []string) {
+func decodeTx(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	data, _ := cmd.Flags().GetString("data")
 	params := types.ReqDecodeRawTransaction{
@@ -339,7 +339,7 @@ func addAddrViewFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("addr")
 }
 
-func viewAddress(cmd *cobra.Command, args []string) {
+func viewAddress(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	addr, _ := cmd.Flags().GetString("addr")
 	params := types.ReqAddr{
@@ -390,7 +390,7 @@ func addReWriteRawTxFlags(cmd *cobra.Command) {
 	cmd.Flags().Int32P("index", "i", 0, "transaction index to be signed")
 }
 
-func reWriteRawTx(cmd *cobra.Command, args []string) {
+func reWriteRawTx(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	txHex, _ := cmd.Flags().GetString("tx")
 	to, _ := cmd.Flags().GetString("to")

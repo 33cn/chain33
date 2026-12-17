@@ -81,7 +81,7 @@ type KeccakKats struct {
 
 const xorImplementationUnaligned = "generic"
 
-func testUnalignedAndGeneric(t *testing.T, testf func(impl string)) {
+func testUnalignedAndGeneric(_ *testing.T, testf func(impl string)) {
 	xorInOrig, copyOutOrig := xorIn, copyOut
 	xorIn, copyOut = xorInGeneric, copyOutGeneric
 	testf("generic")
@@ -191,7 +191,7 @@ func TestUnalignedWrite(t *testing.T) {
 
 // TestAppend checks that appending works when reallocation is necessary.
 func TestAppend(t *testing.T) {
-	testUnalignedAndGeneric(t, func(impl string) {
+	testUnalignedAndGeneric(t, func(_ string) {
 		d := New224()
 
 		for capacity := 2; capacity <= 66; capacity += 64 {

@@ -1,3 +1,4 @@
+// Package address registers the address drivers.
 package address
 
 import (

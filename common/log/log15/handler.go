@@ -353,7 +353,7 @@ func evaluateLazy(lz Lazy) (interface{}, error) {
 // It is useful for dynamically disabling logging at runtime via
 // a Logger's SetHandler method.
 func DiscardHandler() Handler {
-	return FuncHandler(int(LvlCrit), func(r *Record) error {
+	return FuncHandler(int(LvlCrit), func(_ *Record) error {
 		return nil
 	})
 }

@@ -37,6 +37,18 @@ type SignTyBinder interface {
 	ValidSignTy(ty int32) bool
 }
 
+// SignSizeReporter is implemented by crypto drivers that can tell, without signing
+// anything, how long the signature and public key they produce are. GetRealFee has to
+// charge a transaction before it is signed, and the fixed allowance it uses is far too
+// small for a hash-based post-quantum signature. SignatureSize is the number of bytes
+// placed in Signature.Signature; PubkeySize is the number placed in Signature.Pubkey,
+// and is 0 for drivers that do not carry a separate public key in the signature. A
+// non-positive SignatureSize reports that the driver cannot estimate its output size.
+type SignSizeReporter interface {
+	SignatureSize() int
+	PubkeySize() int
+}
+
 // AggregateCrypto 聚合签名
 type AggregateCrypto interface {
 	Aggregate(sigs []Signature) (Signature, error)

@@ -61,7 +61,7 @@ func LockCmd() *cobra.Command {
 	return cmd
 }
 
-func lock(cmd *cobra.Command, args []string) {
+func lock(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	var res rpctypes.Reply
 	ctx := jsonclient.NewRPCCtx(rpcLaddr, "Chain33.Lock", nil, &res)
@@ -87,7 +87,7 @@ func addUnlockFlags(cmd *cobra.Command) {
 	cmd.Flags().StringP("scope", "s", "wallet", "unlock scope(wallet/ticket)")
 }
 
-func unLock(cmd *cobra.Command, args []string) {
+func unLock(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	pwd, _ := cmd.Flags().GetString("pwd")
 	timeOut, _ := cmd.Flags().GetInt64("time_out")
@@ -123,7 +123,7 @@ func WalletStatusCmd() *cobra.Command {
 	return cmd
 }
 
-func walletStatus(cmd *cobra.Command, args []string) {
+func walletStatus(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	var res rpctypes.WalletStatus
 	ctx := jsonclient.NewRPCCtx(rpcLaddr, "Chain33.GetWalletStatus", nil, &res)
@@ -149,7 +149,7 @@ func addSetPwdFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("new")
 }
 
-func setPwd(cmd *cobra.Command, args []string) {
+func setPwd(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	oldPwd, _ := cmd.Flags().GetString("old")
 	newPwd, _ := cmd.Flags().GetString("new")
@@ -183,7 +183,7 @@ func addWalletListTxsFlags(cmd *cobra.Command) {
 	cmd.Flags().Int32P("direction", "d", 0, "query direction (0: pre page, 1: next page)")
 }
 
-func walletListTxs(cmd *cobra.Command, args []string) {
+func walletListTxs(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	txHash, _ := cmd.Flags().GetString("from")
 	count, _ := cmd.Flags().GetInt32("count")
@@ -242,7 +242,7 @@ func addMergeBalanceFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("to")
 }
 
-func mergeBalance(cmd *cobra.Command, args []string) {
+func mergeBalance(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	toAddr, _ := cmd.Flags().GetString("to")
 	params := types.ReqWalletMergeBalance{
@@ -269,7 +269,7 @@ func addAutoMineFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("flag")
 }
 
-func autoMine(cmd *cobra.Command, args []string) {
+func autoMine(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	flag, _ := cmd.Flags().GetInt32("flag")
 	if flag != 0 && flag != 1 {
@@ -361,7 +361,7 @@ func addSignRawTxWithCertFlags(cmd *cobra.Command) {
 	// Valid time units are "ns", "us" (or "µs"), "ms", "s", "m", "h".
 }
 
-func signRawTxWithCert(cmd *cobra.Command, args []string) {
+func signRawTxWithCert(cmd *cobra.Command, _ []string) {
 	//rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	data, _ := cmd.Flags().GetString("data")
 	signType, _ := cmd.Flags().GetString("signType")
@@ -386,7 +386,7 @@ func signRawTxWithCert(cmd *cobra.Command, args []string) {
 	fmt.Println(signTx)
 }
 
-func noBalanceTx(cmd *cobra.Command, args []string) {
+func noBalanceTx(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	data, _ := cmd.Flags().GetString("data")
 	addr, _ := cmd.Flags().GetString("payaddr")
@@ -411,7 +411,7 @@ func noBalanceTx(cmd *cobra.Command, args []string) {
 	ctx.RunWithoutMarshal()
 }
 
-func signRawTx(cmd *cobra.Command, args []string) {
+func signRawTx(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	data, _ := cmd.Flags().GetString("data")
 	key, _ := cmd.Flags().GetString("key")
@@ -578,7 +578,7 @@ func addSetFeeFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("amount")
 }
 
-func setFee(cmd *cobra.Command, args []string) {
+func setFee(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	amount, _ := cmd.Flags().GetFloat64("amount")
 
@@ -619,7 +619,7 @@ func addSendTxFlags(cmd *cobra.Command) {
 	cmd.Flags().BoolP("ethType", "e", false, "")
 }
 
-func sendTx(cmd *cobra.Command, args []string) {
+func sendTx(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	data, _ := cmd.Flags().GetString("data")
 	token, _ := cmd.Flags().GetString("token")
@@ -658,7 +658,7 @@ func sendTx(cmd *cobra.Command, args []string) {
 	sendTxsInFile(&params, data, outFile, rpcLaddr)
 }
 
-func sendTxsInFile(req *rpctypes.RawParm, in, out, rpc string) {
+func sendTxsInFile(req *rpctypes.RawParm, in, _, rpc string) {
 
 	signTxs := readLines(in)
 	var hashes []string

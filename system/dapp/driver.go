@@ -385,7 +385,7 @@ func (d *DriverBase) Exec(tx *types.Transaction, index int) (receipt *types.Rece
 }
 
 // CheckTx  default:，tx.To address points to the contract address
-func (d *DriverBase) CheckTx(tx *types.Transaction, index int) error {
+func (d *DriverBase) CheckTx(tx *types.Transaction, _ int) error {
 	execer := string(tx.Execer)
 	if ExecAddress(execer) != tx.To {
 		return types.ErrToAddrNotSameToExecAddr
@@ -510,7 +510,7 @@ func (d *DriverBase) GetActionName(tx *types.Transaction) string {
 }
 
 // CheckSignatureData check signature data
-func (d *DriverBase) CheckSignatureData(tx *types.Transaction, index int) bool {
+func (d *DriverBase) CheckSignatureData(_ *types.Transaction, _ int) bool {
 	return true
 }
 

@@ -83,7 +83,7 @@ func parse(key string, data interface{}, d, n int) interface{} {
 	return data
 }
 
-func format64(key string, num float64, d, n int) interface{} {
+func format64(key string, num float64, _, n int) interface{} {
 	if len(keymap) > 0 && !keymap[key] {
 		return num
 	}

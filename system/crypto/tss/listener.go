@@ -1,3 +1,4 @@
+// Package tss implements the threshold signature service.
 package tss
 
 import (

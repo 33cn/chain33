@@ -85,6 +85,7 @@ type Transaction struct {
 	Next       string          `json:"next,omitempty"`
 	Hash       string          `json:"hash,omitempty"`
 	ChainID    int32           `json:"chainID,omitempty"`
+	Version    int32           `json:"version,omitempty"`
 }
 
 // ReceiptLog defines receipt log command

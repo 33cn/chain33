@@ -1,3 +1,4 @@
+// Package main is the webhook command that forwards GitHub events to the queue.
 package main
 
 import (
@@ -30,12 +31,8 @@ func main() {
 	hook, _ := github.New(github.Options.Secret(secret))
 	qhook := make(chan interface{}, 64)
 	http.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
-		payload, err := hook.Parse(r, github.ReleaseEvent, github.PullRequestEvent)
-		if err != nil {
-			if err == github.ErrEventNotFound {
-				// ok event wasn;t one of the ones asked to be parsed
-			}
-		}
+		// events that are not asked to be parsed are ignored
+		payload, _ := hook.Parse(r, github.ReleaseEvent, github.PullRequestEvent)
 		w.Header().Set("Content-type", "application/json")
 		switch payload := payload.(type) {
 		case github.ReleasePayload:

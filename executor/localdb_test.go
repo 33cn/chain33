@@ -233,3 +233,127 @@ func TestLocalDB(t *testing.T) {
 	assert.Equal(t, string(values[0]), "v2")
 	assert.Equal(t, string(values[1]), "v11")
 }
+
+func TestLocalDBRollbackClearsKVs(t *testing.T) {
+	mock33 := testnode.New("", nil)
+	defer mock33.Close()
+	db := executor.NewLocalDB(mock33.GetClient(), mock33.GetAPI(), false)
+	defer db.(*executor.LocalDB).Close()
+
+	assert.Nil(t, db.Set([]byte("pending"), []byte("preserve")))
+	db.Begin()
+	assert.Nil(t, db.Set([]byte("rolled-back"), []byte("discard")))
+	db.Rollback()
+
+	db.Begin()
+	assert.Nil(t, db.Set([]byte("committed"), []byte("keep")))
+	assert.Nil(t, db.Commit())
+	value, err := db.Get([]byte("rolled-back"))
+	if err != types.ErrNotFound {
+		t.Fatalf("expected %v, got %v", types.ErrNotFound, err)
+	}
+	assert.Nil(t, value)
+	value, err = db.Get([]byte("committed"))
+	assert.Nil(t, err)
+	assert.Equal(t, []byte("keep"), value)
+	values, err := db.List([]byte("pending"), nil, 0, 0)
+	assert.Nil(t, err)
+	assert.Equal(t, 1, len(values))
+	assert.Equal(t, []byte("preserve"), values[0])
+}
+
+func TestLocalDBListThenBeginKeepsPreTxWrites(t *testing.T) {
+	mock33 := testnode.New("", nil)
+	defer mock33.Close()
+	db := executor.NewLocalDB(mock33.GetClient(), mock33.GetAPI(), false)
+	defer db.(*executor.LocalDB).Close()
+
+	if err := db.Set([]byte("out"), []byte("v1")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.List([]byte("out"), nil, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	db.Begin()
+	if err := db.Set([]byte("in"), []byte("v2")); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Commit(); err != nil {
+		t.Fatal(err)
+	}
+
+	values, err := db.List([]byte("out"), nil, 0, 0)
+	if err != nil {
+		t.Fatalf("out-of-tx write was lost: %v", err)
+	}
+	assert.Equal(t, [][]byte{[]byte("v1")}, values)
+}
+
+func TestLocalDBListThenBeginRollbackKeepsPreTxWrites(t *testing.T) {
+	mock33 := testnode.New("", nil)
+	defer mock33.Close()
+	db := executor.NewLocalDB(mock33.GetClient(), mock33.GetAPI(), false)
+	defer db.(*executor.LocalDB).Close()
+
+	if err := db.Set([]byte("out"), []byte("v1")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.List([]byte("out"), nil, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	db.Begin()
+	if err := db.Set([]byte("in"), []byte("v2")); err != nil {
+		t.Fatal(err)
+	}
+	db.Rollback()
+	db.Rollback()
+
+	values, err := db.List([]byte("out"), nil, 0, 0)
+	if err != nil {
+		t.Fatalf("out-of-tx write was lost: %v", err)
+	}
+	assert.Equal(t, [][]byte{[]byte("v1")}, values)
+	if _, err := db.List([]byte("in"), nil, 0, 0); err != types.ErrNotFound {
+		t.Fatalf("expected transaction write to be rolled back, got %v", err)
+	}
+}
+
+func TestLocalDBBeginTwicePanics(t *testing.T) {
+	mock33 := testnode.New("", nil)
+	defer mock33.Close()
+	db := executor.NewLocalDB(mock33.GetClient(), mock33.GetAPI(), false)
+	defer db.(*executor.LocalDB).Close()
+
+	db.Begin()
+	defer func() {
+		if got := recover(); got != "localdb: Begin called inside transaction" {
+			t.Fatalf("expected nested Begin panic, got %v", got)
+		}
+	}()
+	db.Begin()
+}
+
+func TestLocalDBResetCacheRollsBackSavedWrites(t *testing.T) {
+	mock33 := testnode.New("", nil)
+	defer mock33.Close()
+	db := executor.NewLocalDB(mock33.GetClient(), mock33.GetAPI(), false)
+	defer db.(*executor.LocalDB).Close()
+	localDB := db.(*executor.LocalDB)
+
+	db.Begin()
+	if err := db.Set([]byte("discard"), []byte("v1")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.List([]byte("discard"), nil, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	localDB.ResetCache()
+	localDB.ResetCache()
+
+	if _, err := db.Get([]byte("discard")); err != types.ErrNotFound {
+		t.Fatalf("expected saved write to be rolled back, got %v", err)
+	}
+	if _, err := db.List([]byte("discard"), nil, 0, 0); err != types.ErrNotFound {
+		t.Fatalf("expected saved write to be absent from list, got %v", err)
+	}
+}

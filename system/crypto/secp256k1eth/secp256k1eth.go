@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
+// Package secp256k1eth implements the Ethereum secp256k1 driver.
 package secp256k1eth
 
 import (
@@ -81,6 +82,12 @@ func (d Driver) PubKeyFromBytes(b []byte) (crypto.PubKey, error) {
 func (d Driver) Validate(msg, pub, sig []byte) error {
 	return crypto.BasicValidation(d, msg, pub, sig)
 }
+
+// SignatureSize implements crypto.SignSizeReporter. Signatures are [R || S || V].
+func (d Driver) SignatureSize() int { return 65 }
+
+// PubkeySize implements crypto.SignSizeReporter. Public keys are uncompressed.
+func (d Driver) PubkeySize() int { return pubkeyBytesLen }
 
 // GenKey 生成私钥
 func (d Driver) GenKey() (crypto.PrivKey, error) {

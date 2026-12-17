@@ -33,9 +33,7 @@ func TestEthRPCBypassesAuthBug(t *testing.T) {
 	// Simulate buggy ethrpc: no auth check at all
 	buggyEthRPCHandler := func(w http.ResponseWriter, r *http.Request) {
 		ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-		if ip != "" {
-			// Only logs, never blocks
-		}
+		_ = ip // only logs, never blocks
 		w.WriteHeader(http.StatusOK)
 	}
 

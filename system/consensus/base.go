@@ -111,7 +111,7 @@ func (bc *BaseClient) SetAPI(api client.QueueProtocolAPI) {
 }
 
 // AddBlock 添加区块的时候，通知系统做处理
-func (bc *BaseClient) AddBlock(b *types.Block) error {
+func (bc *BaseClient) AddBlock(_ *types.Block) error {
 	return nil
 }
 
@@ -455,7 +455,7 @@ func buildHashList(deltx []*types.Transaction) *types.TxHashList {
 }
 
 // WriteBlock 向blockchain写区块
-func (bc *BaseClient) WriteBlock(prev []byte, block *types.Block) error {
+func (bc *BaseClient) WriteBlock(_ []byte, block *types.Block) error {
 	//保存block的原始信息用于删除mempool中的错误交易
 	rawtxs := make([]*types.Transaction, len(block.Txs))
 	copy(rawtxs, block.Txs)
@@ -542,7 +542,7 @@ func (bc *BaseClient) SetCurrentBlock(b *types.Block) {
 }
 
 // UpdateCurrentBlock 更新当前区块
-func (bc *BaseClient) UpdateCurrentBlock(b *types.Block) {
+func (bc *BaseClient) UpdateCurrentBlock(_ *types.Block) {
 	bc.mulock.Lock()
 	defer bc.mulock.Unlock()
 	block, err := bc.RequestLastBlock()
@@ -579,7 +579,7 @@ func (bc *BaseClient) Unlock() {
 }
 
 // ConsensusTicketMiner ...
-func (bc *BaseClient) ConsensusTicketMiner(iscaughtup *types.IsCaughtUp) {
+func (bc *BaseClient) ConsensusTicketMiner(_ *types.IsCaughtUp) {
 	if !atomic.CompareAndSwapInt32(&bc.isCaughtUp, 0, 1) {
 		log.Info("ConsensusTicketMiner", "isCaughtUp", bc.isCaughtUp)
 	} else {
@@ -590,7 +590,7 @@ func (bc *BaseClient) ConsensusTicketMiner(iscaughtup *types.IsCaughtUp) {
 // AddTxsToBlock 添加交易到区块中
 func (bc *BaseClient) AddTxsToBlock(block *types.Block, txs []*types.Transaction) []*types.Transaction {
 	size := block.Size()
-	max := types.MaxBlockSize - 100000 //留下100K空间，添加其他的交易
+	maxSize := types.MaxBlockSize - 100000 //留下100K空间，添加其他的交易
 	currentCount := int64(len(block.Txs))
 	types.AssertConfig(bc.client)
 	cfg := bc.client.GetConfig()
@@ -613,7 +613,7 @@ func (bc *BaseClient) AddTxsToBlock(block *types.Block, txs []*types.Transaction
 				return addedTx
 			}
 			size += txs[i].Size()
-			if size > max {
+			if size > maxSize {
 				return addedTx
 			}
 			addedTx = append(addedTx, txs[i])
@@ -632,7 +632,7 @@ func (bc *BaseClient) AddTxsToBlock(block *types.Block, txs []*types.Transaction
 			for i := 0; i < len(txGroup.Txs); i++ {
 				size += txGroup.Txs[i].Size()
 			}
-			if size > max {
+			if size > maxSize {
 				return addedTx
 			}
 			addedTx = append(addedTx, txGroup.Txs...)

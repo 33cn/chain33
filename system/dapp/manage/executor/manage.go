@@ -18,7 +18,7 @@ var (
 )
 
 // Init resister a dirver
-func Init(name string, cfg *types.Chain33Config, sub []byte) {
+func Init(_ string, cfg *types.Chain33Config, _ []byte) {
 	// 需要先 RegisterDappFork才可以Register dapp
 	drivers.Register(cfg, GetName(), newManage, cfg.GetDappFork(driverName, "Enable"))
 	InitExecType()
@@ -53,7 +53,7 @@ func (c *Manage) GetDriverName() string {
 }
 
 // CheckTx checkout transaction
-func (c *Manage) CheckTx(tx *types.Transaction, index int) error {
+func (c *Manage) CheckTx(_ *types.Transaction, _ int) error {
 	return nil
 }
 

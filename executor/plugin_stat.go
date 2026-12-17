@@ -62,10 +62,10 @@ func delCountInfo(ex *executor, b *types.BlockDetail) ([]*types.KeyValue, error)
 
 // 这两个功能需要重构到 ticket 里面去。
 // 有些功能需要开启选项，才会启用功能。并且功能必须从0开始
-func countTicket(ex *executor, b *types.BlockDetail) (*types.LocalDBSet, error) {
+func countTicket(_ *executor, _ *types.BlockDetail) (*types.LocalDBSet, error) {
 	return nil, nil
 }
 
-func delCountTicket(ex *executor, b *types.BlockDetail) (*types.LocalDBSet, error) {
+func delCountTicket(_ *executor, _ *types.BlockDetail) (*types.LocalDBSet, error) {
 	return nil, nil
 }

@@ -82,7 +82,6 @@ func TestCheckTxRejectsPanickingCryptoDriver(t *testing.T) {
 	require.Equal(t, types.ErrSign.Error(), string(resp.GetData().(*types.Reply).GetMsg()))
 	require.Zero(t, mem.Size())
 }
-
 func TestPushTxRejectsInvalidSignAddress(t *testing.T) {
 	q, mem := initEnv(0)
 	defer q.Close()

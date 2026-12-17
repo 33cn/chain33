@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
+// Package secp256r1 implements the secp256r1 driver.
 package secp256r1
 
 import (
@@ -95,6 +96,13 @@ func (d Driver) Validate(msg, pub, sig []byte) error {
 
 	return err
 }
+
+// SignatureSize implements crypto.SignSizeReporter. DER ECDSA signatures vary in
+// length, so report the maximum to cover any signed transaction.
+func (d Driver) SignatureSize() int { return 72 }
+
+// PubkeySize implements crypto.SignSizeReporter.
+func (d Driver) PubkeySize() int { return publicKeyECDSALengthCompressed }
 
 // PrivKeyECDSA PrivKey
 type PrivKeyECDSA [privateKeyECDSALength]byte

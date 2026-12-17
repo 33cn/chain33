@@ -25,7 +25,7 @@ func (n *discoveryNotifee) HandlePeerFound(pi peer.AddrInfo) {
 }
 
 // NewMDNS Initialize the MDNS service
-func NewMDNS(ctx context.Context, peerhost host.Host, serviceTag string) (*MDNS, error) {
+func NewMDNS(_ context.Context, peerhost host.Host, serviceTag string) (*MDNS, error) {
 	//register with service so that we get notified about peer discovery
 	notifee := &discoveryNotifee{}
 	notifee.PeerChan = make(chan peer.AddrInfo, 1)

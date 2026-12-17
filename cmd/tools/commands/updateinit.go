@@ -25,7 +25,7 @@ func UpdateInitCmd() *cobra.Command {
 	return cmd
 }
 
-func updateInit(cmd *cobra.Command, args []string) {
+func updateInit(cmd *cobra.Command, _ []string) {
 	path, _ := cmd.Flags().GetString("path")
 	packname, _ := cmd.Flags().GetString("packname")
 	out, _ := cmd.Flags().GetString("out")

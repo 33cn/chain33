@@ -112,7 +112,7 @@ func formatExecDelLocalContent(infos []*actionInfoItem, dappName string) string 
 }
 
 // 组成规则是 TyLog+ActionName + ActionMemberName
-func buildActionLogTypeText(infos []*actionInfoItem, className string) (text string) {
+func buildActionLogTypeText(infos []*actionInfoItem, _ string) (text string) {
 	items := "TyUnknownLog = iota + 100\n"
 	for _, info := range infos {
 		items += fmt.Sprintf("Ty%sLog\n", info.memberName)
@@ -122,7 +122,7 @@ func buildActionLogTypeText(infos []*actionInfoItem, className string) (text str
 }
 
 // 组成规则是 ActionName + ActionMemberName
-func buildActionIDText(infos []*actionInfoItem, className string) (text string) {
+func buildActionIDText(infos []*actionInfoItem, _ string) (text string) {
 
 	items := "TyUnknowAction = iota + 100\n"
 	for _, info := range infos {
@@ -138,7 +138,7 @@ func buildActionIDText(infos []*actionInfoItem, className string) (text string) 
 }
 
 // 返回 map[string]int32
-func buildTypeMapText(infos []*actionInfoItem, className string) (text string) {
+func buildTypeMapText(infos []*actionInfoItem, _ string) (text string) {
 	var items string
 	for _, info := range infos {
 		items += fmt.Sprintf("Name%sAction: Ty%sAction,\n", info.memberName, info.memberName)

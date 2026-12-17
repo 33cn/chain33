@@ -36,6 +36,13 @@ type Driver struct {
 	secp256k1.Driver
 }
 
+// SignatureSize reports that btcscript signatures cannot be estimated from a fixed
+// size: the signature embeds the lock script and its spending data.
+func (d Driver) SignatureSize() int { return 0 }
+
+// PubkeySize reports that btcscript signatures cannot be estimated from a fixed size.
+func (d Driver) PubkeySize() int { return 0 }
+
 // Validate validate msg and signature
 func (d Driver) Validate(msg, pk, sig []byte) error {
 	ssig := &script.Signature{}

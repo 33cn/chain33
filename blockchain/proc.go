@@ -374,7 +374,6 @@ func (chain *BlockChain) addBlockHeaders(msg *queue.Message) {
 		chainlog.Error("addBlockHeaders", "err", err.Error())
 		reply.IsOk = false
 		reply.Msg = []byte(err.Error())
-	} else {
 	}
 	chainlog.Debug("addBlockHeaders", "pid", headerspid.Pid, "success", "ok")
 	msg.Reply(chain.client.NewMessage("p2p", types.EventReply, &reply))
@@ -528,37 +527,6 @@ func (chain *BlockChain) getSeqByHash(msg *queue.Message) {
 		msg.Reply(chain.client.NewMessage("rpc", types.EventReply, err))
 	}
 	msg.Reply(chain.client.NewMessage("rpc", types.EventGetSeqByHash, &types.Int64{Data: seq}))
-}
-
-// 获取指定地址参与的tx交易计数
-func (chain *BlockChain) localAddrTxCount(msg *queue.Message) {
-	reqkey := (msg.Data).(*types.ReqKey)
-
-	count := types.Int64{}
-	var counts int64
-
-	TxsCount, err := chain.blockStore.db.Get(reqkey.Key)
-	if err != nil && err != types.ErrNotFound {
-		counts = 0
-		chainlog.Error("localAddrTxCount", "err", err.Error())
-		msg.Reply(chain.client.NewMessage("rpc", types.EventLocalReplyValue, &types.Int64{Data: counts}))
-		return
-	}
-	if len(TxsCount) == 0 {
-		counts = 0
-		chainlog.Error("localAddrTxCount", "TxsCount", "0")
-		msg.Reply(chain.client.NewMessage("rpc", types.EventLocalReplyValue, &types.Int64{Data: counts}))
-		return
-	}
-	err = types.Decode(TxsCount, &count)
-	if err != nil {
-		counts = 0
-		chainlog.Error("localAddrTxCount", "types.Decode", err)
-		msg.Reply(chain.client.NewMessage("rpc", types.EventLocalReplyValue, &types.Int64{Data: counts}))
-		return
-	}
-	counts = count.Data
-	msg.Reply(chain.client.NewMessage("rpc", types.EventLocalReplyValue, &types.Int64{Data: counts}))
 }
 
 // GetLastBlockMainSequence 获取最新的block执行序列号

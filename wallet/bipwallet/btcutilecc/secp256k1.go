@@ -222,19 +222,19 @@ func (curve *KoblitzCurve) ScalarMult(Bx, By *big.Int, k []byte) (*big.Int, *big
 	z := Bz
 
 	seenFirstTrue := false
-	for _, byte := range k {
+	for _, b := range k {
 		for bitNum := 0; bitNum < 8; bitNum++ {
 			if seenFirstTrue {
 				x, y, z = curve.doubleJacobian(x, y, z)
 			}
-			if byte&0x80 == 0x80 {
+			if b&0x80 == 0x80 {
 				if !seenFirstTrue {
 					seenFirstTrue = true
 				} else {
 					x, y, z = curve.addJacobian(Bx, By, Bz, x, y, z)
 				}
 			}
-			byte <<= 1
+			b <<= 1
 		}
 	}
 

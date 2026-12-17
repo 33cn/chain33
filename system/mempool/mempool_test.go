@@ -1164,7 +1164,7 @@ func execProcess(q queue.Queue) {
 		}
 	}()
 }
-func TestTx(t *testing.T) {
+func TestTx(_ *testing.T) {
 	subConfig := SubConfig{10240, 10000}
 	cache := newCache(10240, 10, 10240)
 	cache.SetQueueCache(NewSimpleQueue(subConfig))

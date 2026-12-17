@@ -77,7 +77,7 @@ func (e *ethHandler) UninstallFilter(id rpc.ID) bool {
 // GetFilterLogs eth_getfilterlogs returns the logs for the filter with the given id.
 // If the filter could not be found an empty array of logs is returned.
 // https://eth.wiki/json-rpc/API#eth_getfilterlogs
-func (e *ethHandler) GetFilterLogs(ctx context.Context, id rpc.ID) ([]*types.EvmLog, error) {
+func (e *ethHandler) GetFilterLogs(_ context.Context, id rpc.ID) ([]*types.EvmLog, error) {
 	e.filtersMu.Lock()
 	f, found := e.filters[id]
 	e.filtersMu.Unlock()
