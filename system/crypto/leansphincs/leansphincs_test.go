@@ -256,7 +256,7 @@ func TestValidSignTy(t *testing.T) {
 		t.Fatalf("canonical type %d rejected", canonical)
 	}
 	for _, id := range []int32{0, 1, 2, 3, 4, 6, 7} {
-		if binder.ValidSignTy(int32(id<<12) | leansphincs.ID) {
+		if binder.ValidSignTy(id<<12 | leansphincs.ID) {
 			t.Fatalf("address ID %d accepted for leanSPHINCS", id)
 		}
 	}
