@@ -7,7 +7,6 @@ package wallet
 import (
 	"encoding/hex"
 	"errors"
-	"math/rand"
 	"sync/atomic"
 	"time"
 
@@ -15,10 +14,6 @@ import (
 	"github.com/33cn/chain33/common/crypto"
 	"github.com/33cn/chain33/types"
 )
-
-func init() {
-	rand.Seed(types.Now().UnixNano())
-}
 
 // GetBalance 根据地址和执行器类型获取对应的金额
 func (wallet *Wallet) GetBalance(addr string, execer string) (*types.Account, error) {
@@ -116,7 +111,7 @@ func (wallet *Wallet) sendTransaction(payload types.Message, execer []byte, priv
 		to = address.ExecAddress(string(execer))
 	}
 	tx := &types.Transaction{Execer: execer, Payload: types.Encode(payload), Fee: wallet.minFee, To: to}
-	tx.Nonce = rand.Int63()
+	tx.Nonce = crypto.CRandInt63()
 	tx.ChainID = wallet.client.GetConfig().GetChainID()
 
 	proper, err := wallet.api.GetProperFee(nil)
@@ -266,7 +261,7 @@ func (wallet *Wallet) createSendToAddress(addrto string, amount int64, note stri
 		tx.To = address.ExecAddress(string(tx.Execer))
 	}
 
-	tx.Nonce = rand.Int63()
+	tx.Nonce = crypto.CRandInt63()
 	tx.ChainID = cfg.GetChainID()
 
 	proper, err := wallet.api.GetProperFee(nil)

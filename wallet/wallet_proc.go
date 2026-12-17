@@ -909,7 +909,7 @@ func (wallet *Wallet) ProcMergeBalance(MergeBalance *types.ReqWalletMergeBalance
 			continue
 		}
 		signID := types.EncodeSignID(int32(wallet.SignType), addressID)
-		tx, err := newMergeBalanceTx(cfg, addrto, note, Account.GetBalance(), wallet.FeeAmount, signID, proper.ProperFee, wallet.random.Int63())
+		tx, err := newMergeBalanceTx(cfg, addrto, note, Account.GetBalance(), wallet.FeeAmount, signID, proper.ProperFee, crypto.CRandInt63())
 		if err != nil {
 			walletlog.Error("ProcMergeBalance", "newMergeBalanceTx err", err, "index", index)
 			continue
