@@ -14,14 +14,41 @@ import (
 
 func TestCheckSignAddress(t *testing.T) {
 	pub := []byte{0x02, 0x01}
-	require.NoError(t, types.CheckSignAddress(&types.Signature{Ty: types.EncodeSignID(types.SECP256K1, 0), Pubkey: pub}))
-	require.NoError(t, types.CheckSignAddress(&types.Signature{Ty: types.EncodeSignID(types.SECP256K1, 1), Pubkey: pub}))
-	require.NoError(t, types.CheckSignAddress(&types.Signature{Ty: types.EncodeSignID(types.SECP256K1, 2), Pubkey: pub}))
-	require.ErrorIs(t, types.CheckSignAddress(&types.Signature{Ty: types.EncodeSignID(types.SECP256K1, 3), Pubkey: pub}), types.ErrSign)
-	require.ErrorIs(t, types.CheckSignAddress(&types.Signature{Ty: types.EncodeSignID(types.SECP256K1, 4), Pubkey: pub}), types.ErrSign)
-	require.NoError(t, types.CheckSignAddress(&types.Signature{Ty: types.EncodeSignID(types.SECP256K1, 0)}))
-	require.ErrorIs(t, types.CheckSignAddress(&types.Signature{Ty: types.EncodeSignID(types.SECP256K1, 2)}), types.ErrSign)
-	require.NoError(t, types.CheckSignAddress(nil))
+	require.NoError(t, types.CheckSignAddress(&types.Signature{Ty: types.EncodeSignID(types.SECP256K1, 0), Pubkey: pub}, 1))
+	require.NoError(t, types.CheckSignAddress(&types.Signature{Ty: types.EncodeSignID(types.SECP256K1, 1), Pubkey: pub}, 1))
+	require.NoError(t, types.CheckSignAddress(&types.Signature{Ty: types.EncodeSignID(types.SECP256K1, 2), Pubkey: pub}, 1))
+	require.ErrorIs(t, types.CheckSignAddress(&types.Signature{Ty: types.EncodeSignID(types.SECP256K1, 3), Pubkey: pub}, 1), types.ErrSign)
+	require.ErrorIs(t, types.CheckSignAddress(&types.Signature{Ty: types.EncodeSignID(types.SECP256K1, 4), Pubkey: pub}, 1), types.ErrSign)
+	require.NoError(t, types.CheckSignAddress(&types.Signature{Ty: types.EncodeSignID(types.SECP256K1, 0)}, 1))
+	require.ErrorIs(t, types.CheckSignAddress(&types.Signature{Ty: types.EncodeSignID(types.SECP256K1, 2)}, 1), types.ErrSign)
+	require.NoError(t, types.CheckSignAddress(nil, 1))
+}
+
+const testSignTyHeightCryptoID = 4001
+
+// heightSignTyBinderCrypto accepts one canonical type of the height test driver.
+type heightSignTyBinderCrypto struct{ signTyBinderCrypto }
+
+func (heightSignTyBinderCrypto) ValidSignTy(ty int32) bool {
+	return ty == types.EncodeSignID(testSignTyHeightCryptoID, 1)
+}
+
+// TestCheckSignAddressUsesBlockHeight verifies the sign type binder is selected at
+// the requested height: before the driver's enable height there is no binder check,
+// and from the enable height on the driver rejects a non-canonical signature type.
+func TestCheckSignAddressUsesBlockHeight(t *testing.T) {
+	const name = "testSignTyHeight"
+	crypto.Register(name, heightSignTyBinderCrypto{}, crypto.WithRegOptionTypeID(testSignTyHeightCryptoID))
+	crypto.Init(&crypto.Config{EnableHeight: map[string]int64{name: 100}}, nil)
+
+	canonical := &types.Signature{Ty: types.EncodeSignID(testSignTyHeightCryptoID, 1)}
+	nonCanonical := &types.Signature{Ty: types.EncodeSignID(testSignTyHeightCryptoID, 0)}
+	require.NoError(t, types.CheckSignAddress(canonical, 99))
+	require.NoError(t, types.CheckSignAddress(canonical, 100))
+	// Before activation the driver cannot be loaded, so the legacy path stays open.
+	require.NoError(t, types.CheckSignAddress(nonCanonical, 99))
+	// From the activation height on, the binder rejects the relabeled type.
+	require.ErrorIs(t, types.CheckSignAddress(nonCanonical, 100), types.ErrSign)
 }
 
 func TestCheckSignRecoversFromDriverPanic(t *testing.T) {
@@ -58,7 +85,7 @@ func TestCheckSignRejectsLegacyCryptoOverPQAddress(t *testing.T) {
 			ChainID: 1,
 		}
 		tx.Sign(types.EncodeSignID(cryptoID, types.PQAddressID), priv)
-		require.ErrorIs(t, types.CheckSignAddress(tx.GetSignature()), types.ErrSign)
+		require.ErrorIs(t, types.CheckSignAddress(tx.GetSignature(), 1), types.ErrSign)
 		require.False(t, tx.CheckSign(1), "crypto ID %d was accepted over a pq-v2 address", cryptoID)
 	}
 }

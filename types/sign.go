@@ -124,8 +124,9 @@ func SignSizeHint(execer string, signID int32) (sigLen, pubLen int, ok bool) {
 // signature does not cover Signature.Ty, so a third party can rewrite the address id
 // after signing. Reject the types that the crypto driver does not accept or that
 // cannot derive an account address before the sender is used, while leaving the
-// legacy inputs that never panicked unchanged.
-func CheckSignAddress(sign *Signature) error {
+// legacy inputs that never panicked unchanged. blockHeight selects the driver at
+// that height so a future fork can change the accepted signature types.
+func CheckSignAddress(sign *Signature, blockHeight int64) error {
 	if sign == nil {
 		// CheckSign rejects an unsigned transaction (except for the none driver); From
 		// keeps deriving address id 0 for it, as it always has.
@@ -134,7 +135,7 @@ func CheckSignAddress(sign *Signature) error {
 	// Prefer the driver of this sign type, falling back to the global crypto ID. If the
 	// driver is not loaded here, consensus CheckSign still performs the authoritative
 	// address-type check.
-	if c, err := crypto.Load(GetSignName("", int(sign.Ty)), -1); err == nil {
+	if c, err := crypto.Load(GetSignName("", int(sign.Ty)), blockHeight); err == nil {
 		if binder, ok := c.(crypto.SignTyBinder); ok && !binder.ValidSignTy(sign.Ty) {
 			return ErrSign
 		}

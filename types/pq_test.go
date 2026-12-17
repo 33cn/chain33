@@ -74,7 +74,7 @@ func TestPQSignAndCheckSign(t *testing.T) {
 	if got := tx.From(); got != want {
 		t.Fatalf("From=%q, want %q", got, want)
 	}
-	if err := CheckSignAddress(tx.GetSignature()); err != nil {
+	if err := CheckSignAddress(tx.GetSignature(), 1); err != nil {
 		t.Fatalf("canonical PQ sign address rejected: %v", err)
 	}
 }
@@ -115,7 +115,7 @@ func TestPQSignRejectsRewrittenAddressID(t *testing.T) {
 		if tampered.CheckSign(1) {
 			t.Fatalf("Ty with address ID %d accepted", addrID)
 		}
-		if err := CheckSignAddress(tampered.GetSignature()); err == nil {
+		if err := CheckSignAddress(tampered.GetSignature(), 1); err == nil {
 			t.Fatalf("CheckSignAddress accepted address ID %d", addrID)
 		}
 		// From() must not be able to derive another address type either: with the
