@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/ioutil"
 	"os"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -1661,6 +1662,11 @@ func isValidIndex(index uint32) bool {
 	return false
 }
 
+const (
+	walletBackupRecordSeparator = "&ffzm.&**&"
+	walletBackupFieldSeparator  = "& *.prickey.+.label.* &"
+)
+
 // ProcDumpPrivkeysFile 获取全部私钥保存到文件
 func (wallet *Wallet) ProcDumpPrivkeysFile(fileName, passwd string) error {
 	_, err := os.Stat(fileName)
@@ -1677,40 +1683,48 @@ func (wallet *Wallet) ProcDumpPrivkeysFile(fileName, passwd string) error {
 		return err
 	}
 
-	f, err := os.OpenFile(fileName, os.O_CREATE|os.O_APPEND|os.O_RDWR, 0666)
-	if err != nil {
-		walletlog.Error("ProcDumpPrivkeysFile create file error!", "fileName", fileName, "err", err)
-		return err
-	}
-	defer f.Close()
-
 	accounts, err := wallet.walletStore.GetAccountByPrefix("Account")
-	if err != nil || len(accounts) == 0 {
+	if err != nil {
 		walletlog.Info("ProcDumpPrivkeysFile GetWalletAccounts", "GetAccountByPrefix:err", err)
 		return err
 	}
 
-	for i, acc := range accounts {
+	// Build the whole backup before creating the file, so an unreadable account or an
+	// encryption error returns to the caller instead of leaving a silently incomplete
+	// backup behind.
+	entries := make([]string, 0, len(accounts))
+	for _, acc := range accounts {
 		priv, err := wallet.getPrivKeyByAddr(acc.Addr)
 		if err != nil {
-			walletlog.Info("getPrivKeyByAddr", acc.Addr, err)
-			continue
+			walletlog.Error("ProcDumpPrivkeysFile getPrivKeyByAddr", "addr", acc.Addr, "err", err)
+			return err
+		}
+		addressID, err := address.GetAddressType(acc.Addr)
+		if err != nil {
+			walletlog.Error("ProcDumpPrivkeysFile GetAddressType", "addr", acc.Addr, "err", err)
+			return err
 		}
 
 		privkey := common.ToHex(priv.Bytes())
-		content := privkey + "& *.prickey.+.label.* &" + acc.Label
+		content := privkey + walletBackupFieldSeparator + acc.Label
+		// Address id 0 is the legacy default format, so old readers can still restore
+		// those entries from the original two-field format.
+		if addressID != 0 {
+			content += walletBackupFieldSeparator + strconv.FormatInt(int64(addressID), 10)
+		}
 
 		Encrypter, err := AesgcmEncrypter([]byte(passwd), []byte(content))
 		if err != nil {
 			walletlog.Error("ProcDumpPrivkeysFile AesgcmEncrypter fileContent error!", "fileName", fileName, "err", err)
-			continue
+			return err
 		}
-
-		f.WriteString(string(Encrypter))
-
-		if i < len(accounts)-1 {
-			f.WriteString("&ffzm.&**&")
-		}
+		entries = append(entries, string(Encrypter))
+	}
+	fileContent := strings.Join(entries, walletBackupRecordSeparator)
+	if err := os.WriteFile(fileName, []byte(fileContent), 0666); err != nil {
+		walletlog.Error("ProcDumpPrivkeysFile write file error!", "fileName", fileName, "err", err)
+		_ = os.Remove(fileName)
+		return err
 	}
 
 	return nil
@@ -1750,7 +1764,7 @@ func (wallet *Wallet) ProcImportPrivkeysFile(fileName, passwd string) error {
 		walletlog.Error("ProcImportPrivkeysFile read file error", "fileName", fileName, "err", err)
 		return err
 	}
-	accounts := strings.Split(string(fileContent), "&ffzm.&**&")
+	accounts := strings.Split(string(fileContent), walletBackupRecordSeparator)
 	for _, value := range accounts {
 		Decrypter, err := AesgcmDecrypter([]byte(passwd), []byte(value))
 		if err != nil {
@@ -1758,13 +1772,26 @@ func (wallet *Wallet) ProcImportPrivkeysFile(fileName, passwd string) error {
 			return types.ErrVerifyOldpasswdFail
 		}
 
-		acc := strings.Split(string(Decrypter), "& *.prickey.+.label.* &")
-		if len(acc) != 2 {
-			walletlog.Error("ProcImportPrivkeysFile len(acc) != 2, File format error.", "Decrypter", string(Decrypter), "len", len(acc))
+		acc := strings.Split(string(Decrypter), walletBackupFieldSeparator)
+		if len(acc) != 2 && len(acc) != 3 {
+			walletlog.Error("ProcImportPrivkeysFile File format error.", "Decrypter", string(Decrypter), "len", len(acc))
 			continue
 		}
 		privKey := acc[0]
 		label := acc[1]
+		var addressID int32
+		if len(acc) == 3 {
+			id, err := strconv.ParseInt(acc[2], 10, 32)
+			if err != nil || id < 0 || !address.IsValidAddressID(int32(id)) {
+				walletlog.Error("ProcImportPrivkeysFile invalid address id", "addressID", acc[2], "err", err)
+				return types.ErrInvalidAddress
+			}
+			if _, err := address.LoadDriver(int32(id), -1); err != nil {
+				walletlog.Error("ProcImportPrivkeysFile unknown address driver", "addressID", id, "err", err)
+				return types.ErrInvalidAddress
+			}
+			addressID = int32(id)
+		}
 
 		//校验label是否已经被使用
 		Account, err := wallet.walletStore.GetAccountByLabel(label)
@@ -1774,8 +1801,9 @@ func (wallet *Wallet) ProcImportPrivkeysFile(fileName, passwd string) error {
 		}
 
 		PrivKey := &types.ReqWalletImportPrivkey{
-			Privkey: privKey,
-			Label:   label,
+			Privkey:   privKey,
+			Label:     label,
+			AddressID: addressID,
 		}
 
 		_, err = wallet.procImportPrivKey(PrivKey)
