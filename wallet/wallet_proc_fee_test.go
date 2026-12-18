@@ -308,13 +308,92 @@ func TestProcSignRawTxChargesForEveryGroupMember(t *testing.T) {
 	require.Equal(t, group.Txs[0].Fee, signedGroup.Txs[0].Fee)
 }
 
+// TestProcSignRawTxRejectsUnderfundedMixedGroupMember signs one member of a mixed
+// ECDSA/PQ group at a time. The group fee fixed when the group was created only
+// reserves 300 bytes per member, so it is too low for a 7,740-byte PQ signature at
+// index > 0. The wallet must reject that signing request instead of returning a
+// transaction that fails the node's group fee check; it must not silently raise the
+// fee either because that changes the header already signed by other members.
+func TestProcSignRawTxRejectsUnderfundedMixedGroupMember(t *testing.T) {
+	const properFee = int64(100000)
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	qm := &qmocks.Client{}
+	qm.On("GetConfig").Return(cfg)
+	api := &mocks.QueueProtocolAPI{}
+	api.On("GetProperFee", mock.Anything).Return(&types.ReplyProperFee{ProperFee: properFee}, nil)
+
+	wallet := &Wallet{
+		client:     qm,
+		api:        api,
+		SignType:   types.SECP256K1,
+		lastHeader: &types.Header{},
+	}
+	ecdsaDriver, err := crypto.Load(types.GetSignName("", types.SECP256K1), 0)
+	require.NoError(t, err)
+	ecdsaKey, err := ecdsaDriver.GenKey()
+	require.NoError(t, err)
+	pqKey := pqTestKey(t)
+
+	members := []*types.Transaction{
+		{Execer: []byte("coins"), Payload: []byte("mixed-group-head"), ChainID: cfg.GetChainID()},
+		{Execer: []byte("coins"), Payload: []byte("mixed-group-pq-member"), ChainID: cfg.GetChainID()},
+	}
+	group, err := types.CreateTxGroup(members, properFee)
+	require.NoError(t, err)
+	unsigned := &types.ReqSignRawTx{
+		TxHex:     hex.EncodeToString(types.Encode(group.Tx())),
+		Privkey:   hex.EncodeToString(pqKey.Bytes()),
+		AddressID: types.PQAddressID,
+		Expire:    "0",
+		Index:     2,
+	}
+
+	// The creation fee did not account for a PQ signature: reject before signing.
+	_, err = wallet.ProcSignRawTx(unsigned)
+	require.ErrorIs(t, err, types.ErrTxFeeTooLow)
+
+	// Once the group fee covers the PQ signature, signing the member succeeds without
+	// changing the already-created header or fee; then the ECDSA head can sign too.
+	group.Txs[0].Fee = 30 * properFee
+	group.RebuiltGroup()
+	unsigned.TxHex = hex.EncodeToString(types.Encode(group.Tx()))
+	signedHex, err := wallet.ProcSignRawTx(unsigned)
+	require.NoError(t, err)
+
+	raw, err := common.FromHex(signedHex)
+	require.NoError(t, err)
+	var signedHead types.Transaction
+	require.NoError(t, types.Decode(raw, &signedHead))
+	signedGroup, err := signedHead.GetTxGroup()
+	require.NoError(t, err)
+	require.Equal(t, group.Txs[0].Fee, signedGroup.Txs[0].Fee)
+	require.Equal(t, group.Txs[0].Header, signedGroup.Txs[0].Header)
+	require.Equal(t, types.EncodeSignID(types.PQCryptoID, types.PQAddressID), signedGroup.Txs[1].GetSignature().GetTy())
+
+	signedHex, err = wallet.ProcSignRawTx(&types.ReqSignRawTx{
+		TxHex:   signedHex,
+		Privkey: hex.EncodeToString(ecdsaKey.Bytes()),
+		Expire:  "0",
+		Index:   1,
+	})
+	require.NoError(t, err)
+	raw, err = common.FromHex(signedHex)
+	require.NoError(t, err)
+	require.NoError(t, types.Decode(raw, &signedHead))
+	signedGroup, err = signedHead.GetTxGroup()
+	require.NoError(t, err)
+	require.Equal(t, types.EncodeSignID(types.SECP256K1, 0), signedGroup.Txs[0].GetSignature().GetTy())
+	require.NoError(t, signedGroup.Check(cfg, 0, properFee, 0))
+	require.True(t, signedGroup.CheckSign(0))
+}
+
 func TestProcSignRawTxSigningHeadPreservesSignedMember(t *testing.T) {
 	const properFee = 100000
 	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
 	qm := &qmocks.Client{}
 	qm.On("GetConfig").Return(cfg)
 	api := &mocks.QueueProtocolAPI{}
-	api.On("GetProperFee", mock.Anything).Return(&types.ReplyProperFee{ProperFee: 2 * properFee}, nil)
+	api.On("GetProperFee", mock.Anything).Return(&types.ReplyProperFee{ProperFee: properFee}, nil)
 
 	wallet := &Wallet{
 		client:     qm,

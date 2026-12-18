@@ -167,6 +167,28 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 			}
 			group.Txs[0].Fee = max(group.Txs[0].Fee, total)
 			group.RebuiltGroup()
+		} else {
+			proper, err := wallet.api.GetProperFee(nil)
+			if err != nil {
+				return "", err
+			}
+			// A single member signature cannot change the group header or fee: both are
+			// already covered by signatures of other members. Estimate the whole group
+			// with this member's signature type hint and reject when the existing fee
+			// is insufficient.
+			member := group.Txs[int(index)-1]
+			originalSignature := member.Signature
+			member.Signature = &types.Signature{Ty: signID}
+			total, feeErr := group.GetRealFee(proper.ProperFee)
+			member.Signature = originalSignature
+			if feeErr != nil {
+				return "", feeErr
+			}
+			if group.Txs[0].Fee < total {
+				walletlog.Error("ProcSignRawTx", "err", types.ErrTxFeeTooLow,
+					"fee", group.Txs[0].Fee, "required", total, "index", index)
+				return "", types.ErrTxFeeTooLow
+			}
 		}
 	}
 	if policy, ok := wcom.PolicyContainer[string(cfg.GetParaExec(tx.Execer))]; ok {
