@@ -6,6 +6,7 @@
 package wallet
 
 import (
+	"bytes"
 	"errors"
 	"math/rand"
 	"reflect"
@@ -392,8 +393,20 @@ func (wallet *Wallet) getPrivKeyByAddr(addr string) (crypto.PrivKey, error) {
 		walletlog.Error("getPrivKeyByAddr", "GetAddressType err", err, "addr", addr)
 		return nil, types.ErrInvalidAddress
 	}
-	if derived := address.PubKeyToAddr(addressID, priv.PubKey().Bytes()); derived != addr {
-		walletlog.Error("getPrivKeyByAddr", "derived address mismatch", "addr", addr, "derived", derived)
+	derived := address.PubKeyToAddr(addressID, priv.PubKey().Bytes())
+	driver, err := address.LoadDriver(addressID, -1)
+	if err != nil {
+		walletlog.Error("getPrivKeyByAddr", "LoadDriver err", "addressID", addressID, "err", err)
+		return nil, types.ErrInvalidAddress
+	}
+	// Compare the decoded addresses instead of the strings: an eth address has both a
+	// lower-case form and a valid EIP-55 checksum form, while PubKeyToAddr returns only
+	// the canonical one.
+	derivedBytes, derivedErr := driver.FromString(derived)
+	requestedBytes, requestedErr := driver.FromString(addr)
+	if derivedErr != nil || requestedErr != nil || !bytes.Equal(derivedBytes, requestedBytes) {
+		walletlog.Error("getPrivKeyByAddr", "derived address mismatch", "addr", addr, "derived", derived,
+			"derivedErr", derivedErr, "requestedErr", requestedErr)
 		return nil, types.ErrInvalidAddress
 	}
 	return priv, nil
