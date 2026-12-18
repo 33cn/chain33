@@ -27,8 +27,7 @@ import (
 )
 
 // pqSeedInfo is the HKDF info string of CIP-002 section 4.3.3. Account 0 uses it
-// exactly; because the CIP does not yet define multiple accounts, accounts above
-// zero append the big-endian account index so they stay independent.
+// exactly; accounts above zero append the big-endian uint32 account index to it.
 const pqSeedInfo = "C33-PQ-LEANSPHINCS"
 
 var (
@@ -209,8 +208,9 @@ func GetPrivkeyBySeed(db dbm.DB, seed string, specificIndex uint32, SignType int
 }
 
 // derivePQSeed implements CIP-002 section 4.3.3: the BIP-39 seed is the root
-// secret, and HKDF-SHA256 expands it to the 32-byte leanSPHINCS seed S_0. It does
-// not touch BIP-32 or any elliptic-curve operation.
+// secret, and HKDF-SHA256 expands it to the 32-byte leanSPHINCS seed S_i. Account i
+// > 0 appends the big-endian uint32 index to the HKDF info. It does not touch
+// BIP-32 or any elliptic-curve operation.
 func derivePQSeed(mnemonic string, account uint32) ([]byte, error) {
 	rootSecret, err := bipwallet.NewSeedFromMnemonic(mnemonic)
 	if err != nil {
