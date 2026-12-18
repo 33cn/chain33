@@ -18,6 +18,7 @@ import (
 	ethcrypto "github.com/ethereum/go-ethereum/crypto"
 
 	"github.com/33cn/chain33/client"
+	chain33common "github.com/33cn/chain33/common"
 	"github.com/33cn/chain33/common/address"
 	"github.com/33cn/chain33/common/log/log15"
 	"github.com/33cn/chain33/queue"
@@ -39,11 +40,25 @@ type ethHandler struct {
 	filters       map[rpc.ID]*filter
 	evmChainID    int64
 	filterTimeout time.Duration
+	enableSign    bool
 }
 
 var (
 	log = log15.New("module", "ethrpc_eth")
 )
+
+// ethSignEnabledFromConfig reports whether [rpc.sub.eth].enableEthSign is set.
+// A local struct is used because this sub-package cannot import the parent
+// package's subConfig type without creating an import cycle; MustDecode leaves
+// the zero value (disabled) when the key or section is absent, which is the
+// safe default.
+func ethSignEnabledFromConfig(cfg *ctypes.Chain33Config) bool {
+	var sc struct {
+		EnableEthSign bool `json:"enableEthSign"`
+	}
+	ctypes.MustDecode(cfg.GetSubConfig().RPC["eth"], &sc)
+	return sc.EnableEthSign
+}
 
 // NewEthAPI new eth api
 func NewEthAPI(cfg *ctypes.Chain33Config, c queue.Client, api client.QueueProtocolAPI) interface{} {
@@ -52,6 +67,11 @@ func NewEthAPI(cfg *ctypes.Chain33Config, c queue.Client, api client.QueueProtoc
 	e.cfg = cfg
 	e.filters = make(map[rpc.ID]*filter)
 	e.evmChainID = secp256k1eth.GetEvmChainID()
+	// eth_sign is off by default and must be enabled explicitly. Decode the
+	// key from [rpc.sub.eth] with a local struct: this sub-package cannot
+	// import the parent package's subConfig type without creating an import
+	// cycle.
+	e.enableSign = ethSignEnabledFromConfig(cfg)
 	grpcBindAddr := e.cfg.GetModuleConfig().RPC.GrpcBindAddr
 	_, port, _ := net.SplitHostPort(grpcBindAddr)
 	conn, err := grpc.Dial(fmt.Sprintf("localhost:%v", port), grpc.WithInsecure())
@@ -416,9 +436,21 @@ func (e *ethHandler) SendRawTransaction(rawData string) (hexutil.Bytes, error) {
 }
 
 // Sign method:eth_sign
-func (e *ethHandler) Sign(address string, digestHash *hexutil.Bytes) (string, error) {
+// The input is the message bytes to sign, not a precomputed digest. It is
+// hashed with the EIP-191 personal-message prefix before signing, matching
+// geth's eth_sign digest and V encoding (27/28), so the result cannot be
+// replayed as a transaction signature.
+func (e *ethHandler) Sign(address string, message *hexutil.Bytes) (string, error) {
+	// eth_sign signs with the node wallet's private key, so it is disabled by
+	// default and must be turned on explicitly by the operator.
+	if !e.enableSign {
+		return "", errors.New("eth_sign is disabled; set [rpc.sub.eth] enableEthSign=true to enable it")
+	}
+	if message == nil {
+		return "", errors.New("message is required")
+	}
 	//导出私钥
-	log.Debug("Sign", "eth_sign,hash", digestHash, "addr", address)
+	log.Debug("Sign", "eth_sign msgLen", len(*message), "addr", address)
 	reply, err := e.cli.ExecWalletFunc("wallet", "DumpPrivkey", &ctypes.ReqString{Data: address})
 	if err != nil {
 		log.Error("SignWalletRecoverTx", "execWalletFunc err", err)
@@ -430,10 +462,18 @@ func (e *ethHandler) Sign(address string, digestHash *hexutil.Bytes) (string, er
 		return "", err
 	}
 
-	sig, err := ethcrypto.Sign(*digestHash, signKey)
+	// EIP-191 personal-message prefix over the raw message bytes. Convert to
+	// []byte first: hexutil.Bytes implements String() and would otherwise
+	// render as a hex string under %s.
+	msgBytes := []byte(*message)
+	prefixed := fmt.Sprintf("\x19Ethereum Signed Message:\n%d%s", len(msgBytes), msgBytes)
+	digestHash := chain33common.Sha3([]byte(prefixed))
+	sig, err := ethcrypto.Sign(digestHash, signKey)
 	if err != nil {
 		return "", err
 	}
+	// Match geth's eth_sign V encoding: 27/28 instead of crypto.Sign's 0/1.
+	sig[64] += 27
 	return hexutil.Encode(sig), nil
 }
 

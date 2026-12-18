@@ -1,5 +1,86 @@
 changelog
 
+# [1.77.0](https://github.com/33cn/chain33/compare/v1.76.1...v1.77.0) (2026-12-18)
+
+
+### Bug Fixes
+
+* **crypto,types,wallet:** address CIP-002 review findings ([5530ba7](https://github.com/33cn/chain33/commit/5530ba76500a6f40e132be69c0a4430b625638a6))
+* **crypto,types:** hash all leanSPHINCS inputs uniformly ([6faff3a](https://github.com/33cn/chain33/commit/6faff3a6013639437d56bdb51ccafcfc6cadae1f))
+* **types,mempool,executor:** harden signature type handling ([742d479](https://github.com/33cn/chain33/commit/742d4794f1a6b7b4176ddfd4981b73711d1d79d8))
+* **types,mempool:** select sign type binder by block height ([769585a](https://github.com/33cn/chain33/commit/769585ae62f12a218714ea5ed59b463fc67f9ec6))
+* **types,wallet:** enforce PQ activation height and propagate signing errors ([35be41f](https://github.com/33cn/chain33/commit/35be41fa602487afb424b475dda0fe64695aa716))
+* **wallet,mempool:** align PQ height checks and harden wallet defaults ([e6af09a](https://github.com/33cn/chain33/commit/e6af09a4dc9aae3497d2396e2e591d908327aea2))
+* **wallet:** normalize addresses when checking the derived key ([a75317d](https://github.com/33cn/chain33/commit/a75317dfc4680d90c459284a3dae3301098f55d8))
+* **wallet:** preserve address type in private key backups ([d9d409e](https://github.com/33cn/chain33/commit/d9d409e4f48598e97029ddca06a243364d996335))
+* **wallet:** reject underfunded single-member group signing ([89ca345](https://github.com/33cn/chain33/commit/89ca345f2ea45359f1cf1bc1b8a08c96145fb9ec))
+* **wallet:** validate single-member group fee against actual signature ([04c0af9](https://github.com/33cn/chain33/commit/04c0af98ada619c30b90e9d099d8f56d10588e1f))
+* **wallet:** version private key backups for cross-version safety ([9f6ac14](https://github.com/33cn/chain33/commit/9f6ac1476f68c13111bf743157ee73b13979ec61))
+
+
+### Features
+
+* **address:** add the pq-v2 address format (CIP-002) ([5d768ef](https://github.com/33cn/chain33/commit/5d768ef5a94791920c927fb2ddca05c8ed6a51d0))
+* **crypto:** implement leanSPHINCS-layered post-quantum signatures (CIP-002) ([ea59ae6](https://github.com/33cn/chain33/commit/ea59ae6c04bb5fa7edfb60dfbb4d935595d68160)), closes [#152](https://github.com/33cn/chain33/issues/152)
+* **types,wallet:** sign PQ transactions over the CIP-002 domain ([0ec6d0a](https://github.com/33cn/chain33/commit/0ec6d0af70387697c2092cfea22d3e03962ea3bc))
+* **wallet:** derive PQ seeds with CIP-002 HKDF scheme ([d74a758](https://github.com/33cn/chain33/commit/d74a758e6159be92b94b7a59a7eee1c925f0eef7))
+
+
+### Reverts
+
+* **executor,types:** drop consensus-side guard and From() rewrite ([84ea7b1](https://github.com/33cn/chain33/commit/84ea7b10e59954e947ec2e8ba3e89bd2ee59a9c8))
+
+## [1.76.1](https://github.com/33cn/chain33/compare/v1.76.0...v1.76.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **rpc,wallet:** estimate payer fees at group creation and preserve signed members ([0e9184f](https://github.com/33cn/chain33/commit/0e9184f9303c75b1adc938888f6c28fbafa71927))
+* **types,crypto,wallet:** bind signature type to driver and size fees before signing ([a5f35af](https://github.com/33cn/chain33/commit/a5f35af48a71dcc6884c2a158944b9614628ceda))
+* **types,wallet,mempool:** address review on PQ fee estimation ([489c239](https://github.com/33cn/chain33/commit/489c239d375858042233c67d9c9e5bcf00155646))
+* **types,wallet:** use secure RNG for transaction nonces ([2ff6ef2](https://github.com/33cn/chain33/commit/2ff6ef2352d1c4a8efc059af561c9fbb3455d9d3))
+* **types:** estimate unsigned transaction fees with a prefilled public key ([7c2a447](https://github.com/33cn/chain33/commit/7c2a447310dc90ce03094c8280bbc7bf4d90494e))
+* **wallet,mempool,types:** charge group head and check group members ([aa2060e](https://github.com/33cn/chain33/commit/aa2060ee500dd5b132d9ecdf5aef19ad18f18714))
+* **wallet:** skip balance merges when fees consume the entire balance ([ffa90ed](https://github.com/33cn/chain33/commit/ffa90edc2a2530f3f32557b376be8e69c91fc724))
+
+# [1.76.0](https://github.com/33cn/chain33/compare/v1.75.12...v1.76.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* **executor:** validate proxy carrier version before unwrapping ([8c866aa](https://github.com/33cn/chain33/commit/8c866aa43158d93d4a2656e6f56c61904dd8d9f4))
+* **types:** enforce transaction MaxVersion and expose version in RPC ([1c78b43](https://github.com/33cn/chain33/commit/1c78b435946089ae9a141b07b4da03840aa678b5))
+* **types:** reject nonzero versions in ETH transaction envelopes ([1b0d884](https://github.com/33cn/chain33/commit/1b0d884efdacf98f9496f67ea23b9a6f8aebef05))
+
+
+### Features
+
+* **types:** add transaction version field ([15c8c89](https://github.com/33cn/chain33/commit/15c8c8998fc63e66079bd1a203875ea3313e87b8))
+
+## [1.75.12](https://github.com/33cn/chain33/compare/v1.75.11...v1.75.12) (2026-12-16)
+
+
+### Bug Fixes
+
+* **executor:** advance the evm nonce of a kept eth transaction that failed to execute ([#1437](https://github.com/33cn/chain33/issues/1437)) ([e9454c3](https://github.com/33cn/chain33/commit/e9454c3da22c154304ddcc4973dacf4d82c95aab))
+
+## [1.75.11](https://github.com/33cn/chain33/compare/v1.75.10...v1.75.11) (2026-12-16)
+
+
+### Bug Fixes
+
+* **util,mempool:** verify on misaligned mempool replies and rollback re-entry ([221cd45](https://github.com/33cn/chain33/commit/221cd4513168d6c80300c412afe9439e410803b4))
+* **util:** only skip signature checks for the identical pooled transaction ([fca5f76](https://github.com/33cn/chain33/commit/fca5f7671d32175a7b097734456cd0815343fee8))
+
+## [1.75.10](https://github.com/33cn/chain33/compare/v1.75.9...v1.75.10) (2026-12-16)
+
+
+### Bug Fixes
+
+* **ethrpc:** align eth_sign V encoding and harden Sign input handling ([1e33047](https://github.com/33cn/chain33/commit/1e33047fb452fb984c83716d0c6f04890dfd93a1))
+* **ethrpc:** format personal_sign messages from raw bytes ([0776c79](https://github.com/33cn/chain33/commit/0776c790ff69e8f2482c23b2ea04b3945429a325))
+* **ethrpc:** sign eth_sign messages with the EIP-191 prefix ([b767465](https://github.com/33cn/chain33/commit/b76746513f5c3ac5874134f3787cc9998fed2f8f))
+
 ## [1.75.9](https://github.com/33cn/chain33/compare/v1.75.8...v1.75.9) (2026-12-11)
 
 

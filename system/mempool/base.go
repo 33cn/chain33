@@ -262,7 +262,23 @@ func (mem *Mempool) removeTxs(hashes [][]byte) {
 func (mem *Mempool) PushTx(tx *types.Transaction) error {
 	mem.proxyMtx.Lock()
 	defer mem.proxyMtx.Unlock()
-	err := mem.cache.Push(tx)
+	// PushTx is also reached by block rollback, which bypasses the EventTx ingress
+	// checks. Keep the "in the pool means checked" invariant here.
+	if err := types.CheckSignAddressAtHeight(tx.GetSignature(), atomic.LoadInt64(&mem.currHeight)+1); err != nil {
+		return err
+	}
+	group, err := tx.GetTxGroup()
+	if err != nil {
+		return err
+	}
+	if group != nil {
+		for _, member := range group.GetTxs() {
+			if err := types.CheckSignAddressAtHeight(member.GetSignature(), atomic.LoadInt64(&mem.currHeight)+1); err != nil {
+				return err
+			}
+		}
+	}
+	err = mem.cache.Push(tx)
 	return err
 }
 
@@ -449,7 +465,18 @@ func (mem *Mempool) getLevelFeeRate(baseFeeRate int64, appendCount, appendSize i
 	return feeRate
 }
 
-// Mempool.DelBlock将回退的区块内的交易重新加入mempool中
+// verifyDelBlockTxSign 校验回退交易的签名，height 为回退后的下一区块高度。
+// 交易组以整组形态重入 mempool，必须逐成员校验签名，只验组队头会漏掉后续成员。
+func verifyDelBlockTxSign(tx *types.Transaction, group *types.Transactions, height int64) bool {
+	if group != nil {
+		return group.CheckSign(height)
+	}
+	return tx.CheckSign(height)
+}
+
+// Mempool.DelBlock将回退的区块内的交易重新加入mempool中。
+// 重入池前验证签名(交易组逐成员校验)，维持 mempool 只保存已验签交易的不变量:
+// PreExecBlock 的快路径依赖该不变量，跳过 mempool 中同哈希且签名完全一致的交易。
 func (mem *Mempool) delBlock(block *types.Block) {
 	if len(block.Txs) <= 0 {
 		return
@@ -457,23 +484,29 @@ func (mem *Mempool) delBlock(block *types.Block) {
 	blkTxs := block.Txs
 	types.AssertConfig(mem.client)
 	cfg := mem.client.GetConfig()
+	height := mem.GetHeader().GetHeight()
 	for i := 0; i < len(blkTxs); i++ {
 		tx := blkTxs[i]
 		//当前包括ticket和平行链的第一笔挖矿交易，统一actionName为miner
 		if i == 0 && tx.ActionName() == types.MinerAction {
 			continue
 		}
+		var group *types.Transactions
 		groupCount := int(tx.GetGroupCount())
 		if groupCount > 1 && i+groupCount <= len(blkTxs) {
-			group := types.Transactions{Txs: blkTxs[i : i+groupCount]}
+			group = &types.Transactions{Txs: blkTxs[i : i+groupCount]}
 			tx = group.Tx()
 			i = i + groupCount - 1
 		}
-		err := tx.Check(cfg, mem.GetHeader().GetHeight(), mem.cfg.MinTxFeeRate, mem.api.GetConfig().GetMaxTxFee(mem.GetHeader().GetHeight()))
+		err := tx.Check(cfg, height, mem.cfg.MinTxFeeRate, mem.api.GetConfig().GetMaxTxFee(height))
 		if err != nil {
 			continue
 		}
 		if !mem.checkExpireValid(tx) {
+			continue
+		}
+		if !verifyDelBlockTxSign(tx, group, height+1) {
+			mlog.Error("rollback tx sign err", "txHash", common.ToHex(tx.Hash()))
 			continue
 		}
 

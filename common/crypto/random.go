@@ -8,6 +8,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	crand "crypto/rand"
+	"encoding/binary"
 	"encoding/hex"
 	"io"
 	"sync"
@@ -49,6 +50,12 @@ func CRandBytes(numBytes int) []byte {
 // CRandHex RandHex(24) gives 96 bits of randomness, strong enough for most purposes.
 func CRandHex(numDigits int) string {
 	return hex.EncodeToString(CRandBytes(numDigits / 2))
+}
+
+// CRandInt63 returns a non-negative pseudo-random 63-bit integer from the
+// cryptographically secure generator.
+func CRandInt63() int64 {
+	return int64(binary.BigEndian.Uint64(CRandBytes(8)) >> 1)
 }
 
 // CReader Returns a crand.Reader mixed with user-supplied entropy

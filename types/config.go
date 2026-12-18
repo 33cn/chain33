@@ -324,6 +324,11 @@ func (c *Chain33Config) chain33CfgInit(cfg *Config) {
 	}
 	// 黑名单快照依赖最终的fork高度与mver版本表，必须在两者都就绪之后构建
 	c.initAccountBlacklist(cfg)
+	// leanSPHINCS 与 pq-v2 地址驱动必须同时启用且启用高度一致，否则会出现
+	// 签名可按 pq 地址派生付款人、收款地址却仍被拒绝的本地配置。
+	if err := c.CheckPQConfig(); err != nil {
+		panic(err)
+	}
 }
 
 // 只检查是否是10的指数，不限制最大精度

@@ -47,6 +47,13 @@ func TestRipemd160(t *testing.T) {
 	require.NotNil(t, b)
 }
 
+func TestCRandInt63(t *testing.T) {
+	require := require.New(t)
+	for i := 0; i < 10; i++ {
+		require.GreaterOrEqual(crypto.CRandInt63(), int64(0))
+	}
+}
+
 func TestSm3Hash(t *testing.T) {
 	require := require.New(t)
 	b := crypto.Sm3Hash([]byte("test"))

@@ -9,9 +9,10 @@ AddrVer=0
 
 # crypto模块配置
 [crypto]
-enableTypes=[]    #设置启用的加密插件名称，不配置启用所有
+enableTypes=[]    #设置启用的加密插件名称，不配置启用所有默认启用的插件；默认禁用的插件（如 leansphincs）需显式列出
 [crypto.enableHeight]  #配置已启用插件的启用高度，不配置采用默认高度0， 负数表示不启用
 secp256k1=0
+# leansphincs=0 # CIP-002 PQ signature; list leansphincs in enableTypes to activate it
 [crypto.sub.secp256k1] #支持插件子配置
 
 [crypto.sub.secp256k1eth]
@@ -20,6 +21,8 @@ evmChainID=3999
 
 [address]
 defaultDriver="btc"
+# [address.enableHeight]
+# pq=0 # CIP-002 pq-v2 address is disabled by default; uncomment and set the activation height to enable it
 
 [log]
 # 日志级别，支持debug(dbug)/info/warn/error(eror)/crit
@@ -129,6 +132,8 @@ keyFile="key.pem"
 enable=false
 # true:返回eth 交易哈希，false:返回chain33 交易哈希
 enableRlpTxHash=false
+# true 启用 eth_sign（用节点钱包私钥签名）；默认 false 禁用
+enableEthSign=false
 httpAddr="localhost:8545"
 httpApi=["eth","web3","personal","admin","net"]
 # websocket 绑定地址

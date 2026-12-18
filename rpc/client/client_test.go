@@ -6,7 +6,9 @@ package client
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"sync"
 	"testing"
 
 	"github.com/33cn/chain33/common/crypto"
@@ -348,6 +350,99 @@ func TestChannelClient_GetTotalCoins(t *testing.T) {
 	//data, err = client.GetTotalCoins(token)
 	//assert.NotNil(t, data)
 	//assert.Nil(t, err)
+}
+
+type largeFeeDriver struct{ crypto.Crypto }
+
+func (largeFeeDriver) SignatureSize() int { return 7740 }
+func (largeFeeDriver) PubkeySize() int    { return 32 }
+
+const rpcLargeFeeCryptoID = 3997
+
+var registerRPCLargeFeeOnce sync.Once
+
+func registerRPCLargeFeeDriver() {
+	registerRPCLargeFeeOnce.Do(func() {
+		crypto.Register("rpcLargeFee", largeFeeDriver{}, crypto.WithRegOptionTypeID(rpcLargeFeeCryptoID))
+	})
+}
+
+func newFeeEstimateClient(cfg *types.Chain33Config) (*ChannelClient, *mocks.QueueProtocolAPI) {
+	rate := cfg.GetMinTxFeeRate()
+	api := new(mocks.QueueProtocolAPI)
+	api.On("GetConfig", mock.Anything).Return(cfg)
+	api.On("GetProperFee", mock.Anything).Return(&types.ReplyProperFee{ProperFee: rate}, nil)
+	return &ChannelClient{QueueProtocolAPI: api}, api
+}
+
+func TestCreateNoBalanceTxsPaySignID(t *testing.T) {
+	registerRPCLargeFeeDriver()
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	rate := cfg.GetMinTxFeeRate()
+	client, _ := newFeeEstimateClient(cfg)
+	member := &types.Transaction{Execer: []byte("coins"), Signature: &types.Signature{Ty: rpcLargeFeeCryptoID}}
+	for _, tc := range []struct {
+		request     string
+		segments    int64
+		wantPayHint bool
+	}{
+		{`{}`, 9, false},
+		{`{"paySignID":0}`, 9, false},
+		{`{"paySignID":3997}`, 16, true},
+	} {
+		t.Run(tc.request, func(t *testing.T) {
+			var req types.NoBalanceTxs
+			require.NoError(t, json.Unmarshal([]byte(tc.request), &req))
+			req.TxHexs = []string{hex.EncodeToString(types.Encode(member))}
+			tx, err := client.CreateNoBalanceTxs(&req)
+			require.NoError(t, err)
+			group, err := tx.GetTxGroup()
+			require.NoError(t, err)
+			require.Equal(t, tc.segments*rate, group.Txs[0].Fee)
+			if tc.wantPayHint {
+				require.Equal(t, int32(rpcLargeFeeCryptoID), group.Txs[0].GetSignature().GetTy())
+			} else {
+				require.Nil(t, group.Txs[0].Signature)
+			}
+		})
+	}
+}
+
+func TestCreateNoBalanceTxsPaySignIDWithPayerKey(t *testing.T) {
+	registerRPCLargeFeeDriver()
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	rate := cfg.GetMinTxFeeRate()
+	client, api := newFeeEstimateClient(cfg)
+
+	var signed *types.ReqSignRawTx
+	api.On("ExecWalletFunc", "wallet", "SignRawTx", mock.Anything).Return(
+		func(_, _ string, param types.Message) (types.Message, error) {
+			signed = param.(*types.ReqSignRawTx)
+			return &types.ReplySignRawTx{TxHex: signed.TxHex}, nil
+		})
+
+	const payAddr = "1Jn2qu84Z1SUUosWjySggBS9pKWdAP3tZt"
+	const payKey = "0123456789abcdef"
+	member := &types.Transaction{Execer: []byte("coins"), Signature: &types.Signature{Ty: rpcLargeFeeCryptoID}}
+	req := &types.NoBalanceTxs{
+		TxHexs:    []string{hex.EncodeToString(types.Encode(member))},
+		PaySignID: rpcLargeFeeCryptoID,
+		PayAddr:   payAddr,
+		Privkey:   payKey,
+	}
+	_, err := client.CreateNoBalanceTxs(req)
+	require.NoError(t, err)
+	require.NotNil(t, signed)
+	require.Equal(t, payAddr, signed.Addr)
+	require.Equal(t, payKey, signed.Privkey)
+	require.Equal(t, int32(1), signed.Index)
+
+	signedTx, err := DecodeTx(signed.TxHex)
+	require.NoError(t, err)
+	group, err := signedTx.GetTxGroup()
+	require.NoError(t, err)
+	require.Equal(t, 16*rate, group.Txs[0].Fee)
+	require.Equal(t, int32(rpcLargeFeeCryptoID), group.Txs[0].GetSignature().GetTy())
 }
 
 func TestChannelClient_CreateNoBalanceTransaction(t *testing.T) {

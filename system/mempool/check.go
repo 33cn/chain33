@@ -76,9 +76,12 @@ func (mem *Mempool) checkExpireValid(tx *types.Transaction) bool {
 // CheckTx 初步检查并筛选交易消息
 func (mem *Mempool) checkTx(msg *queue.Message) *queue.Message {
 	tx := msg.GetData().(types.TxGroup).Tx()
+	// Validate the sender, recipient and blacklist for the block this transaction
+	// would be packaged into, not for the already imported tip.
+	nextHeight := atomic.LoadInt64(&mem.currHeight) + 1
 	// The signature type is not covered by the signature. Validate the sign address before
 	// anything derives or uses the sender.
-	if err := types.CheckSignAddress(tx.GetSignature()); err != nil {
+	if err := types.CheckSignAddressAtHeight(tx.GetSignature(), nextHeight); err != nil {
 		msg.Data = err
 		return msg
 	}
@@ -90,13 +93,12 @@ func (mem *Mempool) checkTx(msg *queue.Message) *queue.Message {
 		return msg
 	}
 	// 检查接收地址是否合法
-	if err := address.CheckAddress(tx.To, atomic.LoadInt64(&mem.currHeight)); err != nil {
+	if err := address.CheckAddress(tx.To, nextHeight); err != nil {
 		msg.Data = types.ErrInvalidAddress
 		return msg
 	}
 	// 账户黑名单入口拦截：按即将打包的下一区块高度取名单，与共识层判定完全一致
 	// 走统一深度判定，覆盖 From / To / RealTo / EVM payload，避免浅层判断漏拦平行链 EVM 纯转账
-	nextHeight := atomic.LoadInt64(&mem.currHeight) + 1
 	if err := types.CheckTxBlockedAccountImmediate(mem.client.GetConfig(), nextHeight, tx); err != nil {
 		mlog.Error("checkTx blocked account", "txhash", common.ToHex(tx.Hash()), "err", err)
 		msg.Data = err
