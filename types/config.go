@@ -318,6 +318,9 @@ func (c *Chain33Config) chain33CfgInit(cfg *Config) {
 			c.initForkConfig(cfg.Fork)
 		}
 	}
+	// CIP-002 P1: ForkQuantumV1 is the governance activation switch for the
+	// leanSPHINCS crypto driver and the pq-v2 address driver.
+	c.applyQuantumForkActivation()
 	// 更新fork配置信息
 	if c.mver != nil {
 		c.mver.UpdateFork(c.forks)
