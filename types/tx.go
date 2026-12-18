@@ -142,8 +142,7 @@ func (txgroup *Transactions) SignN(n int, ty int32, priv crypto.PrivKey) error {
 	if n >= len(txgroup.GetTxs()) {
 		return ErrIndex
 	}
-	txgroup.GetTxs()[n].Sign(ty, priv)
-	return nil
+	return txgroup.GetTxs()[n].SignTx(ty, priv)
 }
 
 // CheckSign 检测交易组的签名
@@ -479,17 +478,37 @@ func (tx *Transaction) Size() int {
 	return Size(tx)
 }
 
-// Sign 交易签名
+// Sign 交易签名. It keeps the historical no-error API: on failure it leaves no
+// signature attached instead of broadcasting a signature over the wrong bytes.
 func (tx *Transaction) Sign(ty int32, priv crypto.PrivKey) {
+	if err := tx.SignTx(ty, priv); err != nil {
+		tx.Signature = nil
+	}
+}
+
+// SignTx 交易签名并返回错误. A missing crypto driver, an empty signature or a driver
+// that fails leaves no signature attached; callers that need to report the reason
+// use this instead of Sign.
+func (tx *Transaction) SignTx(ty int32, priv crypto.PrivKey) error {
 	tx.Signature = nil
 	data := Encode(tx)
+	// Drivers that bind transaction context into their signature message (Ty, chainID)
+	// build it here; all other drivers sign the unsigned transaction bytes unchanged.
+	data, err := signTxMessage(string(tx.Execer), ty, tx.ChainID, data, -1)
+	if err != nil {
+		return err
+	}
 	pub := priv.PubKey()
 	sign := priv.Sign(data)
+	if sign == nil || len(sign.Bytes()) == 0 {
+		return crypto.ErrSign
+	}
 	tx.Signature = &Signature{
 		Ty:        ty,
 		Pubkey:    pub.Bytes(),
 		Signature: sign.Bytes(),
 	}
+	return nil
 }
 
 // CheckSign tx 有些时候是一个交易组
@@ -503,10 +522,14 @@ func (tx *Transaction) checkSign(blockHeight int64) bool {
 	copytx.Signature = nil
 	data := Encode(copytx)
 	FreeTx(copytx)
-	if tx.GetSignature() == nil {
+	sign := tx.GetSignature()
+	if sign == nil {
 		return false
 	}
-	return CheckSign(data, string(tx.Execer), tx.GetSignature(), blockHeight)
+	return checkTxSign(data, string(tx.Execer), sign, blockHeight, crypto.TxSignContext{
+		Ty:      sign.Ty,
+		ChainID: tx.ChainID,
+	})
 }
 
 // Check 交易检测

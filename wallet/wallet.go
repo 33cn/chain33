@@ -6,7 +6,9 @@
 package wallet
 
 import (
+	"bytes"
 	"errors"
+	"fmt"
 	"math/rand"
 	"reflect"
 	"sync"
@@ -95,16 +97,19 @@ func DisableLog() {
 // New 创建一个钱包对象
 func New(cfg *types.Chain33Config) *Wallet {
 	mcfg := cfg.GetModuleConfig().Wallet
+	signType := types.GetSignType("", mcfg.SignType)
+	if signType <= 0 {
+		signType = types.SECP256K1
+	}
+	if err := validateWalletSignType(signType); err != nil {
+		panic(err)
+	}
 	//walletStore
 	//accountdb = account.NewCoinsAccount()
 	walletStoreDB := dbm.NewDB("wallet", mcfg.Driver, mcfg.DbPath, mcfg.DbCache)
 	//walletStore := NewStore(walletStoreDB)
 	walletStore := newStore(walletStoreDB)
 	//minFee = cfg.MinFee
-	signType := types.GetSignType("", mcfg.SignType)
-	if signType <= 0 {
-		signType = types.SECP256K1
-	}
 
 	wallet := &Wallet{
 		walletStore:      walletStore,
@@ -126,6 +131,25 @@ func New(cfg *types.Chain33Config) *Wallet {
 	wallet.random = rand.New(rand.NewSource(types.Now().UnixNano()))
 	wcom.QueryData.SetThis("wallet", reflect.ValueOf(wallet))
 	return wallet
+}
+
+// validateWalletSignType rejects a wallet-wide sign type that is bound to one address
+// format. Such a crypto driver (leanSPHINCS is the only one today) cannot sign for the
+// default address format used by account creation and import without an address id;
+// keeping it as the wallet default would create accounts whose Ty is rejected by
+// CheckSignAddress. Accounts opt into it per address id (for example -t 5).
+func validateWalletSignType(signType int) error {
+	name := types.GetSignName("", signType)
+	c, err := crypto.Load(name, -1)
+	if err != nil {
+		// A binary without crypto drivers registered cannot validate the default here;
+		// its signing paths will report the missing driver themselves.
+		return nil
+	}
+	if _, ok := c.(crypto.SignTyBinder); ok {
+		return fmt.Errorf("wallet.signType %q only accepts its bound address format; keep the wallet default sign type and select AddressID for each account", name)
+	}
+	return nil
 }
 
 // Wait for wallet ready
@@ -172,6 +196,27 @@ func (wallet *Wallet) GetDBStore() dbm.DB {
 // GetSignType 获取签名类型
 func (wallet *Wallet) GetSignType() int {
 	return wallet.SignType
+}
+
+// signTypeForAddress returns the crypto ID bound to addressID, or def when the
+// address format does not declare one. The pq-v2 format of CIP-002 (address ID 5)
+// is bound to leanSPHINCS, so signing from a PQ address does not need the
+// wallet-wide sign type to be switched.
+func signTypeForAddress(def int, addressID int32) int {
+	if cryptoID := address.GetCryptoID(addressID); cryptoID > 0 {
+		return int(cryptoID)
+	}
+	return def
+}
+
+// signTypeForAddrString resolves the address format of addr and returns the crypto
+// ID it is bound to, or def when the format is unknown or does not declare one.
+func signTypeForAddrString(def int, addr string) int {
+	addressID, err := address.GetAddressType(addr)
+	if err != nil {
+		return def
+	}
+	return signTypeForAddress(def, addressID)
 }
 
 // GetCoinType 获取币种类型
@@ -352,7 +397,11 @@ func (wallet *Wallet) getPrivKeyByAddr(addr string) (crypto.PrivKey, error) {
 		return nil, err
 	}
 	//通过privkey生成一个pubkey然后换算成对应的addr
-	cr, err := crypto.Load(types.GetSignName("", wallet.SignType), wallet.lastHeader.GetHeight())
+	// A pq-v2 address stores a leanSPHINCS seed and must be loaded with its driver no
+	// matter what the wallet-wide sign type is: a 32-byte seed is also a valid
+	// secp256k1 key, so guessing wrong would silently derive another address.
+	signType := signTypeForAddrString(wallet.SignType, addr)
+	cr, err := crypto.Load(types.GetSignName("", signType), wallet.lastHeader.GetHeight())
 	if err != nil {
 		walletlog.Error("getPrivKeyByAddr", "err", err)
 		return nil, err
@@ -361,6 +410,27 @@ func (wallet *Wallet) getPrivKeyByAddr(addr string) (crypto.PrivKey, error) {
 	if err != nil {
 		walletlog.Error("getPrivKeyByAddr", "PrivKeyFromBytes err", err)
 		return nil, err
+	}
+	addressID, err := address.GetAddressType(addr)
+	if err != nil {
+		walletlog.Error("getPrivKeyByAddr", "GetAddressType err", err, "addr", addr)
+		return nil, types.ErrInvalidAddress
+	}
+	derived := address.PubKeyToAddr(addressID, priv.PubKey().Bytes())
+	driver, err := address.LoadDriver(addressID, -1)
+	if err != nil {
+		walletlog.Error("getPrivKeyByAddr", "LoadDriver err", "addressID", addressID, "err", err)
+		return nil, types.ErrInvalidAddress
+	}
+	// Compare the decoded addresses instead of the strings: an eth address has both a
+	// lower-case form and a valid EIP-55 checksum form, while PubKeyToAddr returns only
+	// the canonical one.
+	derivedBytes, derivedErr := driver.FromString(derived)
+	requestedBytes, requestedErr := driver.FromString(addr)
+	if derivedErr != nil || requestedErr != nil || !bytes.Equal(derivedBytes, requestedBytes) {
+		walletlog.Error("getPrivKeyByAddr", "derived address mismatch", "addr", addr, "derived", derived,
+			"derivedErr", derivedErr, "requestedErr", requestedErr)
+		return nil, types.ErrInvalidAddress
 	}
 	return priv, nil
 }

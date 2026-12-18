@@ -172,6 +172,13 @@ func NewWalletFromMnemonic(coinType, keyType uint32, mnemonic string) (wallet *H
 	return NewWalletFromSeed(coinType, keyType, seed)
 }
 
+// NewSeedFromMnemonic returns the 64-byte BIP-39 seed of mnemonic with an empty
+// passphrase. It validates the mnemonic and its checksum like NewWalletFromMnemonic,
+// but does not run BIP-32; hash-based key derivation starts directly from this seed.
+func NewSeedFromMnemonic(mnemonic string) ([]byte, error) {
+	return bip39.NewSeedWithErrorChecking(mnemonic, "")
+}
+
 // NewWalletFromSeed 通过种子生成钱包对象
 func NewWalletFromSeed(coinType, keyType uint32, seed []byte) (wallet *HDWallet, err error) {
 	masterKey, err := bip32.NewMasterKey(seed)

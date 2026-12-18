@@ -9,12 +9,11 @@ import (
 	"fmt"
 	"io/ioutil"
 	"os"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
 	"unicode"
-
-	"github.com/33cn/chain33/system/address/eth"
 
 	"github.com/pkg/errors"
 
@@ -55,6 +54,9 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 
 	var key crypto.PrivKey
 	addressID := unsigned.GetAddressID()
+	// A bound address format wins over the wallet-wide sign type: a pq-v2 address only
+	// ever signs with leanSPHINCS, so -p 5 alone selects the algorithm.
+	signType := signTypeForAddress(wallet.SignType, addressID)
 	if unsigned.GetAddr() != "" {
 		ok, err := wallet.checkWalletStatus()
 		if !ok {
@@ -68,7 +70,7 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 		if err != nil {
 			return "", types.ErrInvalidAddress
 		}
-
+		signType = signTypeForAddress(wallet.SignType, addressID)
 	} else if unsigned.GetPrivkey() != "" {
 		keyByte, err := common.FromHex(unsigned.GetPrivkey())
 		if err != nil {
@@ -77,7 +79,7 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 		if len(keyByte) == 0 {
 			return "", types.ErrPrivateKeyLen
 		}
-		cr, err := crypto.Load(types.GetSignName("", wallet.SignType), wallet.lastHeader.GetHeight())
+		cr, err := crypto.Load(types.GetSignName("", signType), wallet.lastHeader.GetHeight())
 		if err != nil {
 			return "", err
 		}
@@ -89,7 +91,7 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 		return "", types.ErrNoPrivKeyOrAddr
 	}
 	// signID integrate crypto ID with address ID
-	signID := types.EncodeSignID(int32(wallet.SignType), addressID)
+	signID := types.EncodeSignID(int32(signType), addressID)
 
 	txByteData, err := common.FromHex(unsigned.GetTxHex())
 	if err != nil {
@@ -122,6 +124,7 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 	if err != nil {
 		return "", err
 	}
+	var signedMember *types.Transaction
 	if group == nil {
 		proper, err := wallet.api.GetProperFee(nil)
 		if err != nil {
@@ -165,6 +168,30 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 			}
 			group.Txs[0].Fee = max(group.Txs[0].Fee, total)
 			group.RebuiltGroup()
+		} else {
+			// A single member signature cannot change the group header or fee: both are
+			// already covered by signatures of other members. Sign a copy so the fee is
+			// checked against the signature that will be returned instead of a
+			// conservative size hint, and use the admission rate rather than the
+			// mempool's recommended rate.
+			memberIndex := int(index) - 1
+			trialGroup := &types.Transactions{Txs: make([]*types.Transaction, len(group.Txs))}
+			copy(trialGroup.Txs, group.Txs)
+			member := group.Txs[memberIndex].Clone()
+			trialGroup.Txs[memberIndex] = member
+			if err := signTxGroupMember(trialGroup, memberIndex, signID, key); err != nil {
+				return "", err
+			}
+			total, err := trialGroup.GetRealFee(cfg.GetMinTxFeeRate())
+			if err != nil {
+				return "", err
+			}
+			if group.Txs[0].Fee < total {
+				walletlog.Error("ProcSignRawTx", "err", types.ErrTxFeeTooLow,
+					"fee", group.Txs[0].Fee, "required", total, "index", index)
+				return "", types.ErrTxFeeTooLow
+			}
+			signedMember = member
 		}
 	}
 	if policy, ok := wcom.PolicyContainer[string(cfg.GetParaExec(tx.Execer))]; ok {
@@ -175,15 +202,16 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 		}
 	}
 	if group == nil {
-		tx.Sign(signID, key)
+		if err := signTx(&tx, signID, key); err != nil {
+			return "", err
+		}
 		txHex := types.Encode(&tx)
 		signedTx := hex.EncodeToString(txHex)
 		return signedTx, nil
 	}
 	if index <= 0 {
 		for i := range group.Txs {
-			err := group.SignN(i, signID, key)
-			if err != nil {
+			if err := signTxGroupMember(group, i, signID, key); err != nil {
 				return "", err
 			}
 		}
@@ -193,8 +221,9 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 		return signedTx, nil
 	}
 	index--
-	err = group.SignN(int(index), signID, key)
-	if err != nil {
+	if signedMember != nil {
+		group.Txs[int(index)] = signedMember
+	} else if err := signTxGroupMember(group, int(index), signID, key); err != nil {
 		return "", err
 	}
 	grouptx := group.Tx()
@@ -343,6 +372,7 @@ func (wallet *Wallet) ProcCreateNewAccount(Label *types.ReqNewAccount) (*types.W
 	var privkeybyte []byte
 
 	cointype := wallet.GetCoinType()
+	signType := signTypeForAddress(wallet.SignType, Label.GetAddressID())
 	//通过seed获取私钥, 首先通过钱包密码解锁seed然后通过seed生成私钥
 	seed, err := wallet.getSeed(wallet.Password)
 	if err != nil {
@@ -351,7 +381,7 @@ func (wallet *Wallet) ProcCreateNewAccount(Label *types.ReqNewAccount) (*types.W
 	}
 
 	for {
-		privkeyhex, err := GetPrivkeyBySeed(wallet.walletStore.GetDB(), seed, 0, wallet.SignType, wallet.CoinType)
+		privkeyhex, err := GetPrivkeyBySeed(wallet.walletStore.GetDB(), seed, 0, signType, wallet.CoinType)
 		if err != nil {
 			walletlog.Error("ProcCreateNewAccount", "GetPrivkeyBySeed err", err)
 			return nil, err
@@ -362,7 +392,7 @@ func (wallet *Wallet) ProcCreateNewAccount(Label *types.ReqNewAccount) (*types.W
 			return nil, err
 		}
 
-		pub, err := bipwallet.PrivkeyToPub(cointype, uint32(wallet.SignType), privkeybyte)
+		pub, err := bipwallet.PrivkeyToPub(cointype, uint32(signType), privkeybyte)
 		if err != nil {
 			seedlog.Error("ProcCreateNewAccount PrivkeyToPub", "err", err)
 			return nil, types.ErrPrivkeyToPub
@@ -548,6 +578,7 @@ func (wallet *Wallet) procImportPrivKey(PrivKey *types.ReqWalletImportPrivkey) (
 	}
 
 	cointype := wallet.GetCoinType()
+	signType := signTypeForAddress(wallet.SignType, PrivKey.GetAddressID())
 
 	privkeybyte, err := common.FromHex(PrivKey.Privkey)
 	if err != nil || len(privkeybyte) == 0 {
@@ -555,7 +586,7 @@ func (wallet *Wallet) procImportPrivKey(PrivKey *types.ReqWalletImportPrivkey) (
 		return nil, types.ErrFromHex
 	}
 
-	pub, err := bipwallet.PrivkeyToPub(cointype, uint32(wallet.SignType), privkeybyte)
+	pub, err := bipwallet.PrivkeyToPub(cointype, uint32(signType), privkeybyte)
 	if err != nil {
 		seedlog.Error("ProcImportPrivKey PrivkeyToPub", "err", err)
 		return nil, types.ErrPrivkeyToPub
@@ -694,9 +725,10 @@ func (wallet *Wallet) ProcSendToAddress(SendToAddress *types.ReqWalletSendToAddr
 	if err != nil {
 		return nil, err
 	}
-	addressID := address.GetDefaultAddressID()
-	if common.IsHex(addrs[0]) {
-		addressID = eth.ID
+	addressID, err := address.GetAddressType(addrs[0])
+	if err != nil {
+		walletlog.Error("ProcSendToAddress", "GetAddressType err", err, "from", addrs[0])
+		return nil, types.ErrInvalidAddress
 	}
 	return wallet.sendToAddress(priv, addressID, addrto, amount, note, SendToAddress.IsToken, SendToAddress.TokenSymbol)
 }
@@ -865,13 +897,6 @@ func (wallet *Wallet) ProcMergeBalance(MergeBalance *types.ReqWalletMergeBalance
 	if len(WalletAccStores) != len(accounts) {
 		walletlog.Error("ProcMergeBalance", "AccStores", len(WalletAccStores), "accounts", len(accounts))
 	}
-	//通过privkey生成一个pubkey然后换算成对应的addr
-	cr, err := crypto.Load(types.GetSignName("", wallet.SignType), wallet.lastHeader.GetHeight())
-	if err != nil {
-		walletlog.Error("ProcMergeBalance", "err", err)
-		return nil, err
-	}
-
 	addrto := MergeBalance.GetTo()
 	note := "MergeBalance"
 
@@ -886,6 +911,17 @@ func (wallet *Wallet) ProcMergeBalance(MergeBalance *types.ReqWalletMergeBalance
 	}
 	for index, Account := range accounts {
 		Privkey := WalletAccStores[index].Privkey
+		addressID, err := address.GetAddressType(Account.Addr)
+		if err != nil {
+			walletlog.Error("ProcMergeBalance", "GetAddressType err", err, "index", index)
+			continue
+		}
+		signType := signTypeForAddress(wallet.SignType, addressID)
+		cr, err := crypto.Load(types.GetSignName("", signType), wallet.lastHeader.GetHeight())
+		if err != nil {
+			walletlog.Error("ProcMergeBalance", "Load crypto err", err, "index", index)
+			continue
+		}
 		//解密存储的私钥
 		prikeybyte, err := common.FromHex(Privkey)
 		if err != nil || len(prikeybyte) == 0 {
@@ -903,12 +939,7 @@ func (wallet *Wallet) ProcMergeBalance(MergeBalance *types.ReqWalletMergeBalance
 		if Account.Addr == addrto {
 			continue
 		}
-		addressID, err := address.GetAddressType(Account.Addr)
-		if err != nil {
-			walletlog.Error("ProcMergeBalance", "GetAddressType err", err, "index", index)
-			continue
-		}
-		signID := types.EncodeSignID(int32(wallet.SignType), addressID)
+		signID := types.EncodeSignID(int32(signType), addressID)
 		tx, err := newMergeBalanceTx(cfg, addrto, note, Account.GetBalance(), wallet.FeeAmount, signID, proper.ProperFee, crypto.CRandInt63())
 		if err != nil {
 			walletlog.Error("ProcMergeBalance", "newMergeBalanceTx err", err, "index", index)
@@ -917,7 +948,9 @@ func (wallet *Wallet) ProcMergeBalance(MergeBalance *types.ReqWalletMergeBalance
 		if tx == nil {
 			continue
 		}
-		tx.Sign(signID, priv)
+		if err := signTx(tx, signID, priv); err != nil {
+			continue
+		}
 		//walletlog.Info("ProcMergeBalance", "tx.Nonce", tx.Nonce, "tx", tx, "index", index)
 
 		//发送交易信息给mempool模块
@@ -1656,6 +1689,39 @@ func isValidIndex(index uint32) bool {
 	return false
 }
 
+const (
+	walletBackupRecordSeparator = "&ffzm.&**&"
+	walletBackupFieldSeparator  = "& *.prickey.+.label.* &"
+	walletBackupVersionPrefix   = "C33-WALLET-BACKUP-V"
+	walletBackupFormatVersion   = 2
+)
+
+// parseWalletBackupContent strips the version header of a backup file and returns the
+// encrypted records. A file without a header is the original two-field format and is
+// parsed as version 1. The header protects old wallets from silently skipping records
+// with the new address-id field: they try to decrypt the header and fail instead of
+// returning success. New wallets report an explicit error for formats they do not know.
+func parseWalletBackupContent(content string) (string, error) {
+	if !strings.HasPrefix(content, walletBackupVersionPrefix) {
+		return content, nil
+	}
+	rest := content[len(walletBackupVersionPrefix):]
+	newline := strings.IndexByte(rest, '\n')
+	if newline < 0 {
+		return "", fmt.Errorf("invalid wallet backup version header: missing newline")
+	}
+	versionText := rest[:newline]
+	version, err := strconv.Atoi(versionText)
+	if err != nil || version < 1 {
+		return "", fmt.Errorf("invalid wallet backup format version %q", versionText)
+	}
+	if version > walletBackupFormatVersion {
+		return "", fmt.Errorf("wallet backup format version %d is newer than supported version %d; it requires a wallet supporting backup format version %d or newer",
+			version, walletBackupFormatVersion, version)
+	}
+	return rest[newline+1:], nil
+}
+
 // ProcDumpPrivkeysFile 获取全部私钥保存到文件
 func (wallet *Wallet) ProcDumpPrivkeysFile(fileName, passwd string) error {
 	_, err := os.Stat(fileName)
@@ -1672,40 +1738,49 @@ func (wallet *Wallet) ProcDumpPrivkeysFile(fileName, passwd string) error {
 		return err
 	}
 
-	f, err := os.OpenFile(fileName, os.O_CREATE|os.O_APPEND|os.O_RDWR, 0666)
-	if err != nil {
-		walletlog.Error("ProcDumpPrivkeysFile create file error!", "fileName", fileName, "err", err)
-		return err
-	}
-	defer f.Close()
-
 	accounts, err := wallet.walletStore.GetAccountByPrefix("Account")
-	if err != nil || len(accounts) == 0 {
+	if err != nil {
 		walletlog.Info("ProcDumpPrivkeysFile GetWalletAccounts", "GetAccountByPrefix:err", err)
 		return err
 	}
 
-	for i, acc := range accounts {
+	// Build the whole backup before creating the file, so an unreadable account or an
+	// encryption error returns to the caller instead of leaving a silently incomplete
+	// backup behind.
+	entries := make([]string, 0, len(accounts))
+	for _, acc := range accounts {
 		priv, err := wallet.getPrivKeyByAddr(acc.Addr)
 		if err != nil {
-			walletlog.Info("getPrivKeyByAddr", acc.Addr, err)
-			continue
+			walletlog.Error("ProcDumpPrivkeysFile getPrivKeyByAddr", "addr", acc.Addr, "err", err)
+			return err
+		}
+		addressID, err := address.GetAddressType(acc.Addr)
+		if err != nil {
+			walletlog.Error("ProcDumpPrivkeysFile GetAddressType", "addr", acc.Addr, "err", err)
+			return err
 		}
 
 		privkey := common.ToHex(priv.Bytes())
-		content := privkey + "& *.prickey.+.label.* &" + acc.Label
+		content := privkey + walletBackupFieldSeparator + acc.Label
+		// Address id 0 is the legacy default format, so old readers can still restore
+		// those entries from the original two-field format.
+		if addressID != 0 {
+			content += walletBackupFieldSeparator + strconv.FormatInt(int64(addressID), 10)
+		}
 
 		Encrypter, err := AesgcmEncrypter([]byte(passwd), []byte(content))
 		if err != nil {
 			walletlog.Error("ProcDumpPrivkeysFile AesgcmEncrypter fileContent error!", "fileName", fileName, "err", err)
-			continue
+			return err
 		}
-
-		f.WriteString(string(Encrypter))
-
-		if i < len(accounts)-1 {
-			f.WriteString("&ffzm.&**&")
-		}
+		entries = append(entries, string(Encrypter))
+	}
+	fileContent := walletBackupVersionPrefix + strconv.Itoa(walletBackupFormatVersion) + "\n" +
+		strings.Join(entries, walletBackupRecordSeparator)
+	if err := os.WriteFile(fileName, []byte(fileContent), 0666); err != nil {
+		walletlog.Error("ProcDumpPrivkeysFile write file error!", "fileName", fileName, "err", err)
+		_ = os.Remove(fileName)
+		return err
 	}
 
 	return nil
@@ -1745,7 +1820,12 @@ func (wallet *Wallet) ProcImportPrivkeysFile(fileName, passwd string) error {
 		walletlog.Error("ProcImportPrivkeysFile read file error", "fileName", fileName, "err", err)
 		return err
 	}
-	accounts := strings.Split(string(fileContent), "&ffzm.&**&")
+	content, err := parseWalletBackupContent(string(fileContent))
+	if err != nil {
+		walletlog.Error("ProcImportPrivkeysFile unsupported backup format", "fileName", fileName, "err", err)
+		return err
+	}
+	accounts := strings.Split(content, walletBackupRecordSeparator)
 	for _, value := range accounts {
 		Decrypter, err := AesgcmDecrypter([]byte(passwd), []byte(value))
 		if err != nil {
@@ -1753,13 +1833,26 @@ func (wallet *Wallet) ProcImportPrivkeysFile(fileName, passwd string) error {
 			return types.ErrVerifyOldpasswdFail
 		}
 
-		acc := strings.Split(string(Decrypter), "& *.prickey.+.label.* &")
-		if len(acc) != 2 {
-			walletlog.Error("ProcImportPrivkeysFile len(acc) != 2, File format error.", "Decrypter", string(Decrypter), "len", len(acc))
+		acc := strings.Split(string(Decrypter), walletBackupFieldSeparator)
+		if len(acc) != 2 && len(acc) != 3 {
+			walletlog.Error("ProcImportPrivkeysFile File format error.", "Decrypter", string(Decrypter), "len", len(acc))
 			continue
 		}
 		privKey := acc[0]
 		label := acc[1]
+		var addressID int32
+		if len(acc) == 3 {
+			id, err := strconv.ParseInt(acc[2], 10, 32)
+			if err != nil || id < 0 || !address.IsValidAddressID(int32(id)) {
+				walletlog.Error("ProcImportPrivkeysFile invalid address id", "addressID", acc[2], "err", err)
+				return types.ErrInvalidAddress
+			}
+			if _, err := address.LoadDriver(int32(id), -1); err != nil {
+				walletlog.Error("ProcImportPrivkeysFile unknown address driver", "addressID", id, "err", err)
+				return types.ErrInvalidAddress
+			}
+			addressID = int32(id)
+		}
 
 		//校验label是否已经被使用
 		Account, err := wallet.walletStore.GetAccountByLabel(label)
@@ -1769,8 +1862,9 @@ func (wallet *Wallet) ProcImportPrivkeysFile(fileName, passwd string) error {
 		}
 
 		PrivKey := &types.ReqWalletImportPrivkey{
-			Privkey: privKey,
-			Label:   label,
+			Privkey:   privKey,
+			Label:     label,
+			AddressID: addressID,
 		}
 
 		_, err = wallet.procImportPrivKey(PrivKey)

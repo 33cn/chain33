@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/33cn/chain33/common"
+	"github.com/33cn/chain33/common/address"
 	"github.com/33cn/chain33/common/crypto"
 )
 
@@ -189,6 +190,17 @@ func checksign(done <-chan struct{}, taskes <-chan *Transaction, c chan<- result
 
 // CheckSign 检测签名
 func CheckSign(data []byte, execer string, sign *Signature, blockHeight int64) (ok bool) {
+	return checkSign(data, execer, sign, blockHeight, nil)
+}
+
+// checkTxSign verifies a transaction signature. txCtx lets the crypto driver build
+// its transaction signing message from the unsigned bytes and context; drivers that
+// do not implement crypto.TxSignMessageBuilder sign the raw bytes.
+func checkTxSign(data []byte, execer string, sign *Signature, blockHeight int64, txCtx crypto.TxSignContext) bool {
+	return checkSign(data, execer, sign, blockHeight, &txCtx)
+}
+
+func checkSign(data []byte, execer string, sign *Signature, blockHeight int64, txCtx *crypto.TxSignContext) (ok bool) {
 	// The signature type is attacker-controlled and selects the crypto driver. A driver,
 	// or a library below it, must not be able to take the node down with a panic: a
 	// signature that cannot be verified is just invalid.
@@ -201,6 +213,30 @@ func CheckSign(data []byte, execer string, sign *Signature, blockHeight int64) (
 	c, err := crypto.Load(GetSignName(execer, int(sign.Ty)), blockHeight)
 	if err != nil {
 		return false
+	}
+	// A driver can restrict the signature types it accepts, so that a signature whose
+	// type carries another address id (or any other rewritten field) is rejected even
+	// though the bytes still verify under the original key.
+	if binder, ok := c.(crypto.SignTyBinder); ok && !binder.ValidSignTy(sign.Ty) {
+		return false
+	}
+	if txCtx != nil {
+		addrID := ExtractAddressID(sign.Ty)
+		// The address driver selected by the signature type has to be enabled at the same
+		// block height as the crypto driver. Otherwise a node with leansphincs enabled and
+		// the pq-v2 address driver still disabled would accept a PQ sender whose address
+		// format it rejects as a recipient.
+		if _, err := address.LoadDriver(addrID, blockHeight); err != nil {
+			return false
+		}
+		// The address format may only be used with the crypto driver it declares, so a
+		// legacy signature cannot be retyped to derive a pq-v2 address from its key.
+		if cryptoID := address.GetCryptoID(addrID); cryptoID > 0 && cryptoID != ExtractCryptoID(sign.Ty) {
+			return false
+		}
+		if builder, ok := c.(crypto.TxSignMessageBuilder); ok {
+			data = builder.TxSignMessage(*txCtx, data)
+		}
 	}
 	return c.Validate(data, sign.Pubkey, sign.Signature) == nil
 }

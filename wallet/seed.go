@@ -9,10 +9,14 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"io"
 	"strings"
+
+	"golang.org/x/crypto/hkdf"
 
 	"github.com/33cn/chain33/common/crypto"
 	dbm "github.com/33cn/chain33/common/db"
@@ -21,6 +25,10 @@ import (
 	"github.com/33cn/chain33/wallet/bipwallet"
 	wcom "github.com/33cn/chain33/wallet/common"
 )
+
+// pqSeedInfo is the HKDF info string of CIP-002 section 4.3.3. Account 0 uses it
+// exactly; accounts above zero append the big-endian uint32 account index to it.
+const pqSeedInfo = "C33-PQ-LEANSPHINCS"
 
 var (
 	// SeedLong 随机种子的长度
@@ -143,34 +151,43 @@ func GetPrivkeyBySeed(db dbm.DB, seed string, specificIndex uint32, SignType int
 		return "", types.ErrNotSupport
 	}
 
-	wallet, err := bipwallet.NewWalletFromMnemonic(coinType, signType, seed)
-	if err != nil {
-		seedlog.Error("GetPrivkeyBySeed NewWalletFromMnemonic", "err", err)
-		wallet, err = bipwallet.NewWalletFromSeed(coinType, signType, []byte(seed))
+	var priv []byte
+	if int32(SignType) == types.PQCryptoID {
+		priv, err = derivePQSeed(seed, index)
 		if err != nil {
-			seedlog.Error("GetPrivkeyBySeed NewWalletFromSeed", "err", err)
-			return "", types.ErrNewWalletFromSeed
+			seedlog.Error("GetPrivkeyBySeed derivePQSeed", "err", err)
+			return "", err
+		}
+	} else {
+		wallet, err := bipwallet.NewWalletFromMnemonic(coinType, signType, seed)
+		if err != nil {
+			seedlog.Error("GetPrivkeyBySeed NewWalletFromMnemonic", "err", err)
+			wallet, err = bipwallet.NewWalletFromSeed(coinType, signType, []byte(seed))
+			if err != nil {
+				seedlog.Error("GetPrivkeyBySeed NewWalletFromSeed", "err", err)
+				return "", types.ErrNewWalletFromSeed
+			}
+		}
+
+		//通过索引生成Key pair
+		var pub []byte
+		priv, pub, err = wallet.NewKeyPair(index)
+		if err != nil {
+			seedlog.Error("GetPrivkeyBySeed NewKeyPair", "err", err)
+			return "", types.ErrNewKeyPair
+		}
+
+		public, err := bipwallet.PrivkeyToPub(coinType, signType, priv)
+		if err != nil {
+			seedlog.Error("GetPrivkeyBySeed PrivkeyToPub", "err", err)
+			return "", types.ErrPrivkeyToPub
+		}
+		if !bytes.Equal(pub, public) {
+			seedlog.Error("GetPrivkeyBySeed NewKeyPair pub  != PrivkeyToPub", "err", err)
+			return "", types.ErrSubPubKeyVerifyFail
 		}
 	}
-
-	//通过索引生成Key pair
-	priv, pub, err := wallet.NewKeyPair(index)
-	if err != nil {
-		seedlog.Error("GetPrivkeyBySeed NewKeyPair", "err", err)
-		return "", types.ErrNewKeyPair
-	}
-
 	Hexsubprivkey = hex.EncodeToString(priv)
-
-	public, err := bipwallet.PrivkeyToPub(coinType, signType, priv)
-	if err != nil {
-		seedlog.Error("GetPrivkeyBySeed PrivkeyToPub", "err", err)
-		return "", types.ErrPrivkeyToPub
-	}
-	if !bytes.Equal(pub, public) {
-		seedlog.Error("GetPrivkeyBySeed NewKeyPair pub  != PrivkeyToPub", "err", err)
-		return "", types.ErrSubPubKeyVerifyFail
-	}
 
 	// back up index in db
 	if specificIndex == 0 {
@@ -188,6 +205,31 @@ func GetPrivkeyBySeed(db dbm.DB, seed string, specificIndex uint32, SignType int
 		}
 	}
 	return Hexsubprivkey, nil
+}
+
+// derivePQSeed implements CIP-002 section 4.3.3: the BIP-39 seed is the root
+// secret, and HKDF-SHA256 expands it to the 32-byte leanSPHINCS seed S_i. Account i
+// > 0 appends the big-endian uint32 index to the HKDF info. It does not touch
+// BIP-32 or any elliptic-curve operation.
+func derivePQSeed(mnemonic string, account uint32) ([]byte, error) {
+	rootSecret, err := bipwallet.NewSeedFromMnemonic(mnemonic)
+	if err != nil {
+		// Keep the existing raw-seed fallback of GetPrivkeyBySeed for callers that
+		// store a non-mnemonic seed string.
+		seedlog.Error("derivePQSeed NewSeedFromMnemonic", "err", err)
+		rootSecret = []byte(mnemonic)
+	}
+	info := []byte(pqSeedInfo)
+	if account > 0 {
+		var suffix [4]byte
+		binary.BigEndian.PutUint32(suffix[:], account)
+		info = append(info, suffix[:]...)
+	}
+	seed := make([]byte, 32)
+	if _, err := io.ReadFull(hkdf.New(sha256.New, rootSecret, nil, info), seed); err != nil {
+		return nil, err
+	}
+	return seed, nil
 }
 
 // AesgcmEncrypter 使用钱包的password对seed进行aesgcm加密,返回加密后的seed。
