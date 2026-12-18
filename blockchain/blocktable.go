@@ -2,6 +2,7 @@ package blockchain
 
 import (
 	"fmt"
+	"strings"
 
 	dbm "github.com/33cn/chain33/common/db"
 	"github.com/33cn/chain33/common/db/table"
@@ -472,6 +473,11 @@ func saveParaTxIndexForBlock(cfg *types.Chain33Config, db dbm.DB, detail *types.
 	valid := make([]*types.HeightParaIndex, 0, len(indexes))
 	for _, index := range indexes {
 		if index == nil {
+			continue
+		}
+		if !strings.HasPrefix(index.Title, types.ParaKeyX) {
+			storeLog.Error("saveParaTxIndexForBlock:invalid title",
+				"height", detail.Block.Height, "title", index.Title)
 			continue
 		}
 		index.Height = detail.Block.Height

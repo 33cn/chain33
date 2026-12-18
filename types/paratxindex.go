@@ -29,9 +29,10 @@ var (
 // RegParaTxIndexBuilder registers the para tx index builder.
 // A block is saved without any index when no builder is registered.
 //
-// Registration is expected during init, before the chain starts: the builder is
-// read concurrently while blocks are saved. Registering nil resets the builder;
-// tests use it to restore the previous state.
+// Registering a non-nil builder while one is already registered panics.
+// Registering nil only resets the builder for tests. Call it during init,
+// before the chain starts: the builder is read concurrently while blocks are
+// saved.
 func RegParaTxIndexBuilder(builder ParaTxIndexBuilder) {
 	paraTxIndexBuilderMu.Lock()
 	defer paraTxIndexBuilderMu.Unlock()
