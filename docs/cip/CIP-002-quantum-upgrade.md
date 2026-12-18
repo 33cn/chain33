@@ -752,7 +752,7 @@ func getCaller(tx *types.Transaction) common.Address {
 
 无论选哪种，都要加一条集成用例：pq-v2 地址发起 EVM 调用，不得 panic。
 
-#### 4.11.5 钱包费率：先算费、后签名，会少算 7.4 KB
+#### 4.11.5 钱包费率：先算费、后签名，会少算 7.4 KB（阶段 A 已修复）
 
 `wallet/sendtx.go` 的 `sendTransaction` 先 `tx.GetRealFee(proper.ProperFee)` 再 `tx.Sign(...)`；`types/tx.go` 的 `GetRealFee` 在 `tx.Signature == nil` 时只加 300 B：
 
