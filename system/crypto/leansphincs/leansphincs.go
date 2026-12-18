@@ -85,6 +85,25 @@ func MessageHash(msg []byte) []byte {
 // pqTxDomain is the domain separation tag of CIP-002 section 4.3.1.
 var pqTxDomain = []byte("C33-PQ-TX-v1")
 
+// PrecompileInputSize is the fixed EIP-8141 LEANSPHINCS_VERIFIER input size:
+// key(32) || msg(32) || signature(7,740), 7,804 bytes in total.
+const PrecompileInputSize = PubKeySize + MessageSize + SigSize
+
+// VerifyPrecompile verifies a PQVERIFY precompile input laid out like
+// EIP-8141's LEANSPHINCS_VERIFIER: key(32) || msg(32) || sig(7,740). msg is
+// the 32-byte digest handed to leanSPHINCS; it is not hashed again here.
+// The EVM plugin can call this helper from its precompile after enforcing its
+// own fork activation and gas accounting.
+func VerifyPrecompile(input []byte) bool {
+	if len(input) != PrecompileInputSize {
+		return false
+	}
+	pk := input[:PubKeySize]
+	msg := input[PubKeySize : PubKeySize+MessageSize]
+	sig := input[PubKeySize+MessageSize:]
+	return spx.Verify(pk, msg, sig)
+}
+
 // PQTxPreimage returns the preimage of a CIP-002 PQ transaction digest:
 // "C33-PQ-TX-v1" ‖ uint32(Ty) ‖ uint32(chainID) ‖ unsignedTxBytes, both integers
 // little endian. The driver hashes it with MessageHash to produce PQTxMsg.

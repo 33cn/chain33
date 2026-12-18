@@ -8,6 +8,8 @@ import (
 	"encoding/binary"
 	"fmt"
 
+	"github.com/33cn/chain33/common/address"
+	"github.com/33cn/chain33/common/crypto"
 	"github.com/33cn/chain33/common/crypto/sha3"
 )
 
@@ -55,6 +57,66 @@ func PQTxPreimage(signID, chainID int32, unsignedTx []byte) []byte {
 	out = append(out, prefix[:]...)
 	out = append(out, unsignedTx...)
 	return out
+}
+
+// applyQuantumForkActivation wires the governance ForkQuantumV1 height into the
+// crypto and address enable heights. A chain that configures the fork does not
+// have to repeat the two stage-A local switches; existing explicit enable
+// heights are replaced by the fork height so all nodes agree. When
+// [crypto] enableTypes was left empty (meaning every default-enabled driver),
+// the list is materialised with all currently registered drivers except "none"
+// plus the default-disabled leanSPHINCS driver.
+func (c *Chain33Config) applyQuantumForkActivation() {
+	if c == nil || c.mcfg == nil || c.forks == nil {
+		return
+	}
+	v1 := c.GetFork(ForkQuantumV1)
+	if v1 == MaxHeight {
+		return
+	}
+	if c.mcfg.Crypto == nil {
+		c.mcfg.Crypto = &crypto.Config{}
+	}
+	if len(c.mcfg.Crypto.EnableTypes) == 0 {
+		names, _ := crypto.GetCryptoList()
+		enable := make([]string, 0, len(names)+1)
+		hasLean := false
+		for _, name := range names {
+			if name == "none" {
+				continue
+			}
+			if name == pqCryptoDriverName {
+				hasLean = true
+			}
+			enable = append(enable, name)
+		}
+		if !hasLean {
+			enable = append(enable, pqCryptoDriverName)
+		}
+		c.mcfg.Crypto.EnableTypes = enable
+	} else {
+		hasLean := false
+		for _, name := range c.mcfg.Crypto.EnableTypes {
+			if name == pqCryptoDriverName {
+				hasLean = true
+				break
+			}
+		}
+		if !hasLean {
+			c.mcfg.Crypto.EnableTypes = append(c.mcfg.Crypto.EnableTypes, pqCryptoDriverName)
+		}
+	}
+	if c.mcfg.Crypto.EnableHeight == nil {
+		c.mcfg.Crypto.EnableHeight = make(map[string]int64)
+	}
+	c.mcfg.Crypto.EnableHeight[pqCryptoDriverName] = v1
+	if c.mcfg.Address == nil {
+		c.mcfg.Address = &address.Config{}
+	}
+	if c.mcfg.Address.EnableHeight == nil {
+		c.mcfg.Address.EnableHeight = make(map[string]int64)
+	}
+	c.mcfg.Address.EnableHeight[pqAddressDriverName] = v1
 }
 
 // CheckPQConfig returns an error when the leanSPHINCS crypto driver and the pq-v2
