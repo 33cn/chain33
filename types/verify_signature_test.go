@@ -2,6 +2,7 @@ package types_test
 
 import (
 	"errors"
+	"sync"
 	"testing"
 
 	"github.com/33cn/chain33/common/crypto"
@@ -10,6 +11,8 @@ import (
 	"github.com/33cn/chain33/types"
 	"github.com/stretchr/testify/require"
 )
+
+var registerSignTyBinderOnce sync.Once
 
 // testSignTyCryptoID is a manual type id outside the range used by the built-in drivers.
 const testSignTyCryptoID = 4000
@@ -40,7 +43,9 @@ func (signTyBinderCrypto) ValidSignTy(ty int32) bool {
 }
 
 func TestCheckSignHonorsSignTyBinder(t *testing.T) {
-	crypto.Register("testSignTyBinder", signTyBinderCrypto{}, crypto.WithRegOptionTypeID(testSignTyCryptoID))
+	registerSignTyBinderOnce.Do(func() {
+		crypto.Register("testSignTyBinder", signTyBinderCrypto{}, crypto.WithRegOptionTypeID(testSignTyCryptoID))
+	})
 
 	canonical := &types.Signature{Ty: types.EncodeSignID(testSignTyCryptoID, 1)}
 	require.True(t, types.CheckSign([]byte("msg"), "", canonical, 1))

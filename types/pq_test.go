@@ -82,6 +82,22 @@ func TestPQSignAndCheckSign(t *testing.T) {
 	}
 }
 
+// TestPQSignBlockHeaderUsesRawBlockHash checks block signatures keep signing the block
+// hash directly instead of the transaction domain preimage built by TxSignMessage.
+func TestPQSignBlockHeaderUsesRawBlockHash(t *testing.T) {
+	cfg := NewChain33Config(GetDefaultCfgstring())
+	priv := newPQKey(t)
+	block := &Block{Height: 1, BlockTime: 1, Difficulty: 1}
+	block.Signature = &Signature{
+		Ty:        pqSignID,
+		Pubkey:    priv.PubKey().Bytes(),
+		Signature: priv.Sign(block.Hash(cfg)).Bytes(),
+	}
+	if !block.CheckSign(cfg) {
+		t.Fatal("valid PQ block signature over the raw block hash rejected")
+	}
+}
+
 // TestPQSignCoversTxBody checks the transaction body is still bound.
 func TestPQSignCoversTxBody(t *testing.T) {
 	priv := newPQKey(t)

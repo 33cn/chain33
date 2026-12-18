@@ -8,6 +8,7 @@ package wallet
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"math/rand"
 	"reflect"
 	"sync"
@@ -96,16 +97,19 @@ func DisableLog() {
 // New 创建一个钱包对象
 func New(cfg *types.Chain33Config) *Wallet {
 	mcfg := cfg.GetModuleConfig().Wallet
+	signType := types.GetSignType("", mcfg.SignType)
+	if signType <= 0 {
+		signType = types.SECP256K1
+	}
+	if err := validateWalletSignType(signType); err != nil {
+		panic(err)
+	}
 	//walletStore
 	//accountdb = account.NewCoinsAccount()
 	walletStoreDB := dbm.NewDB("wallet", mcfg.Driver, mcfg.DbPath, mcfg.DbCache)
 	//walletStore := NewStore(walletStoreDB)
 	walletStore := newStore(walletStoreDB)
 	//minFee = cfg.MinFee
-	signType := types.GetSignType("", mcfg.SignType)
-	if signType <= 0 {
-		signType = types.SECP256K1
-	}
 
 	wallet := &Wallet{
 		walletStore:      walletStore,
@@ -127,6 +131,25 @@ func New(cfg *types.Chain33Config) *Wallet {
 	wallet.random = rand.New(rand.NewSource(types.Now().UnixNano()))
 	wcom.QueryData.SetThis("wallet", reflect.ValueOf(wallet))
 	return wallet
+}
+
+// validateWalletSignType rejects a wallet-wide sign type that is bound to one address
+// format. Such a crypto driver (leanSPHINCS is the only one today) cannot sign for the
+// default address format used by account creation and import without an address id;
+// keeping it as the wallet default would create accounts whose Ty is rejected by
+// CheckSignAddress. Accounts opt into it per address id (for example -t 5).
+func validateWalletSignType(signType int) error {
+	name := types.GetSignName("", signType)
+	c, err := crypto.Load(name, -1)
+	if err != nil {
+		// A binary without crypto drivers registered cannot validate the default here;
+		// its signing paths will report the missing driver themselves.
+		return nil
+	}
+	if _, ok := c.(crypto.SignTyBinder); ok {
+		return fmt.Errorf("wallet.signType %q only accepts its bound address format; keep the wallet default sign type and select AddressID for each account", name)
+	}
+	return nil
 }
 
 // Wait for wallet ready

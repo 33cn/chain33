@@ -10,6 +10,7 @@ import (
 	"github.com/33cn/chain33/common"
 	"github.com/33cn/chain33/common/address"
 	"github.com/33cn/chain33/common/crypto"
+	"github.com/33cn/chain33/system/crypto/leansphincs"
 	"github.com/33cn/chain33/types"
 	wcom "github.com/33cn/chain33/wallet/common"
 	"github.com/stretchr/testify/mock"
@@ -100,5 +101,46 @@ func TestDumpPrivkeysFileReturnsErrorOnUnreadableAccount(t *testing.T) {
 	backup := filepath.Join(t.TempDir(), "privkeys")
 	require.ErrorIs(t, w.ProcDumpPrivkeysFile(backup, "backup-pass"), types.ErrInvalidAddress)
 	_, err := os.Stat(backup)
+	require.True(t, os.IsNotExist(err), "failed dump must not leave a partial backup file")
+}
+
+// TestDefaultDisabledWalletDumpReturnsError checks a wallet holding a PQ account while
+// leanSPHINCS is not enabled reports an error from dump instead of silently skipping
+// the account and returning success.
+func TestDefaultDisabledWalletDumpReturnsError(t *testing.T) {
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	w, _, api := newPQTestWallet(t, cfg)
+	require.NoError(t, w.walletStore.Set(wcom.CalcWalletSeed(), []byte("seed")))
+	expectImportAccountCalls(api)
+
+	names, _ := crypto.GetCryptoList()
+	withoutPQ := make([]string, 0, len(names))
+	for _, name := range names {
+		if name != "none" && name != leansphincs.Name {
+			withoutPQ = append(withoutPQ, name)
+		}
+	}
+	crypto.Init(&crypto.Config{EnableTypes: withoutPQ}, nil)
+	t.Cleanup(func() {
+		enable := make([]string, 0, len(names))
+		for _, name := range names {
+			if name != "none" {
+				enable = append(enable, name)
+			}
+		}
+		crypto.Init(&crypto.Config{EnableTypes: enable, EnableHeight: map[string]int64{leansphincs.Name: 0}}, nil)
+	})
+
+	key := pqTestKey(t)
+	_, err := w.ProcImportPrivKey(&types.ReqWalletImportPrivkey{
+		Privkey:   hex.EncodeToString(key.Bytes()),
+		Label:     "pq-disabled",
+		AddressID: types.PQAddressID,
+	})
+	require.NoError(t, err)
+
+	backup := filepath.Join(t.TempDir(), "privkeys")
+	require.Error(t, w.ProcDumpPrivkeysFile(backup, "backup-pass"))
+	_, err = os.Stat(backup)
 	require.True(t, os.IsNotExist(err), "failed dump must not leave a partial backup file")
 }

@@ -1,6 +1,7 @@
 package types_test
 
 import (
+	"sync"
 	"testing"
 
 	"github.com/33cn/chain33/common"
@@ -11,6 +12,8 @@ import (
 	"github.com/33cn/chain33/types"
 	"github.com/stretchr/testify/require"
 )
+
+var registerHeightSignTypeOnce sync.Once
 
 func TestCheckSignAddress(t *testing.T) {
 	pub := []byte{0x02, 0x01}
@@ -38,7 +41,9 @@ func (heightSignTyBinderCrypto) ValidSignTy(ty int32) bool {
 // and from the enable height on the driver rejects a non-canonical signature type.
 func TestCheckSignAddressUsesBlockHeight(t *testing.T) {
 	const name = "testSignTyHeight"
-	crypto.Register(name, heightSignTyBinderCrypto{}, crypto.WithRegOptionTypeID(testSignTyHeightCryptoID))
+	registerHeightSignTypeOnce.Do(func() {
+		crypto.Register(name, heightSignTyBinderCrypto{}, crypto.WithRegOptionTypeID(testSignTyHeightCryptoID))
+	})
 	crypto.Init(&crypto.Config{EnableHeight: map[string]int64{name: 100}}, nil)
 
 	canonical := &types.Signature{Ty: types.EncodeSignID(testSignTyHeightCryptoID, 1)}

@@ -38,6 +38,12 @@ func TestDriverRegistered(t *testing.T) {
 		t.Fatalf("default load error=%v, want ErrDriverNotEnable", err)
 	}
 	crypto.Init(&crypto.Config{EnableTypes: []string{leansphincs.Name}}, nil)
+	t.Cleanup(func() {
+		// Restore the default-disabled state so -count=2 starts from the same registry
+		// state as the first run. A non-empty list matching no driver resets every
+		// driver's enable flag to false.
+		crypto.Init(&crypto.Config{EnableTypes: []string{"__restore_disabled__"}}, nil)
+	})
 	if _, err := crypto.Load(leansphincs.Name, 0); err != nil {
 		t.Fatalf("enabled driver load: %v", err)
 	}
