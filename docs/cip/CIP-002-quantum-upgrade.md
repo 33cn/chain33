@@ -358,7 +358,7 @@ info = "C33-PQ-LEANSPHINCS" ‖ uint32_be(i)          // 账户 i > 0
 | [`types/tx.go`](../../types/tx.go) | `Sign`/`SignTx` 与交易验签统一走驱动 `TxSignMessageBuilder`，驱动 hash 后得到 32 B `msg`；`SignTx` 失败不留签名，`Sign` 失败清空签名 | 旧交易路径不变 |
 | [`types/block.go`](../../types/block.go) | `checkSign` 仅在交易上下文（`txCtx != nil`）检查地址启用高度/双向绑定和交易域；区块头只做 crypto 驱动加载、`SignTyBinder` 与 `Validate` | 区块签名域后续单独定义 |
 | [`types/pq.go`](../../types/pq.go) / [`types/config.go`](../../types/config.go) | `CheckPQConfig`：启动时要求 `leansphincs` 与 `pq` 同时启用且启用高度一致，否则配置初始化报错 | 配置防护 |
-| [`wallet/wallet_proc.go`](../../wallet/wallet_proc.go) / [`wallet/seed.go`](../../wallet/seed.go) | `-t/-p` 通过 `CryptoID()` 选择算法；HKDF 派生 32 B 种子（账户索引按 4.3.3）；`getPrivKeyByAddr` 解码地址后比较（兼容 EIP-55）；备份写入地址 ID（旧两字段备份按 0 兼容），dump 失败不落盘；拒绝把地址绑定式驱动设为 `wallet.signType` | 兼容现有 CLI |
+| [`wallet/wallet_proc.go`](../../wallet/wallet_proc.go) / [`wallet/seed.go`](../../wallet/seed.go) | `-t/-p` 通过 `CryptoID()` 选择算法；HKDF 派生 32 B 种子（账户索引按 4.3.3）；`getPrivKeyByAddr` 解码地址后比较（兼容 EIP-55）；备份带格式版本头 `C33-WALLET-BACKUP-V2` 写入地址 ID（旧两字段备份按 0 兼容；旧钱包遇到新格式解密失败，不再静默跳过；未知更高版本导入返回明确错误）；dump 失败不落盘；拒绝把地址绑定式驱动设为 `wallet.signType` | 兼容现有 CLI |
 | `system/crypto/init` + 构建脚本 | 把新插件编进节点/钱包 | 主网节点必须带该插件 |
 | 新 `pq` 系统执行器 | `Enroll` / `Migrate` / `Rotate` | 需要状态存储与权限设计 |
 | [`system/mempool`](../../system/mempool) + `types/tx.go` | PQ 交易费率、单账户上限、大交易准入 | 约 8 KB 交易计 9 段费；钱包 `GetRealFee` 需按签名类型预估长度（4.11.5） |
@@ -527,7 +527,7 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 - 地址类型绑定：未实现 `SignTyBinder` 的旧驱动保持原有 `Ty` 行为；leanSPHINCS 只接受 canonical `EncodeSignID(262,5)`；地址驱动通过 `CryptoID()` 声明绑定，交易验签按高度确认地址启用并检查 address→crypto 反向绑定，legacy 地址驱动返回 0 不受影响；mempool 的 `CheckSignAddressAtHeight` 与共识 `CheckSign` 一致拒绝非法 `Ty`/未启用地址格式；
 - 块头边界：默认配置下旧 crypto 借用 pq 地址 ID 的块头签名仍可验签，块头不接受地址格式绑定/启用高度约束，保持未升级节点接受集合；
 - 激活与配置：`leansphincs`/`pq` 默认禁用；仅启用其中一个或启用高度不一致时启动失败；mempool 的签名、收款地址与黑名单检查统一使用下一块高度；
-- 钱包：PQ dump/import 往返保留地址类型（旧两字段备份按 AddressID=0 兼容）、dump 错误不落盘；`getPrivKeyByAddr` 接受 EIP-55 与大小写形式；默认禁用驱动 dump 报错；
+- 钱包：PQ/ETH dump/import 往返保留地址类型（旧两字段备份按 AddressID=0 兼容）；带版本头的新备份被旧钱包拒绝而不是静默跳过；导入未知更高格式版本返回明确错误；dump 错误不落盘；`getPrivKeyByAddr` 接受 EIP-55 与大小写形式；默认禁用驱动 dump 报错；
 
 **协议/共识**：
 
