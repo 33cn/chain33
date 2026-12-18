@@ -179,7 +179,7 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 			copy(trialGroup.Txs, group.Txs)
 			member := group.Txs[memberIndex].Clone()
 			trialGroup.Txs[memberIndex] = member
-			if err := signTxGroupMember(trialGroup, memberIndex, signID, key); err != nil {
+			if err := signTxGroupMemberRaw(trialGroup, memberIndex, signID, key); err != nil {
 				return "", err
 			}
 			total, err := trialGroup.GetRealFee(cfg.GetMinTxFeeRate())
@@ -190,6 +190,11 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 				walletlog.Error("ProcSignRawTx", "err", types.ErrTxFeeTooLow,
 					"fee", group.Txs[0].Fee, "required", total, "index", index)
 				return "", types.ErrTxFeeTooLow
+			}
+			// The trial signature is the one returned for this single-member
+			// signing path, so count it now that it has been accepted.
+			if err := wallet.recordPQSignature(member); err != nil {
+				return "", err
 			}
 			signedMember = member
 		}
@@ -202,7 +207,7 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 		}
 	}
 	if group == nil {
-		if err := signTx(&tx, signID, key); err != nil {
+		if err := wallet.signTx(&tx, signID, key); err != nil {
 			return "", err
 		}
 		txHex := types.Encode(&tx)
@@ -211,7 +216,7 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 	}
 	if index <= 0 {
 		for i := range group.Txs {
-			if err := signTxGroupMember(group, i, signID, key); err != nil {
+			if err := wallet.signTxGroupMember(group, i, signID, key); err != nil {
 				return "", err
 			}
 		}
@@ -223,7 +228,7 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 	index--
 	if signedMember != nil {
 		group.Txs[int(index)] = signedMember
-	} else if err := signTxGroupMember(group, int(index), signID, key); err != nil {
+	} else if err := wallet.signTxGroupMember(group, int(index), signID, key); err != nil {
 		return "", err
 	}
 	grouptx := group.Tx()
@@ -948,7 +953,7 @@ func (wallet *Wallet) ProcMergeBalance(MergeBalance *types.ReqWalletMergeBalance
 		if tx == nil {
 			continue
 		}
-		if err := signTx(tx, signID, priv); err != nil {
+		if err := wallet.signTx(tx, signID, priv); err != nil {
 			continue
 		}
 		//walletlog.Info("ProcMergeBalance", "tx.Nonce", tx.Nonce, "tx", tx, "index", index)
