@@ -7,6 +7,8 @@ package types
 import (
 	"bytes"
 	"encoding/hex"
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/33cn/chain33/common/address"
@@ -29,6 +31,7 @@ func init() {
 		}
 	}
 	crypto.Init(&crypto.Config{EnableTypes: enable, EnableHeight: map[string]int64{"leansphincs": 0}}, nil)
+	address.Init(&address.Config{EnableHeight: map[string]int64{"pq": 0}})
 }
 
 // newPQTx builds an unsigned transaction on chain 33.
@@ -74,7 +77,7 @@ func TestPQSignAndCheckSign(t *testing.T) {
 	if got := tx.From(); got != want {
 		t.Fatalf("From=%q, want %q", got, want)
 	}
-	if err := CheckSignAddress(tx.GetSignature(), 1); err != nil {
+	if err := CheckSignAddressAtHeight(tx.GetSignature(), 1); err != nil {
 		t.Fatalf("canonical PQ sign address rejected: %v", err)
 	}
 }
@@ -115,7 +118,7 @@ func TestPQSignRejectsRewrittenAddressID(t *testing.T) {
 		if tampered.CheckSign(1) {
 			t.Fatalf("Ty with address ID %d accepted", addrID)
 		}
-		if err := CheckSignAddress(tampered.GetSignature(), 1); err == nil {
+		if err := CheckSignAddressAtHeight(tampered.GetSignature(), 1); err == nil {
 			t.Fatalf("CheckSignAddress accepted address ID %d", addrID)
 		}
 		// From() must not be able to derive another address type either: with the
@@ -302,5 +305,118 @@ func TestPQSignTypeConstants(t *testing.T) {
 		if binder.ValidSignTy(EncodeSignID(cryptoID, PQAddressID)) {
 			t.Fatalf("crypto type %d accepted for leanSPHINCS", cryptoID)
 		}
+	}
+}
+
+// TestPQVerificationFollowsAddressEnableHeight checks that a PQ signature is not
+// accepted before the pq-v2 address driver is enabled. The crypto driver and the
+// address driver have separate enable heights, so signature verification has to
+// consult the address driver at the same block height as the crypto driver.
+func TestPQVerificationFollowsAddressEnableHeight(t *testing.T) {
+	// Package init enables the pq-v2 driver at height 0 for the other tests. Put it
+	// back to the driver default (-1) and restore it afterwards.
+	address.Init(&address.Config{EnableHeight: map[string]int64{"pq": -1}})
+	t.Cleanup(func() {
+		address.Init(&address.Config{EnableHeight: map[string]int64{"pq": 0}})
+	})
+
+	priv := newPQKey(t)
+	tx := newPQTx(t)
+	tx.Sign(pqSignID, priv)
+	if tx.CheckSign(1) {
+		t.Fatal("signature accepted although the pq-v2 address driver is disabled at height 1")
+	}
+	if err := CheckSignAddressAtHeight(tx.GetSignature(), 1); !errors.Is(err, ErrSign) {
+		t.Fatalf("CheckSignAddress error=%v, want ErrSign", err)
+	}
+	// A negative height means "no block context" and still allows the driver.
+	if !tx.CheckSign(-1) {
+		t.Fatal("valid PQ transaction rejected without a block height")
+	}
+}
+
+// TestPQConfigRequiresMatchingEnableHeights checks the startup rule that the
+// leanSPHINCS crypto driver and the pq-v2 address driver are enabled together at
+// the same height.
+func TestPQConfigRequiresMatchingEnableHeights(t *testing.T) {
+	int64Ptr := func(v int64) *int64 { return &v }
+	cases := []struct {
+		name          string
+		enableCrypto  bool
+		cryptoHeight  *int64
+		addressHeight *int64
+		wantErr       bool
+	}{
+		{name: "both disabled"},
+		{name: "crypto only", enableCrypto: true, cryptoHeight: int64Ptr(0), wantErr: true},
+		{name: "address only", addressHeight: int64Ptr(0), wantErr: true},
+		{name: "matching heights", enableCrypto: true, cryptoHeight: int64Ptr(5), addressHeight: int64Ptr(5)},
+		{name: "different heights", enableCrypto: true, cryptoHeight: int64Ptr(5), addressHeight: int64Ptr(6), wantErr: true},
+		{name: "crypto disabled by negative height", enableCrypto: true, cryptoHeight: int64Ptr(-1)},
+		{name: "crypto default height matches zero", enableCrypto: true, addressHeight: int64Ptr(0)},
+		{name: "crypto default height differs", enableCrypto: true, addressHeight: int64Ptr(5), wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := NewChain33Config(GetDefaultCfgstring())
+			mcfg := cfg.GetModuleConfig()
+			if tc.enableCrypto {
+				mcfg.Crypto.EnableTypes = append(mcfg.Crypto.EnableTypes, "leansphincs")
+			}
+			if tc.cryptoHeight != nil {
+				if mcfg.Crypto.EnableHeight == nil {
+					mcfg.Crypto.EnableHeight = make(map[string]int64)
+				}
+				mcfg.Crypto.EnableHeight["leansphincs"] = *tc.cryptoHeight
+			}
+			if tc.addressHeight != nil {
+				if mcfg.Address.EnableHeight == nil {
+					mcfg.Address.EnableHeight = make(map[string]int64)
+				}
+				mcfg.Address.EnableHeight["pq"] = *tc.addressHeight
+			}
+			err := cfg.CheckPQConfig()
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("CheckPQConfig error=%v, wantErr=%v", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+// TestNewChain33ConfigRejectsPQWithoutAddress checks the startup rule is applied
+// when the node builds its configuration.
+func TestNewChain33ConfigRejectsPQWithoutAddress(t *testing.T) {
+	cfgString := strings.Replace(GetDefaultCfgstring(), "enableTypes=[]",
+		`enableTypes=["leansphincs"]`, 1)
+	if cfgString == GetDefaultCfgstring() {
+		t.Fatal("test config replacement did not match")
+	}
+	defer func() {
+		if r := recover(); r == nil {
+			t.Fatal("NewChain33Config accepted leansphincs without the pq-v2 address driver")
+		}
+	}()
+	NewChain33Config(cfgString)
+}
+
+// TestSignTxRejectsUnavailableDriver checks that signing does not silently fall
+// back to the raw unsigned transaction when the crypto driver cannot be loaded.
+func TestSignTxRejectsUnavailableDriver(t *testing.T) {
+	const unregisteredCryptoID = 4006
+	priv := newPQKey(t)
+	badSignID := EncodeSignID(unregisteredCryptoID, PQAddressID)
+
+	tx := newPQTx(t)
+	if err := tx.SignTx(badSignID, priv); err == nil {
+		t.Fatal("SignTx accepted an unregistered crypto driver")
+	}
+	if tx.GetSignature() != nil {
+		t.Fatal("SignTx left a signature after failing to load the driver")
+	}
+
+	tx = newPQTx(t)
+	tx.Sign(badSignID, priv)
+	if tx.GetSignature() != nil {
+		t.Fatal("Sign fell back to signing without the transaction signing message")
 	}
 }

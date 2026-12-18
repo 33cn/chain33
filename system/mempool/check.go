@@ -78,7 +78,7 @@ func (mem *Mempool) checkTx(msg *queue.Message) *queue.Message {
 	tx := msg.GetData().(types.TxGroup).Tx()
 	// The signature type is not covered by the signature. Validate the sign address before
 	// anything derives or uses the sender.
-	if err := types.CheckSignAddress(tx.GetSignature(), atomic.LoadInt64(&mem.currHeight)+1); err != nil {
+	if err := types.CheckSignAddressAtHeight(tx.GetSignature(), atomic.LoadInt64(&mem.currHeight)+1); err != nil {
 		msg.Data = err
 		return msg
 	}

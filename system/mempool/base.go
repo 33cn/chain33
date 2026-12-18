@@ -264,7 +264,7 @@ func (mem *Mempool) PushTx(tx *types.Transaction) error {
 	defer mem.proxyMtx.Unlock()
 	// PushTx is also reached by block rollback, which bypasses the EventTx ingress
 	// checks. Keep the "in the pool means checked" invariant here.
-	if err := types.CheckSignAddress(tx.GetSignature(), atomic.LoadInt64(&mem.currHeight)+1); err != nil {
+	if err := types.CheckSignAddressAtHeight(tx.GetSignature(), atomic.LoadInt64(&mem.currHeight)+1); err != nil {
 		return err
 	}
 	group, err := tx.GetTxGroup()
@@ -273,7 +273,7 @@ func (mem *Mempool) PushTx(tx *types.Transaction) error {
 	}
 	if group != nil {
 		for _, member := range group.GetTxs() {
-			if err := types.CheckSignAddress(member.GetSignature(), atomic.LoadInt64(&mem.currHeight)+1); err != nil {
+			if err := types.CheckSignAddressAtHeight(member.GetSignature(), atomic.LoadInt64(&mem.currHeight)+1); err != nil {
 				return err
 			}
 		}

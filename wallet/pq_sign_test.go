@@ -29,6 +29,7 @@ func init() {
 		}
 	}
 	crypto.Init(&crypto.Config{EnableTypes: enable, EnableHeight: map[string]int64{"leansphincs": 0}}, nil)
+	address.Init(&address.Config{EnableHeight: map[string]int64{"pq": 0}})
 }
 
 // TestSignTypeForAddress pins the CIP-002 rule: a pq-v2 address is bound to

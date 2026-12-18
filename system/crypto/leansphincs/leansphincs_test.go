@@ -251,17 +251,17 @@ func TestTxSignMessage(t *testing.T) {
 // TestValidSignTy checks the driver only accepts the canonical CIP-002 signature type.
 func TestValidSignTy(t *testing.T) {
 	var binder crypto.SignTyBinder = leansphincs.Driver{}
-	canonical := int32(pq.AddressID<<12) | leansphincs.ID
+	canonical := int32(pq.AddressID<<leansphincs.SignTyAddressIDOffset) | leansphincs.ID
 	if !binder.ValidSignTy(canonical) {
 		t.Fatalf("canonical type %d rejected", canonical)
 	}
 	for _, id := range []int32{0, 1, 2, 3, 4, 6, 7} {
-		if binder.ValidSignTy(id<<12 | leansphincs.ID) {
+		if binder.ValidSignTy((id << leansphincs.SignTyAddressIDOffset) | leansphincs.ID) {
 			t.Fatalf("address ID %d accepted for leanSPHINCS", id)
 		}
 	}
 	for _, id := range []int32{0, 1, 2, 260} {
-		if binder.ValidSignTy(int32(pq.AddressID<<12) | id) {
+		if binder.ValidSignTy((pq.AddressID << leansphincs.SignTyAddressIDOffset) | id) {
 			t.Fatalf("crypto type %d accepted for leanSPHINCS", id)
 		}
 	}

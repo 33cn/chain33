@@ -86,17 +86,19 @@ func GetSignType(execer string, name string) int {
 
 // signTxMessage lets the crypto driver for ty build the transaction signing message
 // from the unsigned transaction bytes and context. Drivers that do not implement
-// crypto.TxSignMessageBuilder sign msg unchanged. A negative blockHeight skips the
-// driver enable-height check, which the signing side does not know.
-func signTxMessage(execer string, ty, chainID int32, msg []byte, blockHeight int64) []byte {
+// crypto.TxSignMessageBuilder sign msg unchanged. A driver that cannot be loaded is
+// an error: falling back to the raw bytes would skip the domain separation of a
+// driver that needs it. A negative blockHeight skips the driver enable-height check,
+// which the signing side does not know.
+func signTxMessage(execer string, ty, chainID int32, msg []byte, blockHeight int64) ([]byte, error) {
 	c, err := crypto.Load(GetSignName(execer, int(ty)), blockHeight)
 	if err != nil {
-		return msg
+		return nil, err
 	}
 	if builder, ok := c.(crypto.TxSignMessageBuilder); ok {
-		return builder.TxSignMessage(crypto.TxSignContext{Ty: ty, ChainID: chainID}, msg)
+		return builder.TxSignMessage(crypto.TxSignContext{Ty: ty, ChainID: chainID}, msg), nil
 	}
-	return msg
+	return msg, nil
 }
 
 // SignSizeHint returns the signature and public key byte lengths the crypto driver
@@ -120,13 +122,20 @@ func SignSizeHint(execer string, signID int32) (sigLen, pubLen int, ok bool) {
 	return sigLen, pubLen, true
 }
 
-// CheckSignAddress validates the sender address encoded in the signature type. The
+// CheckSignAddress validates the sender address encoded in the signature type without
+// a block height context. It keeps the original one-argument API; callers that know
+// the block height should use CheckSignAddressAtHeight.
+func CheckSignAddress(sign *Signature) error {
+	return CheckSignAddressAtHeight(sign, -1)
+}
+
+// CheckSignAddressAtHeight validates the sender address encoded in the signature type. The
 // signature does not cover Signature.Ty, so a third party can rewrite the address id
 // after signing. Reject the types that the crypto driver does not accept or that
 // cannot derive an account address before the sender is used, while leaving the
 // legacy inputs that never panicked unchanged. blockHeight selects the driver at
 // that height so a future fork can change the accepted signature types.
-func CheckSignAddress(sign *Signature, blockHeight int64) error {
+func CheckSignAddressAtHeight(sign *Signature, blockHeight int64) error {
 	if sign == nil {
 		// CheckSign rejects an unsigned transaction (except for the none driver); From
 		// keeps deriving address id 0 for it, as it always has.
@@ -142,6 +151,12 @@ func CheckSignAddress(sign *Signature, blockHeight int64) error {
 	}
 	id := ExtractAddressID(sign.Ty)
 	if !address.CanPubKeyToAddr(id) {
+		return ErrSign
+	}
+	// The address format's own enable height is part of verification. A node that
+	// enables the crypto driver but not its address driver must not accept a signature
+	// whose sender address format is still disabled.
+	if _, err := address.LoadDriver(id, blockHeight); err != nil {
 		return ErrSign
 	}
 	// An address format can be bound to one crypto driver (the pq-v2 address of

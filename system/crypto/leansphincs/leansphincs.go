@@ -128,16 +128,17 @@ func (d Driver) PubkeySize() int { return PubKeySize }
 
 var _ crypto.SignSizeReporter = Driver{}
 
-// signTyAddressIDOffset is the address ID offset used by types.EncodeSignID. The
-// crypto package cannot import types, so the canonical type is assembled here.
-const signTyAddressIDOffset = 12
+// SignTyAddressIDOffset is the address ID offset used by types.EncodeSignID. The
+// crypto package cannot import types, so the canonical type is assembled here. It is
+// exported so tests and callers can share the same offset.
+const SignTyAddressIDOffset = 12
 
 // ValidSignTy implements crypto.SignTyBinder. A leanSPHINCS signature is only valid
 // with the canonical CIP-002 signature type: crypto ID ID and pq-v2 address ID
 // pq.AddressID. Relabeling it with another address id would derive a legacy address
 // from the same public key.
 func (d Driver) ValidSignTy(ty int32) bool {
-	return ty == (pq.AddressID<<signTyAddressIDOffset)|ID
+	return ty == (pq.AddressID<<SignTyAddressIDOffset)|ID
 }
 
 var _ crypto.SignTyBinder = Driver{}

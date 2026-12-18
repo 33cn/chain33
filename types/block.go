@@ -220,12 +220,20 @@ func checkSign(data []byte, execer string, sign *Signature, blockHeight int64, t
 	if binder, ok := c.(crypto.SignTyBinder); ok && !binder.ValidSignTy(sign.Ty) {
 		return false
 	}
-	// The address format may only be used with the crypto driver it declares, so a
-	// legacy signature cannot be retyped to derive a pq-v2 address from its key.
-	if cryptoID := address.GetCryptoID(ExtractAddressID(sign.Ty)); cryptoID > 0 && cryptoID != ExtractCryptoID(sign.Ty) {
-		return false
-	}
 	if txCtx != nil {
+		addrID := ExtractAddressID(sign.Ty)
+		// The address driver selected by the signature type has to be enabled at the same
+		// block height as the crypto driver. Otherwise a node with leansphincs enabled and
+		// the pq-v2 address driver still disabled would accept a PQ sender whose address
+		// format it rejects as a recipient.
+		if _, err := address.LoadDriver(addrID, blockHeight); err != nil {
+			return false
+		}
+		// The address format may only be used with the crypto driver it declares, so a
+		// legacy signature cannot be retyped to derive a pq-v2 address from its key.
+		if cryptoID := address.GetCryptoID(addrID); cryptoID > 0 && cryptoID != ExtractCryptoID(sign.Ty) {
+			return false
+		}
 		if builder, ok := c.(crypto.TxSignMessageBuilder); ok {
 			data = builder.TxSignMessage(*txCtx, data)
 		}

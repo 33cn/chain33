@@ -64,3 +64,28 @@ func TestVerifySignatureLeavesLegacySignTypesUnchecked(t *testing.T) {
 	block := &types.Block{Height: 1, Txs: []*types.Transaction{tx}}
 	require.True(t, types.VerifySignature(cfg, block, block.Txs))
 }
+
+// TestCheckSignBlockHeaderIgnoresAddressBinding checks the block header path keeps
+// accepting a legacy crypto signature whose address id names a disabled address
+// driver. Only transactions use the address format to derive the sender; checking
+// the address binding for block headers would change the accepted block set of an
+// unmodified node.
+func TestCheckSignBlockHeaderIgnoresAddressBinding(t *testing.T) {
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	cr, err := crypto.Load("secp256k1", -1)
+	require.NoError(t, err)
+	priv, err := cr.GenKey()
+	require.NoError(t, err)
+
+	block := &types.Block{Height: 1, BlockTime: 1, Difficulty: 1}
+	block.Signature = &types.Signature{
+		Ty:        types.EncodeSignID(types.SECP256K1, types.PQAddressID),
+		Pubkey:    priv.PubKey().Bytes(),
+		Signature: priv.Sign(block.Hash(cfg)).Bytes(),
+	}
+	require.True(t, block.CheckSign(cfg))
+	// The one-argument compatibility API must keep compiling for external callers.
+	require.NoError(t, types.CheckSignAddress(&types.Signature{
+		Ty: types.EncodeSignID(types.SECP256K1, 0),
+	}))
+}

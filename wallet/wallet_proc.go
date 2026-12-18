@@ -176,15 +176,16 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 		}
 	}
 	if group == nil {
-		tx.Sign(signID, key)
+		if err := signTx(&tx, signID, key); err != nil {
+			return "", err
+		}
 		txHex := types.Encode(&tx)
 		signedTx := hex.EncodeToString(txHex)
 		return signedTx, nil
 	}
 	if index <= 0 {
 		for i := range group.Txs {
-			err := group.SignN(i, signID, key)
-			if err != nil {
+			if err := signTxGroupMember(group, i, signID, key); err != nil {
 				return "", err
 			}
 		}
@@ -194,8 +195,7 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 		return signedTx, nil
 	}
 	index--
-	err = group.SignN(int(index), signID, key)
-	if err != nil {
+	if err := signTxGroupMember(group, int(index), signID, key); err != nil {
 		return "", err
 	}
 	grouptx := group.Tx()
@@ -920,7 +920,9 @@ func (wallet *Wallet) ProcMergeBalance(MergeBalance *types.ReqWalletMergeBalance
 		if tx == nil {
 			continue
 		}
-		tx.Sign(signID, priv)
+		if err := signTx(tx, signID, priv); err != nil {
+			continue
+		}
 		//walletlog.Info("ProcMergeBalance", "tx.Nonce", tx.Nonce, "tx", tx, "index", index)
 
 		//发送交易信息给mempool模块
