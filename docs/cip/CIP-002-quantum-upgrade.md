@@ -225,7 +225,7 @@ leanSPHINCS 本身不是 NIST 标准；它是以太坊在 Keccak-256 上实现�
 - **不是 FIPS 205**：leanSPHINCS 是 Ethereum 的 Keccak-256 变体，不是 NIST 标准参数集。若监管/合规要求 FIPS 205，只能另开 CIP 讨论第二算法，本提案不覆盖。
 - **规范仍是 Draft**：EIP-8141/EIP-8288 未定稿；EthLib 在 2026-12-04 已移除 leanSPHINCS 实现，迁往 leanVM；leanVM 明确“not production ready”。
 - **实现不成熟**：SPHINCS- 是未审计的研究原型；safu 是 pre-audit；不能直接当生产依赖。
-- **2^30 是安全/建议用量上限，不是硬性失效点**：超过后 127-bit 安全证明降级，签名仍可验证；钱包应做用量计数并在接近上限时提醒轮换。
+- **2^30 是安全/建议用量上限，不是硬性失效点**：超过后 127-bit 安全证明降级，签名仍可验证；钱包侧的持久化用量计数与轮换提醒列入阶段 B（见 4.3.4），阶段 A 只导出 `leansphincs.MaxSignatures` 常量。
 - **keygen/sign 成本**：keygen 约 231k 次 Keccak 调用（Python 约 0.9 s），签名约 1 s；移动端/硬件钱包要缓存顶层树或做优化。
 - **签名 7,740 B**：区块/带宽/存储代价见 4.9。
 
@@ -318,7 +318,7 @@ checksum(4)= keccak256(keccak256(version ‖ algoID ‖ hash))[:4]
 1. 固定 EthLib 规范 commit 与测试向量；
 2. 至少两个独立实现做 KAT 交叉验证；
 3. 第三方密码学 + 协议审计；
-4. 2^30 用量计数与轮换提醒；
+4. 2^30 用量计数与轮换提醒（阶段 B）；
 5. 预留紧急停用/迁移的治理条款。
 
 如果未来监管要求 FIPS 205，另开 CIP 讨论是否引入第二算法；不在本提案范围。
@@ -344,7 +344,7 @@ info = "C33-PQ-LEANSPHINCS" ‖ uint32_be(i)          // 账户 i > 0
 - **不走 BIP32/ECC**：避免量子攻击者从 ECDSA 子钥反推种子，思路与 ERC-8499 一致；
 - 32 B 种子与现有 secp256k1 私钥同量级，加密存储、导入导出、二维码都兼容；
 - keygen 需要构建顶层树（约 231k 次 Keccak 调用，Python 约 0.9 s），钱包应缓存公钥/顶层树，不要每笔重算；
-- 2^30 是安全/建议用量上限，不是签名失效点；超过后 127-bit 安全证明降级。钱包应持久化计数器，接近上限时提示轮换。
+- 2^30 是安全/建议用量上限，不是签名失效点；超过后 127-bit 安全证明降级。钱包侧的持久化计数器与轮换提醒列入阶段 B（阶段 A 只导出 `leansphincs.MaxSignatures` 常量），接近上限时提示轮换。
 
 #### 4.3.4 代码改动点（参考）
 
@@ -367,7 +367,7 @@ info = "C33-PQ-LEANSPHINCS" ‖ uint32_be(i)          // 账户 i > 0
 **实现分期建议**
 
 - **阶段 A**：`leansphincs` crypto 驱动 + v2 地址 + `Ty` 绑定 + 钱包 32 B 种子。改动面最小、收益明确，不依赖 `PQVERIFY`、预登记或日落。
-- **阶段 B**：`PQVERIFY` 预编译 + `pq` 系统执行器的 Enroll/Migrate/Rotate + 日落/救援。
+- **阶段 B**：`PQVERIFY` 预编译 + `pq` 系统执行器的 Enroll/Migrate/Rotate + 日落/救援 + 2^30 每密钥签名次数的钱包持久化计数与轮换提醒。
 - **独立修复**：`Ty` 重贴是既有设计问题，与量子无关；#1430 已合入（mempool 用 `CheckSignAddress`/`CheckSignAddressAtHeight` 拒绝无法派生或未启用的地址 ID、`CheckSign` recover panic），但不覆盖合法 address ID 之间的重贴；PQ 的 address 类型绑定与 `Ty` 签名域绑定随 #1433 落地；旧类型的重贴面仍需单独评估，不阻塞阶段 A。
 
 ### 4.4 上主网前必须修掉的两个硬问题
@@ -505,7 +505,7 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 
 | 角色 | 必须做的事 | 验收标准 |
 |---|---|---|
-| 钱包 | 生成/导入 leanSPHINCS 种子（32 B）；迁移/预登记入口；地址簿识别；2^30 用量计数 | 测试网全流程 + 恢复演练 |
+| 钱包 | 生成/导入 leanSPHINCS 种子（32 B）；迁移/预登记入口；地址簿识别；2^30 用量计数（阶段 B） | 测试网全流程 + 恢复演练 |
 | CLI/SDK | `account create -t 5`、`wallet sign -p 5`、`pq enroll/migrate` | 与钱包一致；错误码清晰 |
 | RPC/索引/浏览器 | 识别 `Ty`、算法 ID、PQ 地址、迁移状态 | 不把 PQ 地址当非法地址 |
 | 交易所/托管 | PQ 充值地址、提币、冷热钱包迁移、储备证明 | 至少 2 家完成联调后再定 H0 |
@@ -978,7 +978,7 @@ PQ 签名 7,740 B 实际需要 9 段费，钱包只按 1 段左右报价 → 签
 - [ ] 地址改为 32 字节哈希 + 算法 ID + checksum，量子安全 ≥ 128-bit
 - [ ] `Ty` 纳入交易签名域，并由驱动 `SignTyBinder.ValidSignTy(ty)` 强制 canonical 类型（leanSPHINCS 仅 `EncodeSignID(262,5)`）；地址驱动声明 `CryptoID()` 并做地址↔crypto 双向绑定
 - [ ] 若账户型共识使用 PQ 密钥签区块，定义独立的区块签名域并完成回归
-- [ ] 32 B 种子加密存储/备份/恢复演练通过；2^30 计数与轮换机制
+- [ ] 32 B 种子加密存储/备份/恢复演练通过；2^30 计数与轮换机制（阶段 B）
 - [ ] 验签吞吐与满块 PQ 交易实测（容量/出块参数定案）
 - [ ] 钱包/CLI/SDK/RPC/浏览器/交易所联调
 - [ ] 账户型验证人出块账户迁移 + 独立验证人密钥轮换方案与全周期演练
