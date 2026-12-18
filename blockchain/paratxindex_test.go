@@ -459,7 +459,7 @@ func TestParaTxIndexGetCorruptedRowReturnsNotFound(t *testing.T) {
 // TestParaTxIndexSkipsInvalidTitle builder返回的title不以user.p.开头时,
 // 不能写入读不出来的索引行, 合法条目照常写入
 func TestParaTxIndexSkipsInvalidTitle(t *testing.T) {
-	regParaTxIndexBuilder(t, func(cfg *types.Chain33Config, detail *types.BlockDetail) ([]*types.HeightParaIndex, error) {
+	regParaTxIndexBuilder(t, func(_ *types.Chain33Config, _ *types.BlockDetail) ([]*types.HeightParaIndex, error) {
 		return []*types.HeightParaIndex{
 			{Title: ""},
 			{Title: "other.title."},
