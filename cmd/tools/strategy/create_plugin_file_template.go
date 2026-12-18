@@ -240,6 +240,15 @@ ForkEthSignEnvelope=-1
 ForkEthSignEnvelopeV2=-1
 # 执行失败的 eth 信封交易也推进 EVM nonce；需同时开启 V2；只能配置为未来高度；-1 表示关闭
 ForkEthSignEnvelopeV3=-1
+# CIP-002 阶段 B: pq 系统执行器(Enroll/Rotate/Migrate)启用高度; -1 表示关闭
+ForkQuantumV1=-1
+# CIP-002 阶段 B: 预登记(Enroll)窗口关闭高度; 必须在预期 Q-day 前, 最晚不晚于日落; -1 表示关闭
+ForkQuantumEnrollClose=-1
+# CIP-002 阶段 B: 旧椭圆曲线签名日落高度; -1 表示关闭
+ForkQuantumSunset=-1
+[fork.sub.pq]
+Enable=-1
+
 [fork.sub.coins]
 Enable=0
 [fork.sub.ticket]

@@ -131,6 +131,18 @@ func (c *Coins) IsFriend(myexec, writekey []byte, othertx *types.Transaction) bo
 		}
 	}
 
+	// CIP-002: the pq executor's Migrate action moves native coins from an
+	// enrolled old address to a pq-v2 address. The executor validates the
+	// enrollment and the PQ signature; the coin account writes it produces are
+	// allowed only for a canonical PQ-signed Migrate transaction.
+	if cfg.IsFork(c.GetHeight(), types.ForkQuantumV1) &&
+		types.ExtractCryptoID(othertx.GetSignature().GetTy()) == types.PQCryptoID &&
+		cfg.ExecName("pq") == string(othertx.GetExecer()) &&
+		othertx.ActionName() == "migrate" &&
+		bytes.HasPrefix(writekey, []byte("mavl-coins-")) {
+		return true
+	}
+
 	return false
 }
 
