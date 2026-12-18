@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/33cn/chain33/client/mocks"
@@ -51,6 +52,99 @@ func TestBackupRestorePreservesPQAddress(t *testing.T) {
 	loaded, err := w2.getPrivKeyByAddr(imported.Acc.Addr)
 	require.NoError(t, err)
 	require.Equal(t, key.Bytes(), loaded.Bytes())
+}
+
+// TestBackupRestorePreservesEthAddress is the other non-zero address type: restoring
+// an ETH account must keep address id 2 instead of turning it into a legacy address.
+func TestBackupRestorePreservesEthAddress(t *testing.T) {
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	w1, _, api1 := newPQTestWallet(t, cfg)
+	require.NoError(t, w1.walletStore.Set(wcom.CalcWalletSeed(), []byte("seed")))
+	expectImportAccountCalls(api1)
+	cr, err := crypto.Load("secp256k1", -1)
+	require.NoError(t, err)
+	key, err := cr.GenKey()
+	require.NoError(t, err)
+	imported, err := w1.ProcImportPrivKey(&types.ReqWalletImportPrivkey{
+		Privkey:   hex.EncodeToString(key.Bytes()),
+		Label:     "eth-backup",
+		AddressID: types.EthAddressID,
+	})
+	require.NoError(t, err)
+	require.True(t, address.IsEthAddress(imported.Acc.Addr))
+
+	backup := filepath.Join(t.TempDir(), "privkeys")
+	require.NoError(t, w1.ProcDumpPrivkeysFile(backup, "backup-pass"))
+	w2, _, api2 := newPQTestWallet(t, cfg)
+	require.NoError(t, w2.walletStore.Set(wcom.CalcWalletSeed(), []byte("seed")))
+	expectImportAccountCalls(api2)
+	require.NoError(t, w2.ProcImportPrivkeysFile(backup, "backup-pass"))
+	_, err = w2.walletStore.GetAccountByAddr(imported.Acc.Addr)
+	require.NoError(t, err)
+	loaded, err := w2.getPrivKeyByAddr(imported.Acc.Addr)
+	require.NoError(t, err)
+	require.Equal(t, key.Bytes(), loaded.Bytes())
+}
+
+// legacyImportWalletBackup models the decrypt loop of the wallet version before the
+// versioned backup header was introduced. It returns ErrVerifyOldpasswdFail when the
+// first record cannot be decrypted; it used to silently skip a three-field record and
+// report success, so a versioned file must not reach its field parser.
+func legacyImportWalletBackup(content string, passwd string) error {
+	for _, value := range strings.Split(content, "&ffzm.&**&") {
+		decrypted, err := AesgcmDecrypter([]byte(passwd), []byte(value))
+		if err != nil {
+			return types.ErrVerifyOldpasswdFail
+		}
+		fields := strings.Split(string(decrypted), "& *.prickey.+.label.* &")
+		if len(fields) != 2 {
+			continue
+		}
+		return nil
+	}
+	return nil
+}
+
+// TestNewBackupFileRejectedByLegacyReader pins the compatibility direction that was
+// broken: a new backup carries a version header so an old wallet fails on decryption
+// instead of skipping its non-legacy records and returning success.
+func TestNewBackupFileRejectedByLegacyReader(t *testing.T) {
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	w, _, api := newPQTestWallet(t, cfg)
+	require.NoError(t, w.walletStore.Set(wcom.CalcWalletSeed(), []byte("seed")))
+	expectImportAccountCalls(api)
+
+	key := pqTestKey(t)
+	_, err := w.ProcImportPrivKey(&types.ReqWalletImportPrivkey{
+		Privkey:   hex.EncodeToString(key.Bytes()),
+		Label:     "versioned-backup",
+		AddressID: types.PQAddressID,
+	})
+	require.NoError(t, err)
+	backup := filepath.Join(t.TempDir(), "privkeys")
+	require.NoError(t, w.ProcDumpPrivkeysFile(backup, "backup-pass"))
+	content, err := os.ReadFile(backup)
+	require.NoError(t, err)
+	require.True(t, strings.HasPrefix(string(content), "C33-WALLET-BACKUP-V2\n"))
+
+	require.ErrorIs(t, legacyImportWalletBackup(string(content), "backup-pass"), types.ErrVerifyOldpasswdFail,
+		"a legacy wallet must fail instead of silently skipping the new backup")
+}
+
+// TestImportRejectsUnsupportedBackupVersion checks a future backup format returns an
+// explicit error naming the format version needed, before trying to decrypt records.
+func TestImportRejectsUnsupportedBackupVersion(t *testing.T) {
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	w, _, _ := newPQTestWallet(t, cfg)
+	require.NoError(t, w.walletStore.Set(wcom.CalcWalletSeed(), []byte("seed")))
+	backup := filepath.Join(t.TempDir(), "privkeys")
+	require.NoError(t, os.WriteFile(backup, []byte("C33-WALLET-BACKUP-V3\nfuture-record"), 0600))
+
+	err := w.ProcImportPrivkeysFile(backup, "backup-pass")
+	require.Error(t, err)
+	require.ErrorContains(t, err, "wallet backup format version 3")
+	require.ErrorContains(t, err, "newer than supported version 2")
+	require.ErrorContains(t, err, "requires a wallet supporting backup format version 3 or newer")
 }
 
 // TestImportLegacyPrivkeysFileFormat checks a backup written by the old two-field

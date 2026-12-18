@@ -1692,7 +1692,35 @@ func isValidIndex(index uint32) bool {
 const (
 	walletBackupRecordSeparator = "&ffzm.&**&"
 	walletBackupFieldSeparator  = "& *.prickey.+.label.* &"
+	walletBackupVersionPrefix   = "C33-WALLET-BACKUP-V"
+	walletBackupFormatVersion   = 2
 )
+
+// parseWalletBackupContent strips the version header of a backup file and returns the
+// encrypted records. A file without a header is the original two-field format and is
+// parsed as version 1. The header protects old wallets from silently skipping records
+// with the new address-id field: they try to decrypt the header and fail instead of
+// returning success. New wallets report an explicit error for formats they do not know.
+func parseWalletBackupContent(content string) (string, error) {
+	if !strings.HasPrefix(content, walletBackupVersionPrefix) {
+		return content, nil
+	}
+	rest := content[len(walletBackupVersionPrefix):]
+	newline := strings.IndexByte(rest, '\n')
+	if newline < 0 {
+		return "", fmt.Errorf("invalid wallet backup version header: missing newline")
+	}
+	versionText := rest[:newline]
+	version, err := strconv.Atoi(versionText)
+	if err != nil || version < 1 {
+		return "", fmt.Errorf("invalid wallet backup format version %q", versionText)
+	}
+	if version > walletBackupFormatVersion {
+		return "", fmt.Errorf("wallet backup format version %d is newer than supported version %d; it requires a wallet supporting backup format version %d or newer",
+			version, walletBackupFormatVersion, version)
+	}
+	return rest[newline+1:], nil
+}
 
 // ProcDumpPrivkeysFile 获取全部私钥保存到文件
 func (wallet *Wallet) ProcDumpPrivkeysFile(fileName, passwd string) error {
@@ -1747,7 +1775,8 @@ func (wallet *Wallet) ProcDumpPrivkeysFile(fileName, passwd string) error {
 		}
 		entries = append(entries, string(Encrypter))
 	}
-	fileContent := strings.Join(entries, walletBackupRecordSeparator)
+	fileContent := walletBackupVersionPrefix + strconv.Itoa(walletBackupFormatVersion) + "\n" +
+		strings.Join(entries, walletBackupRecordSeparator)
 	if err := os.WriteFile(fileName, []byte(fileContent), 0666); err != nil {
 		walletlog.Error("ProcDumpPrivkeysFile write file error!", "fileName", fileName, "err", err)
 		_ = os.Remove(fileName)
@@ -1791,7 +1820,12 @@ func (wallet *Wallet) ProcImportPrivkeysFile(fileName, passwd string) error {
 		walletlog.Error("ProcImportPrivkeysFile read file error", "fileName", fileName, "err", err)
 		return err
 	}
-	accounts := strings.Split(string(fileContent), walletBackupRecordSeparator)
+	content, err := parseWalletBackupContent(string(fileContent))
+	if err != nil {
+		walletlog.Error("ProcImportPrivkeysFile unsupported backup format", "fileName", fileName, "err", err)
+		return err
+	}
+	accounts := strings.Split(content, walletBackupRecordSeparator)
 	for _, value := range accounts {
 		Decrypter, err := AesgcmDecrypter([]byte(passwd), []byte(value))
 		if err != nil {
