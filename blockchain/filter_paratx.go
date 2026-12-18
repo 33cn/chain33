@@ -155,10 +155,10 @@ func (chain *BlockChain) GetParaTxByHeight(req *types.ReqParaTxByHeight) (*types
 
 // GetParaTxIndex returns the para tx index of one block by height and title.
 // The index is written when a block is saved with a registered
-// ParaTxIndexBuilder; it returns ErrNotFound when no index exists, and the
-// caller falls back to reading the block body.
-// When req.Hash is set, it must match the stored block hash; a mismatch also
-// returns ErrNotFound so the caller treats the index as unusable. An empty hash
+// ParaTxIndexBuilder. Any index that does not exist or is unusable (missing,
+// corrupted, hash mismatch) returns ErrNotFound, and the caller falls back to
+// reading the block body. Invalid request parameters return ErrInvalidParam.
+// When req.Hash is set, it must match the stored block hash; an empty hash
 // means the check is skipped.
 func (chain *BlockChain) GetParaTxIndex(req *types.ReqParaTxIndex) (*types.HeightParaIndex, error) {
 	if req == nil || req.Height < 0 || req.Title == "" || !strings.HasPrefix(req.Title, types.ParaKeyX) {
@@ -166,7 +166,11 @@ func (chain *BlockChain) GetParaTxIndex(req *types.ReqParaTxIndex) (*types.Heigh
 	}
 	index, err := getParaTxIndex(chain.blockStore.db, req.Height, req.Title)
 	if err != nil {
-		return nil, err
+		// Reading or decoding failures mean the index is unusable; normalize
+		// them to ErrNotFound so the caller falls back to the block body. Delete
+		// paths (DelBlock, reindex) call delParaTxIndexTable directly and still
+		// see the raw error.
+		return nil, types.ErrNotFound
 	}
 	if len(req.Hash) != 0 && !bytes.Equal(req.Hash, index.GetHash()) {
 		return nil, types.ErrNotFound

@@ -380,6 +380,7 @@ var eventName = map[int]string{
 	EventGetChunkRecord:             "EventGetChunkRecord",
 	EventAddChunkRecord:             "EventAddChunkRecord",
 	EventGetParaTxIndex:             "EventGetParaTxIndex",
+	EventReplyParaTxIndex:           "EventReplyParaTxIndex",
 	EventSubTopic:                   "EventSubTopic",
 	EventPubTopicMsg:                "EventPubTopicMsg",
 	EventFetchTopics:                "EventFetchTopics",

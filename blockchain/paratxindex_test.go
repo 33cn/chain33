@@ -370,6 +370,8 @@ func TestParaTxIndexGetValidatesHashAndRequest(t *testing.T) {
 	require.ErrorIs(t, err, types.ErrInvalidParam)
 	_, err = chain.GetParaTxIndex(&types.ReqParaTxIndex{Height: paraTxIndexTestHeight, Title: ""})
 	require.ErrorIs(t, err, types.ErrInvalidParam)
+	_, err = chain.GetParaTxIndex(&types.ReqParaTxIndex{Height: paraTxIndexTestHeight, Title: "other.title."})
+	require.ErrorIs(t, err, types.ErrInvalidParam)
 }
 
 // TestParaTxIndexDelBlockWithoutIndex 未注册builder时索引表为空,
@@ -419,4 +421,188 @@ func TestParaTxIndexDelBlockPropagatesDeleteError(t *testing.T) {
 	batch = blockStore.NewBatch(true)
 	_, err := blockStore.DelBlock(batch, detail, 0)
 	require.Error(t, err)
+}
+
+// TestParaTxIndexGetCorruptedRowReturnsNotFound 索引行损坏时读路径归一化为ErrNotFound,
+// 调用方据此回退到读取区块体; 删除路径仍必须把损坏行当错误返回
+func TestParaTxIndexGetCorruptedRowReturnsNotFound(t *testing.T) {
+	chain := InitEnv()
+	blockStore := NewBlockStore(chain, newParaTxIndexTestDB(t), chain.client)
+	chain.blockStore = blockStore
+
+	kvs, err := saveParaTxIndexTable(blockStore.db, []*types.HeightParaIndex{{
+		Height: paraTxIndexTestHeight,
+		Title:  paraTxIndexTestTitle,
+		Hash:   []byte("stored-block-hash"),
+		Items:  []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 0}},
+	}})
+	require.NoError(t, err)
+	for _, kv := range kvs {
+		require.NoError(t, blockStore.db.Set(kv.GetKey(), kv.GetValue()))
+	}
+
+	// 写坏数据行, 让GetData解码失败
+	dataKey := append([]byte("CHAIN-paratx-index-paratxindex-d-"),
+		calcHeightTitleKey(paraTxIndexTestHeight, paraTxIndexTestTitle)...)
+	require.NoError(t, blockStore.db.Set(dataKey, []byte{0x64, 0, 0, 0, 0, 0, 0, 0, 0}))
+
+	_, err = chain.GetParaTxIndex(&types.ReqParaTxIndex{
+		Height: paraTxIndexTestHeight, Title: paraTxIndexTestTitle,
+	})
+	require.ErrorIs(t, err, types.ErrNotFound)
+
+	// 删除路径不能归一化, 损坏行必须向上暴露为错误
+	_, err = delParaTxIndexTable(blockStore.db, paraTxIndexTestHeight)
+	require.Error(t, err)
+}
+
+// TestParaTxIndexSkipsInvalidTitle builder返回的title不以user.p.开头时,
+// 不能写入读不出来的索引行, 合法条目照常写入
+func TestParaTxIndexSkipsInvalidTitle(t *testing.T) {
+	regParaTxIndexBuilder(t, func(cfg *types.Chain33Config, detail *types.BlockDetail) ([]*types.HeightParaIndex, error) {
+		return []*types.HeightParaIndex{
+			{Title: ""},
+			{Title: "other.title."},
+			{Title: paraTxIndexTestTitle, Items: []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 0}}},
+		}, nil
+	})
+
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	db := newParaTxIndexTestDB(t)
+	detail := &types.BlockDetail{Block: &types.Block{Height: paraTxIndexTestHeight}}
+
+	kvs, err := saveParaTxIndexForBlock(cfg, db, detail)
+	require.NoError(t, err)
+	require.NotEmpty(t, kvs)
+	for _, kv := range kvs {
+		require.NoError(t, db.Set(kv.GetKey(), kv.GetValue()))
+	}
+
+	index, err := getParaTxIndex(db, paraTxIndexTestHeight, paraTxIndexTestTitle)
+	require.NoError(t, err)
+	require.Equal(t, paraTxIndexTestTitle, index.GetTitle())
+	_, err = getParaTxIndex(db, paraTxIndexTestHeight, "")
+	require.Error(t, err)
+	_, err = getParaTxIndex(db, paraTxIndexTestHeight, "other.title.")
+	require.Error(t, err)
+}
+
+// TestSaveBlockForTableIgnoresParaTxIndexBuilderFailure 区块保存入口上,
+// builder panic或返回错误都不能阻塞区块保存, 写出的KV与未注册builder时一致,
+// 且不能有任何索引行
+func TestSaveBlockForTableIgnoresParaTxIndexBuilderFailure(t *testing.T) {
+	buildErr := errors.New("builder failed")
+	cases := []struct {
+		name    string
+		builder types.ParaTxIndexBuilder
+	}{
+		{"panic", func(_ *types.Chain33Config, _ *types.BlockDetail) ([]*types.HeightParaIndex, error) {
+			panic("builder boom")
+		}},
+		{"error", func(_ *types.Chain33Config, _ *types.BlockDetail) ([]*types.HeightParaIndex, error) {
+			return nil, buildErr
+		}},
+	}
+	txs := []*types.Transaction{
+		{Execer: []byte("user.p.test.paracross"), Payload: []byte("tx1")},
+	}
+	receipts := []*types.ReceiptData{{Ty: types.ExecOk}}
+
+	write := func(t *testing.T, builder types.ParaTxIndexBuilder) map[string][]byte {
+		regParaTxIndexBuilder(t, builder)
+		chain := InitEnv()
+		db := newParaTxIndexTestDB(t)
+		blockStore := NewBlockStore(chain, db, chain.client)
+		require.NotNil(t, blockStore)
+
+		detail := &types.BlockDetail{
+			Block:    &types.Block{Height: paraTxIndexTestHeight, Txs: txs},
+			Receipts: receipts,
+		}
+		batch := blockStore.NewBatch(true)
+		require.NoError(t, blockStore.saveBlockForTable(batch, detail, true, true))
+		require.NoError(t, batch.Write())
+
+		values := make(map[string][]byte)
+		for _, key := range dumpDBKeys(t, db) {
+			value, err := db.Get(key)
+			require.NoError(t, err)
+			values[string(key)] = value
+		}
+		return values
+	}
+
+	baseline := write(t, nil)
+	require.NotEmpty(t, baseline)
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := write(t, c.builder)
+			for key := range got {
+				require.False(t, bytes.HasPrefix([]byte(key), []byte(paraTxIndexTestPrefix)),
+					"unexpected index key %s", key)
+			}
+			require.Equal(t, baseline, got)
+		})
+	}
+}
+
+// TestParaTxIndexReindexDelRemovesIndex 回放del序列时, 该高度的索引必须删除,
+// 相邻高度和其它title的索引不受影响
+func TestParaTxIndexReindexDelRemovesIndex(t *testing.T) {
+	chain := InitEnv()
+	db := newParaTxIndexTestDB(t)
+	blockStore := NewBlockStore(chain, db, chain.client)
+	chain.blockStore = blockStore
+	blockStore.saveSequence = true
+
+	height := paraTxIndexTestHeight
+	txs := []*types.Transaction{{Execer: []byte("user.p.test.paracross"), Payload: []byte("tx1")}}
+	block := &types.Block{Height: height, Txs: txs}
+	hash := block.Hash(chain.client.GetConfig())
+
+	// 构造旧格式(header/body拆分)的区块, 供loadBlockByHashOld读取
+	batch := blockStore.NewBatch(true)
+	batch.Set(calcHashToBlockHeaderKey(hash), types.Encode(&types.Header{Height: height}))
+	batch.Set(calcHashToBlockBodyKey(hash), types.Encode(&types.BlockBody{Height: height, Hash: hash, Txs: txs}))
+	require.NoError(t, batch.Write())
+
+	// 序列0为add(满足序列必须从0开始), 序列1为del记录
+	batch = blockStore.NewBatch(true)
+	seq, err := blockStore.saveBlockSequence(batch, []byte("add-hash"), 0, types.AddBlock, 0)
+	require.NoError(t, err)
+	require.Equal(t, int64(0), seq)
+	require.NoError(t, batch.Write())
+
+	batch = blockStore.NewBatch(true)
+	seq, err = blockStore.saveBlockSequence(batch, hash, height, types.DelBlock, 0)
+	require.NoError(t, err)
+	require.Equal(t, int64(1), seq)
+	require.NoError(t, batch.Write())
+
+	kvs, err := saveParaTxIndexTable(blockStore.db, []*types.HeightParaIndex{
+		{Height: height - 1, Title: paraTxIndexTestTitle, Hash: []byte("h-1"), Items: []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 0}}},
+		{Height: height, Title: paraTxIndexTestTitle, Hash: []byte("h0a"), Items: []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 0}}},
+		{Height: height, Title: paraTxIndexTestTitle2, Hash: []byte("h0b"), Items: []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 0}}},
+		{Height: height + 1, Title: paraTxIndexTestTitle, Hash: []byte("h+1"), Items: []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 0}}},
+	})
+	require.NoError(t, err)
+	require.NotEmpty(t, kvs)
+	for _, kv := range kvs {
+		require.NoError(t, blockStore.db.Set(kv.GetKey(), kv.GetValue()))
+	}
+
+	require.NoError(t, chain.reIndexForTableOne(1, 1, true))
+
+	_, err = getParaTxIndex(blockStore.db, height, paraTxIndexTestTitle)
+	require.Error(t, err)
+	_, err = getParaTxIndex(blockStore.db, height, paraTxIndexTestTitle2)
+	require.Error(t, err)
+
+	index, err := getParaTxIndex(blockStore.db, height-1, paraTxIndexTestTitle)
+	require.NoError(t, err)
+	require.Equal(t, []byte("h-1"), index.GetHash())
+	index, err = getParaTxIndex(blockStore.db, height+1, paraTxIndexTestTitle)
+	require.NoError(t, err)
+	require.Equal(t, []byte("h+1"), index.GetHash())
 }
