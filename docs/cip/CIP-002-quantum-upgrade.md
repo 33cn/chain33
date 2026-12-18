@@ -767,7 +767,7 @@ PQ 签名 7,740 B 实际需要 9 段费，钱包只按 1 段左右报价 → 签
 
 修复方向：`GetRealFee`/钱包按 `Ty` 预估签名长度（或签名后重算并二次报价），并补一条验收用例：“钱包生成的 PQ 交易能通过节点 `checkTx`/mempool 费率检查”。
 
-**阶段 A 状态（2026-12）**：已实现 `SignSizeReporter`（leansphincs 报告签名 7,740 B、公钥 32 B）；`types.SignSizeHint` 与 `GetRealFee` 在未签名交易带 `Signature.Ty` 提示时按报告长度估算，钱包 `getRealFeeForSignID` 在 `sendTransaction`、`ProcSendToAddress`、`ProcSignRawTx` 等入口签名前按实际 `signID` 估算，修复了 7.4 KB 签名漏算。`CreateTxGroup` 与所有目标链入口仍需按 4.8 的费率验收用例覆盖。
+**阶段 A 状态（2026-12）**：已实现 `SignSizeReporter`（leansphincs 报告签名 7,740 B、公钥 32 B）；`types.SignSizeHint` 与 `GetRealFee` 在未签名交易带 `Signature.Ty` 提示时按报告长度估算，钱包 `getRealFeeForSignID` 在 `sendTransaction`、`ProcSendToAddress`、`ProcSignRawTx` 等入口签名前按实际 `signID` 估算，修复了 7.4 KB 签名漏算。`CreateTxGroup` 生成组的默认组费只按每个成员 300 B 预留；指定成员单签（`index>0`）时钱包按该成员 `Ty` 重新估算整组费用，费用不足返回 `ErrTxFeeTooLow` 且不修改组头/组费（不破坏其他成员已签的 Header），整组签名（`index<=0`）则重算组费并重建 Header；混合 ECDSA/PQ 交易组已有回归测试。`CreateTxGroup` 与所有目标链入口仍需按 4.8 的费率验收用例覆盖。
 
 #### 4.11.6 落地前提清单
 
