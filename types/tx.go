@@ -580,6 +580,15 @@ func (tx *Transaction) check(cfg *Chain33Config, height, minfee, maxFee, blockTi
 	if err := tx.CheckEthSignEnvelopeAtBlockTime(cfg, height, blockTime); err != nil {
 		return err
 	}
+	// CIP-002 P3: from ForkQuantumSunset transactions may only be signed by the
+	// canonical leanSPHINCS type. Consensus plugins that sign transactions with
+	// their own keys must migrate before this height (CIP-002 4.11.2/4.11.3).
+	if cfg.IsFork(height, ForkQuantumSunset) {
+		sig := tx.GetSignature()
+		if sig == nil || sig.Ty != EncodeSignID(PQCryptoID, PQAddressID) {
+			return ErrQuantumSunset
+		}
+	}
 	if minfee == 0 {
 		return nil
 	}
