@@ -59,6 +59,7 @@ type Wallet struct {
 	// 模块间通信的操作接口,建议用api代替client调用
 	api                client.QueueProtocolAPI
 	mtx                sync.Mutex
+	pqSignMu           sync.Mutex
 	timeout            *time.Timer
 	mineStatusReporter wcom.MineStatusReport
 	isclosed           int32

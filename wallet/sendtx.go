@@ -126,7 +126,7 @@ func (wallet *Wallet) sendTransaction(payload types.Message, execer []byte, priv
 		return nil, err
 	}
 	tx.Fee = max(tx.Fee, fee)
-	if err := signTx(tx, signID, priv); err != nil {
+	if err := wallet.signTx(tx, signID, priv); err != nil {
 		return nil, err
 	}
 	reply, err := wallet.sendTx(tx)
@@ -286,7 +286,7 @@ func (wallet *Wallet) sendToAddress(priv crypto.PrivKey, addressID int32, addrto
 	if err != nil {
 		return nil, err
 	}
-	if err := signTx(tx, signID, priv); err != nil {
+	if err := wallet.signTx(tx, signID, priv); err != nil {
 		return nil, err
 	}
 
