@@ -124,6 +124,7 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 	if err != nil {
 		return "", err
 	}
+	var signedMember *types.Transaction
 	if group == nil {
 		proper, err := wallet.api.GetProperFee(nil)
 		if err != nil {
@@ -168,27 +169,29 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 			group.Txs[0].Fee = max(group.Txs[0].Fee, total)
 			group.RebuiltGroup()
 		} else {
-			proper, err := wallet.api.GetProperFee(nil)
-			if err != nil {
+			// A single member signature cannot change the group header or fee: both are
+			// already covered by signatures of other members. Sign a copy so the fee is
+			// checked against the signature that will be returned instead of a
+			// conservative size hint, and use the admission rate rather than the
+			// mempool's recommended rate.
+			memberIndex := int(index) - 1
+			trialGroup := &types.Transactions{Txs: make([]*types.Transaction, len(group.Txs))}
+			copy(trialGroup.Txs, group.Txs)
+			member := group.Txs[memberIndex].Clone()
+			trialGroup.Txs[memberIndex] = member
+			if err := signTxGroupMember(trialGroup, memberIndex, signID, key); err != nil {
 				return "", err
 			}
-			// A single member signature cannot change the group header or fee: both are
-			// already covered by signatures of other members. Estimate the whole group
-			// with this member's signature type hint and reject when the existing fee
-			// is insufficient.
-			member := group.Txs[int(index)-1]
-			originalSignature := member.Signature
-			member.Signature = &types.Signature{Ty: signID}
-			total, feeErr := group.GetRealFee(proper.ProperFee)
-			member.Signature = originalSignature
-			if feeErr != nil {
-				return "", feeErr
+			total, err := trialGroup.GetRealFee(cfg.GetMinTxFeeRate())
+			if err != nil {
+				return "", err
 			}
 			if group.Txs[0].Fee < total {
 				walletlog.Error("ProcSignRawTx", "err", types.ErrTxFeeTooLow,
 					"fee", group.Txs[0].Fee, "required", total, "index", index)
 				return "", types.ErrTxFeeTooLow
 			}
+			signedMember = member
 		}
 	}
 	if policy, ok := wcom.PolicyContainer[string(cfg.GetParaExec(tx.Execer))]; ok {
@@ -218,7 +221,9 @@ func (wallet *Wallet) ProcSignRawTx(unsigned *types.ReqSignRawTx) (string, error
 		return signedTx, nil
 	}
 	index--
-	if err := signTxGroupMember(group, int(index), signID, key); err != nil {
+	if signedMember != nil {
+		group.Txs[int(index)] = signedMember
+	} else if err := signTxGroupMember(group, int(index), signID, key); err != nil {
 		return "", err
 	}
 	grouptx := group.Tx()
