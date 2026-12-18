@@ -1,5 +1,35 @@
 changelog
 
+# [1.77.0](https://github.com/33cn/chain33/compare/v1.76.1...v1.77.0) (2026-12-18)
+
+
+### Bug Fixes
+
+* **crypto,types,wallet:** address CIP-002 review findings ([5530ba7](https://github.com/33cn/chain33/commit/5530ba76500a6f40e132be69c0a4430b625638a6))
+* **crypto,types:** hash all leanSPHINCS inputs uniformly ([6faff3a](https://github.com/33cn/chain33/commit/6faff3a6013639437d56bdb51ccafcfc6cadae1f))
+* **types,mempool,executor:** harden signature type handling ([742d479](https://github.com/33cn/chain33/commit/742d4794f1a6b7b4176ddfd4981b73711d1d79d8))
+* **types,mempool:** select sign type binder by block height ([769585a](https://github.com/33cn/chain33/commit/769585ae62f12a218714ea5ed59b463fc67f9ec6))
+* **types,wallet:** enforce PQ activation height and propagate signing errors ([35be41f](https://github.com/33cn/chain33/commit/35be41fa602487afb424b475dda0fe64695aa716))
+* **wallet,mempool:** align PQ height checks and harden wallet defaults ([e6af09a](https://github.com/33cn/chain33/commit/e6af09a4dc9aae3497d2396e2e591d908327aea2))
+* **wallet:** normalize addresses when checking the derived key ([a75317d](https://github.com/33cn/chain33/commit/a75317dfc4680d90c459284a3dae3301098f55d8))
+* **wallet:** preserve address type in private key backups ([d9d409e](https://github.com/33cn/chain33/commit/d9d409e4f48598e97029ddca06a243364d996335))
+* **wallet:** reject underfunded single-member group signing ([89ca345](https://github.com/33cn/chain33/commit/89ca345f2ea45359f1cf1bc1b8a08c96145fb9ec))
+* **wallet:** validate single-member group fee against actual signature ([04c0af9](https://github.com/33cn/chain33/commit/04c0af98ada619c30b90e9d099d8f56d10588e1f))
+* **wallet:** version private key backups for cross-version safety ([9f6ac14](https://github.com/33cn/chain33/commit/9f6ac1476f68c13111bf743157ee73b13979ec61))
+
+
+### Features
+
+* **address:** add the pq-v2 address format (CIP-002) ([5d768ef](https://github.com/33cn/chain33/commit/5d768ef5a94791920c927fb2ddca05c8ed6a51d0))
+* **crypto:** implement leanSPHINCS-layered post-quantum signatures (CIP-002) ([ea59ae6](https://github.com/33cn/chain33/commit/ea59ae6c04bb5fa7edfb60dfbb4d935595d68160)), closes [#152](https://github.com/33cn/chain33/issues/152)
+* **types,wallet:** sign PQ transactions over the CIP-002 domain ([0ec6d0a](https://github.com/33cn/chain33/commit/0ec6d0af70387697c2092cfea22d3e03962ea3bc))
+* **wallet:** derive PQ seeds with CIP-002 HKDF scheme ([d74a758](https://github.com/33cn/chain33/commit/d74a758e6159be92b94b7a59a7eee1c925f0eef7))
+
+
+### Reverts
+
+* **executor,types:** drop consensus-side guard and From() rewrite ([84ea7b1](https://github.com/33cn/chain33/commit/84ea7b10e59954e947ec2e8ba3e89bd2ee59a9c8))
+
 ## [1.76.1](https://github.com/33cn/chain33/compare/v1.76.0...v1.76.1) (2026-12-17)
 
 
