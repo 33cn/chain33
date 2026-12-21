@@ -134,6 +134,25 @@ func TestParaTxIndexBuilderPanic(t *testing.T) {
 	require.Len(t, kvs, 0)
 }
 
+// TestParaTxIndexEncodePanic builder正常返回但索引编码panic时,
+// saveParaTxIndexForBlock必须返回错误且不产生任何KV, 不能向调用方panic
+func TestParaTxIndexEncodePanic(t *testing.T) {
+	// 非法UTF-8的title能通过user.p.前缀检查, 但proto序列化会失败并触发types.Encode panic
+	regParaTxIndexBuilder(t, func(_ *types.Chain33Config, _ *types.BlockDetail) ([]*types.HeightParaIndex, error) {
+		return []*types.HeightParaIndex{
+			{Title: "user.p.\xff"},
+		}, nil
+	})
+
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	db := newParaTxIndexTestDB(t)
+	detail := &types.BlockDetail{Block: &types.Block{Height: paraTxIndexTestHeight}}
+
+	kvs, err := saveParaTxIndexForBlock(cfg, db, detail)
+	require.Error(t, err)
+	require.Empty(t, kvs)
+}
+
 // TestParaTxIndexOverridesBuilderHeightHash chain33必须用自己看到的height/hash覆盖builder的返回值,
 // 否则索引行会落在错误的高度上, 回滚时删除不到, 读路径也可能返回错误的区块
 func TestParaTxIndexOverridesBuilderHeightHash(t *testing.T) {
@@ -501,6 +520,9 @@ func TestSaveBlockForTableIgnoresParaTxIndexBuilderFailure(t *testing.T) {
 		}},
 		{"error", func(_ *types.Chain33Config, _ *types.BlockDetail) ([]*types.HeightParaIndex, error) {
 			return nil, buildErr
+		}},
+		{"encode panic", func(_ *types.Chain33Config, _ *types.BlockDetail) ([]*types.HeightParaIndex, error) {
+			return []*types.HeightParaIndex{{Title: "user.p.\xff"}}, nil
 		}},
 	}
 	txs := []*types.Transaction{

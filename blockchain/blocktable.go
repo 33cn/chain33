@@ -458,7 +458,14 @@ func buildParaTxIndex(cfg *types.Chain33Config, detail *types.BlockDetail) (inde
 
 // saveParaTxIndexForBlock 构建并保存区块的平行链跨链交易索引
 // 未注册builder时不会产生任何数据
-func saveParaTxIndexForBlock(cfg *types.Chain33Config, db dbm.DB, detail *types.BlockDetail) ([]*types.KeyValue, error) {
+// 索引是可选的加速数据, 构建或编码失败/panic都不能影响区块本身的保存
+func saveParaTxIndexForBlock(cfg *types.Chain33Config, db dbm.DB, detail *types.BlockDetail) (kvs []*types.KeyValue, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			kvs = nil
+			err = fmt.Errorf("para tx index save panic: %v", r)
+		}
+	}()
 	if detail == nil || detail.Block == nil {
 		return nil, nil
 	}
