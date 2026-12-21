@@ -32,7 +32,7 @@ PROJ := "build"
 default: build cli depends
 
 dep: ## Get the dependencies
-	@go get github.com/golangci/golangci-lint/cmd/golangci-lint@v1.18.0
+	@go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 	@go get -u golang.org/x/tools/cmd/goimports
 	@go install github.com/vektra/mockery/v2@v2.38.0
 	@go get -u mvdan.cc/sh/cmd/shfmt
@@ -139,7 +139,7 @@ linter_test: ## Use gometalinter check code, for local test
 # G115 (int conversions) and G406/G507 (RIPEMD160, kept for legacy addresses) are new
 # checks in the gosec bundled with golangci-lint >= 1.59; the codebase trips them by design.
 gosec:
-	@golangci-lint  run --no-config --issues-exit-code=1  --timeout=5m --disable-all --enable=gosec --skip-dirs=commands --exclude=G108,G204,G306,G404,G114,G115,G406,G507
+	@golangci-lint run --config .golangci-gosec.yml --issues-exit-code=1 --timeout=5m `go list -f '{{.Dir}}' ./... | grep -v "snowman"`
 
 race: ## Run data race detector
 	@go test -race -short `go list ./... | grep -v "mocks"`
@@ -148,7 +148,7 @@ vet:
 	@go vet `go list -f {{.Dir}} ./... | grep -vE "common/crypto/sha3|snowman"`
 
 ineffassign:
-	@golangci-lint  run --no-config --issues-exit-code=1  --timeout=2m --disable-all   --enable=ineffassign  ./...
+	@golangci-lint run --no-config --issues-exit-code=1 --timeout=2m --default=none --enable=ineffassign ./...
 
 test: ## Run unittests
 	@go clean -testcache

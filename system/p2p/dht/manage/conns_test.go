@@ -54,6 +54,14 @@ func (t testConn) Scope() network.ConnScope {
 	return &network.NullScope{}
 }
 
+func (t testConn) As(_ any) bool {
+	return false
+}
+
+func (t testConn) CloseWithError(_ network.ConnErrorCode) error {
+	return nil
+}
+
 func newtestConn(stat network.ConnStats) network.Conn {
 	return testConn{stat: stat}
 

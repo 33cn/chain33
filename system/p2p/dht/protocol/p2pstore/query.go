@@ -515,7 +515,7 @@ func (p *Protocol) fetchChunkFromPeer(params *types.ChunkInfoMsg, pid peer.ID) (
 	}
 
 	if len(closerPeers) == 0 {
-		return nil, nil, fmt.Errorf(res.Error)
+		return nil, nil, errors.New(res.Error)
 	}
 	return nil, closerPeers, nil
 }
