@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/33cn/chain33/common/address"
+	"github.com/33cn/chain33/common/crypto"
 	"github.com/stretchr/testify/require"
 )
 
@@ -79,4 +80,111 @@ func TestQuantumV1ActivatesPQDrivers(t *testing.T) {
 	}
 	require.True(t, found, "enableTypes must include leansphincs so the default-disabled driver is enabled")
 	require.NoError(t, cfg.CheckPQConfig())
+}
+
+func TestQuantumV1PreservesEarlierStageAEnableHeight(t *testing.T) {
+	cfg := newNonLocalQuantumTestConfig()
+	cfg.mcfg.Crypto = &crypto.Config{
+		EnableTypes:  []string{pqCryptoDriverName},
+		EnableHeight: map[string]int64{pqCryptoDriverName: 0},
+	}
+	cfg.mcfg.Address = &address.Config{
+		EnableHeight: map[string]int64{pqAddressDriverName: 0},
+	}
+	cfg.SetFork(ForkQuantumV1, 100000)
+	cfg.applyQuantumForkActivation()
+
+	require.Equal(t, int64(0), cfg.mcfg.Crypto.EnableHeight[pqCryptoDriverName],
+		"a historical PQ block before ForkQuantumV1 must still find the driver enabled")
+	require.Equal(t, int64(0), cfg.mcfg.Address.EnableHeight[pqAddressDriverName])
+}
+
+func TestQuantumV1UsesEarlierForkHeightOrActivatesDisabledDrivers(t *testing.T) {
+	cfg := newNonLocalQuantumTestConfig()
+	cfg.mcfg.Crypto = &crypto.Config{
+		EnableTypes: []string{pqCryptoDriverName},
+		EnableHeight: map[string]int64{
+			pqCryptoDriverName: 1000,
+		},
+	}
+	cfg.mcfg.Address = &address.Config{
+		EnableHeight: map[string]int64{pqAddressDriverName: 1000},
+	}
+	cfg.SetFork(ForkQuantumV1, 500)
+	cfg.applyQuantumForkActivation()
+	require.Equal(t, int64(500), cfg.mcfg.Crypto.EnableHeight[pqCryptoDriverName])
+	require.Equal(t, int64(500), cfg.mcfg.Address.EnableHeight[pqAddressDriverName])
+
+	cfg = newNonLocalQuantumTestConfig()
+	cfg.mcfg.Crypto = &crypto.Config{
+		EnableTypes: []string{"secp256k1"},
+		EnableHeight: map[string]int64{
+			pqCryptoDriverName: -1,
+			"secp256k1":        0,
+		},
+	}
+	cfg.mcfg.Address = &address.Config{
+		EnableHeight: map[string]int64{pqAddressDriverName: -1},
+	}
+	cfg.SetFork(ForkQuantumV1, 500)
+	cfg.applyQuantumForkActivation()
+	require.Equal(t, int64(500), cfg.mcfg.Crypto.EnableHeight[pqCryptoDriverName])
+	require.Equal(t, int64(500), cfg.mcfg.Address.EnableHeight[pqAddressDriverName])
+}
+
+func TestQuantumV1AlignsEquivalentStageASettings(t *testing.T) {
+	cfg := newNonLocalQuantumTestConfig()
+	cfg.mcfg.Crypto = &crypto.Config{EnableTypes: []string{pqCryptoDriverName}}
+	cfg.mcfg.Address = &address.Config{}
+	cfg.SetFork(ForkQuantumV1, 100)
+	cfg.applyQuantumForkActivation()
+	require.Equal(t, int64(100), cfg.mcfg.Crypto.EnableHeight[pqCryptoDriverName],
+		"only a consistent earlier stage-A pair is preserved; an incomplete one is activated at V1")
+	require.Equal(t, int64(100), cfg.mcfg.Address.EnableHeight[pqAddressDriverName])
+	require.NoError(t, cfg.CheckPQConfig())
+}
+
+func newQuantumForkCheckConfig() *Chain33Config {
+	cfg := newNonLocalQuantumTestConfig()
+	cfg.mcfg.Crypto = &crypto.Config{
+		EnableTypes:  []string{pqCryptoDriverName},
+		EnableHeight: map[string]int64{pqCryptoDriverName: 0},
+	}
+	cfg.mcfg.Address = &address.Config{
+		EnableHeight: map[string]int64{pqAddressDriverName: 0},
+	}
+	return cfg
+}
+
+func TestCheckPQConfigRejectsInvalidQuantumForkHeights(t *testing.T) {
+	cases := []struct {
+		name        string
+		v1          int64
+		enrollClose int64
+		sunset      int64
+		wantErr     bool
+	}{
+		{name: "all disabled", v1: MaxHeight, enrollClose: MaxHeight, sunset: MaxHeight},
+		{name: "sunset without v1", v1: MaxHeight, enrollClose: MaxHeight, sunset: 10, wantErr: true},
+		{name: "enroll close without v1", v1: MaxHeight, enrollClose: 10, sunset: MaxHeight, wantErr: true},
+		{name: "sunset equals v1", v1: 10, enrollClose: MaxHeight, sunset: 10, wantErr: true},
+		{name: "enroll close equals v1", v1: 10, enrollClose: 10, sunset: MaxHeight, wantErr: true},
+		{name: "enroll close after sunset", v1: 10, enrollClose: 30, sunset: 20, wantErr: true},
+		{name: "enroll close at sunset", v1: 10, enrollClose: 20, sunset: 20},
+		{name: "valid window", v1: 10, enrollClose: 20, sunset: 30},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := newQuantumForkCheckConfig()
+			cfg.SetFork(ForkQuantumV1, tc.v1)
+			cfg.SetFork(ForkQuantumEnrollClose, tc.enrollClose)
+			cfg.SetFork(ForkQuantumSunset, tc.sunset)
+			err := cfg.CheckPQConfig()
+			if tc.wantErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
 }

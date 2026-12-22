@@ -9,6 +9,7 @@ import (
 	"errors"
 	"reflect"
 
+	"github.com/33cn/chain33/common/address"
 	"github.com/33cn/chain33/types"
 )
 
@@ -76,7 +77,10 @@ var logmap = map[int64]*types.LogInfo{
 
 // EnrollmentKey is the state key of an old address's enrollment record.
 func EnrollmentKey(oldAddr string) []byte {
-	return []byte("mavl-pq-enroll-" + oldAddr)
+	key := make([]byte, 0, len("mavl-pq-enroll-")+len(oldAddr))
+	key = append(key, "mavl-pq-enroll-"...)
+	key = append(key, address.FormatAddrKey(oldAddr)...)
+	return key
 }
 
 func init() {

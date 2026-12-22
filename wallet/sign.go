@@ -63,6 +63,11 @@ func signTxGroupMemberRaw(group *types.Transactions, index int, signID int32, pr
 // wallet starts reminding its user to rotate the key.
 const pqSignWarnThreshold = uint64(leansphincs.MaxSignatures) * 9 / 10
 
+// pqSignCountUnknown is persisted for a PQ key whose historical signature
+// usage cannot be recovered, for example a key restored from a seed or an old
+// backup that predates the signature counter.
+const pqSignCountUnknown = "unknown"
+
 // PQSignUsage reports the persisted signature budget state of a pq-v2 address.
 type PQSignUsage struct {
 	Addr           string
@@ -70,6 +75,14 @@ type PQSignUsage struct {
 	Limit          uint64
 	WarnThreshold  uint64
 	RotationNeeded bool
+	Unknown        bool
+}
+
+// pqSignUsageImport is the usage carried by a backup record. known=false means
+// the record did not contain a trustworthy counter.
+type pqSignUsageImport struct {
+	known bool
+	count uint64
 }
 
 // recordPQSignature increments and persists the per-key signature counter for a
@@ -86,9 +99,14 @@ func (wallet *Wallet) recordPQSignature(tx *types.Transaction) error {
 	addr := tx.From()
 	wallet.pqSignMu.Lock()
 	defer wallet.pqSignMu.Unlock()
-	count, err := wallet.readPQSignCount(addr)
+	count, known, err := wallet.readPQSignCount(addr)
 	if err != nil {
 		return err
+	}
+	if !known {
+		walletlog.Warn("leansphincs signature usage is unknown for this restored or imported key; rotate the pq key",
+			"addr", addr)
+		return nil
 	}
 	count++
 	if err := wallet.walletStore.Set(CalcPQSignCountKey(addr), []byte(strconv.FormatUint(count, 10))); err != nil {
@@ -102,16 +120,25 @@ func (wallet *Wallet) recordPQSignature(tx *types.Transaction) error {
 	return nil
 }
 
-func (wallet *Wallet) readPQSignCount(addr string) (uint64, error) {
+// readPQSignCount returns the persisted count and whether it is trustworthy.
+// A missing counter is fresh for an address the wallet does not manage, but is
+// unknown for an existing account (for example a stage-A or restored key).
+func (wallet *Wallet) readPQSignCount(addr string) (uint64, bool, error) {
 	value, err := wallet.walletStore.Get(CalcPQSignCountKey(addr))
 	if err != nil || len(value) == 0 {
-		// A missing counter is a fresh key; any other DB error is real.
 		if err != nil && !errors.Is(err, types.ErrNotFound) {
-			return 0, err
+			return 0, false, err
 		}
-		return 0, nil
+		if _, accountErr := wallet.walletStore.GetAccountByAddr(addr); accountErr == nil {
+			return 0, false, nil
+		}
+		return 0, true, nil
 	}
-	return strconv.ParseUint(string(value), 10, 64)
+	if string(value) == pqSignCountUnknown {
+		return 0, false, nil
+	}
+	count, err := strconv.ParseUint(string(value), 10, 64)
+	return count, true, err
 }
 
 // GetPQSignUsage returns the persisted per-key signature count and the rotation
@@ -120,9 +147,10 @@ func (wallet *Wallet) GetPQSignUsage(addr string) (*PQSignUsage, error) {
 	wallet.pqSignMu.Lock()
 	defer wallet.pqSignMu.Unlock()
 	var count uint64
+	known := true
 	var err error
 	if wallet.walletStore != nil {
-		count, err = wallet.readPQSignCount(addr)
+		count, known, err = wallet.readPQSignCount(addr)
 	}
 	if err != nil {
 		return nil, err
@@ -132,8 +160,72 @@ func (wallet *Wallet) GetPQSignUsage(addr string) (*PQSignUsage, error) {
 		Count:          count,
 		Limit:          uint64(leansphincs.MaxSignatures),
 		WarnThreshold:  pqSignWarnThreshold,
-		RotationNeeded: count >= pqSignWarnThreshold,
+		RotationNeeded: !known || count >= pqSignWarnThreshold,
+		Unknown:        !known,
 	}, nil
+}
+
+// applyPQSignUsageImport records usage carried by an import. accountExisted is
+// true when the key was already in this wallet: a direct duplicate import must
+// not overwrite a known counter, and a stale backup must never lower it.
+func (wallet *Wallet) applyPQSignUsageImport(addr string, usage *pqSignUsageImport, accountExisted bool) error {
+	wallet.pqSignMu.Lock()
+	defer wallet.pqSignMu.Unlock()
+	key := CalcPQSignCountKey(addr)
+	value, err := wallet.walletStore.Get(key)
+	hasCurrent := err == nil && len(value) > 0
+	if err != nil && !errors.Is(err, types.ErrNotFound) {
+		return err
+	}
+	if accountExisted {
+		if usage == nil {
+			return nil
+		}
+		if !hasCurrent {
+			// An existing account without a counter has unknown history; a
+			// backup record cannot turn that into a trustworthy count.
+			return wallet.walletStore.Set(key, []byte(pqSignCountUnknown))
+		}
+		if !usage.known || string(value) == pqSignCountUnknown {
+			return nil
+		}
+		current, parseErr := strconv.ParseUint(string(value), 10, 64)
+		if parseErr != nil {
+			return parseErr
+		}
+		if current >= usage.count {
+			return nil
+		}
+		return wallet.walletStore.Set(key, []byte(strconv.FormatUint(usage.count, 10)))
+	}
+	if usage == nil || !usage.known {
+		return wallet.walletStore.Set(key, []byte(pqSignCountUnknown))
+	}
+	return wallet.walletStore.Set(key, []byte(strconv.FormatUint(usage.count, 10)))
+}
+
+// initializeSeedPQSignUsage initializes the counter for a PQ account created
+// from the wallet seed. Only a seed generated in this wallet starts at zero;
+// a restored/imported seed has unknown history and must warn about rotation.
+func (wallet *Wallet) initializeSeedPQSignUsage(addr string) error {
+	wallet.pqSignMu.Lock()
+	defer wallet.pqSignMu.Unlock()
+	key := CalcPQSignCountKey(addr)
+	value, err := wallet.walletStore.Get(key)
+	if err == nil && len(value) > 0 {
+		return nil
+	}
+	if err != nil && !errors.Is(err, types.ErrNotFound) {
+		return err
+	}
+	knownFresh := false
+	if marker, markerErr := wallet.walletStore.Get([]byte(keyPQSeedUsageKnown)); markerErr == nil {
+		knownFresh = string(marker) == "1"
+	}
+	if knownFresh {
+		return wallet.walletStore.Set(key, []byte("0"))
+	}
+	return wallet.walletStore.Set(key, []byte(pqSignCountUnknown))
 }
 
 // checkTxSignatureSize rejects a leanSPHINCS signature whose length differs from the
