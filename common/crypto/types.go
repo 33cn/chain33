@@ -37,6 +37,15 @@ type SignTyBinder interface {
 	ValidSignTy(ty int32) bool
 }
 
+// QuantumSafeSigner is implemented by crypto drivers whose signature algorithm is
+// considered post-quantum. Consensus code that has to restrict transactions to
+// quantum-safe signatures (the CIP-002 sunset check) tests this capability instead
+// of comparing a concrete crypto ID, so future post-quantum drivers only need to
+// implement it.
+type QuantumSafeSigner interface {
+	IsQuantumSafe() bool
+}
+
 // SignSizeReporter is implemented by crypto drivers that can tell, without signing
 // anything, how long the signature and public key they produce are. GetRealFee has to
 // charge a transaction before it is signed, and the fixed allowance it uses is far too

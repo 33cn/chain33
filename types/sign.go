@@ -171,3 +171,22 @@ func CheckSignAddressAtHeight(sign *Signature, blockHeight int64) error {
 	}
 	return nil
 }
+
+// isQuantumSafeSign reports whether the crypto driver selected by sign at
+// blockHeight declares itself quantum-safe. The driver's SignTyBinder is still
+// consulted so a quantum-safe crypto id relabelled with another address id does
+// not pass. A driver that is not enabled at the height does not count either.
+func isQuantumSafeSign(execer string, sign *Signature, blockHeight int64) bool {
+	if sign == nil {
+		return false
+	}
+	c, err := crypto.Load(GetSignName(execer, int(sign.Ty)), blockHeight)
+	if err != nil {
+		return false
+	}
+	if binder, ok := c.(crypto.SignTyBinder); ok && !binder.ValidSignTy(sign.Ty) {
+		return false
+	}
+	q, ok := c.(crypto.QuantumSafeSigner)
+	return ok && q.IsQuantumSafe()
+}
