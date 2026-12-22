@@ -65,13 +65,10 @@ func GetExecName(exec, paraName string) string {
 }
 
 // IsAllowExecName 默认的allow 规则->根据 GetRealExecName 来判断
-// name 必须大于3 小于 100
+// name 必须大于3 小于 100；显式配置在 AllowUserExec 中的系统执行器名可小于 3。
 func IsAllowExecName(name []byte, execer []byte) bool {
 	// name长度不能超过系统限制
 	if len(name) > address.MaxExecNameLength || len(execer) > address.MaxExecNameLength {
-		return false
-	}
-	if len(name) < 3 || len(execer) < 3 {
 		return false
 	}
 	// name中不允许有 "-"
@@ -88,6 +85,11 @@ func IsAllowExecName(name []byte, execer []byte) bool {
 		if bytes.Equal(AllowUserExec[i], name) {
 			return true
 		}
+	}
+	// 未显式配置的执行器名仍要求至少 3 字节；显式配置的短系统执行器(如 pq)
+	// 在上面的白名单判断中已经放行。
+	if len(name) < 3 || len(execer) < 3 {
+		return false
 	}
 	return false
 }

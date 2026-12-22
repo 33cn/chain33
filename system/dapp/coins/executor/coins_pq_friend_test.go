@@ -5,6 +5,7 @@
 package executor
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/33cn/chain33/client"
@@ -68,4 +69,42 @@ func TestCoinsIsFriendAllowsPQMigrate(t *testing.T) {
 	require.Equal(t, "enroll", enroll.ActionName())
 	require.False(t, c.IsFriend([]byte("coins"), []byte("mavl-coins-bty-old"), enroll))
 	require.False(t, c.IsFriend([]byte("coins"), []byte("mavl-pq-enroll-old"), base))
+}
+
+func TestCoinsIsFriendAllowsPQMigrateWithoutFriendFork(t *testing.T) {
+	cfg := types.NewChain33Config(strings.Replace(types.GetDefaultCfgstring(),
+		`Title="local"`, `Title="chain33"`, 1))
+	cfg.SetFork(types.ForkQuantumV1, 0)
+	cfg.SetDappFork("coins", "ForkFriendExecer", types.MaxHeight)
+	require.False(t, cfg.IsDappFork(1, "coins", "ForkFriendExecer"))
+
+	q := queue.New("coins-pq-friend-no-legacy-fork-test")
+	q.SetConfig(cfg)
+	api, err := client.New(q.Client(), nil)
+	require.NoError(t, err)
+	dir, stateDB, kvDB := util.CreateTestDB()
+	c := newCoins().(*Coins)
+	c.SetAPI(api)
+	c.SetStateDB(stateDB)
+	c.SetLocalDB(kvDB)
+	c.SetEnv(1, 123, 1)
+	t.Cleanup(func() {
+		util.CloseTestDB(dir, stateDB)
+		q.Close()
+	})
+
+	migrate := &types.Transaction{
+		Execer: []byte(pqty.PQX),
+		Payload: types.Encode(&pqty.PQAction{
+			Ty: pqty.PQActionMigrate,
+			Value: &pqty.PQAction_Migrate{Migrate: &pqty.PQMigrate{
+				OldAddr: "old", To: "to", Amount: 1, Nonce: 2,
+			}},
+		}),
+		Signature: &types.Signature{
+			Ty: types.EncodeSignID(types.PQCryptoID, types.PQAddressID),
+		},
+	}
+	require.True(t, c.IsFriend([]byte("coins"), []byte("mavl-coins-bty-old"), migrate),
+		"PQ Migrate must not depend on the legacy ForkFriendExecer gate")
 }

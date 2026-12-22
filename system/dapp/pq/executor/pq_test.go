@@ -16,6 +16,7 @@ import (
 	pqty "github.com/33cn/chain33/system/dapp/pq/types"
 	"github.com/33cn/chain33/types"
 	"github.com/33cn/chain33/util"
+	ethcommon "github.com/ethereum/go-ethereum/common"
 	"github.com/stretchr/testify/require"
 )
 
@@ -343,4 +344,12 @@ func TestPQRotateByEnrolledKey(t *testing.T) {
 	state, err = c.Query_GetEnrollment(&types.ReqString{Data: oldAddr})
 	require.NoError(t, err)
 	require.Equal(t, thirdPQPriv.PubKey().Bytes(), state.(*pqty.PQEnrollment).GetPqPubKey())
+}
+
+func TestEnrollmentKeyNormalizesEthAddressCase(t *testing.T) {
+	lower := "0x52908400098527886e0f7030069857d2e4169ee7"
+	checksummed := ethcommon.HexToAddress(lower).Hex()
+	require.NotEqual(t, lower, checksummed)
+	require.Equal(t, pqty.EnrollmentKey(lower), pqty.EnrollmentKey(checksummed),
+		"the same eth address must address the same enrollment record")
 }
