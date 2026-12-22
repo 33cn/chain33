@@ -25,6 +25,7 @@ func TestQuantumForksDefaultOff(t *testing.T) {
 	require.Equal(t, int64(MaxHeight), cfg.GetFork(ForkQuantumV1))
 	require.Equal(t, int64(MaxHeight), cfg.GetFork(ForkQuantumEnrollClose))
 	require.Equal(t, int64(MaxHeight), cfg.GetFork(ForkQuantumSunset))
+	require.Equal(t, int64(MaxHeight), cfg.GetDappFork("pq", "Enable"))
 	require.False(t, cfg.IsFork(0, ForkQuantumV1))
 	require.False(t, cfg.IsFork(0, ForkQuantumEnrollClose))
 	require.False(t, cfg.IsFork(MaxHeight-1, ForkQuantumSunset))
@@ -36,6 +37,7 @@ func TestQuantumForksDefaultOff(t *testing.T) {
 	require.Equal(t, int64(MaxHeight), local.GetFork(ForkQuantumV1))
 	require.Equal(t, int64(MaxHeight), local.GetFork(ForkQuantumEnrollClose))
 	require.Equal(t, int64(MaxHeight), local.GetFork(ForkQuantumSunset))
+	require.Equal(t, int64(MaxHeight), local.GetDappFork("pq", "Enable"))
 }
 
 func TestQuantumSunsetRejectsLegacySignature(t *testing.T) {
@@ -187,4 +189,17 @@ func TestCheckPQConfigRejectsInvalidQuantumForkHeights(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLocalConfigHonorsExplicitQuantumFork(t *testing.T) {
+	raw := MergeCfg(GetDefaultCfgstring(), ReadFile("../cmd/chain33/chain33.fork.toml"))
+	raw = strings.Replace(raw, "ForkQuantumV1=-1", "ForkQuantumV1=10", 1)
+	raw = strings.Replace(raw, "ForkQuantumV1 = -1", "ForkQuantumV1 = 10", 1)
+	cfg := NewChain33Config(raw)
+	require.Equal(t, int64(10), cfg.GetFork(ForkQuantumV1),
+		"a local chain with an explicit fork section must not be forced back to MaxHeight")
+	require.Equal(t, int64(10), cfg.GetModuleConfig().Crypto.EnableHeight[pqCryptoDriverName])
+	require.Equal(t, int64(10), cfg.GetModuleConfig().Address.EnableHeight[pqAddressDriverName])
+	require.Equal(t, int64(10), cfg.GetDappFork("pq", "Enable"))
+	require.NoError(t, cfg.CheckPQConfig())
 }

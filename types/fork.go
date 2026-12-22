@@ -66,7 +66,9 @@ const ForkQuantumV1 = "ForkQuantumV1"
 // ForkQuantumEnrollClose closes the enrollment window from this height. CIP-002
 // requires the window to close before the expected Q-day, not at P3; governance
 // configures this height accordingly. Enroll is rejected at or after this height
-// (and at or after ForkQuantumSunset even when the close height is unset).
+// (and at or after ForkQuantumSunset even when the close height is unset). When
+// configured, it must be greater than ForkQuantumV1 and not greater than
+// ForkQuantumSunset.
 // The default is off (MaxHeight).
 const ForkQuantumEnrollClose = "ForkQuantumEnrollClose"
 
@@ -77,6 +79,7 @@ const ForkQuantumEnrollClose = "ForkQuantumEnrollClose"
 // consensus transactions whose plugins must migrate separately
 // (CIP-002 4.11.2/4.11.3). Enroll is closed from this height; Migrate and Rotate
 // stay available through the pq executor.
+// When configured, it must be greater than ForkQuantumV1.
 // The default is off (MaxHeight) until governance configures a height.
 const ForkQuantumSunset = "ForkQuantumSunset"
 
@@ -240,8 +243,8 @@ func (f *Forks) setLocalFork() {
 	f.ReplaceFork("ForkBlockHash", 1)
 	f.ReplaceFork("ForkRootHash", 1)
 	// CIP-002 P3 rejects legacy signatures; local/para chains without an
-	// explicit [fork] section must not enable it implicitly. Tests and chains
-	// that exercise it set the height explicitly.
+	// explicit [fork] section must not enable it implicitly. A chain with an
+	// explicit fork section is initialized from that section instead of here.
 	f.ReplaceFork(ForkQuantumV1, MaxHeight)
 	f.ReplaceFork(ForkQuantumEnrollClose, MaxHeight)
 	f.ReplaceFork(ForkQuantumSunset, MaxHeight)

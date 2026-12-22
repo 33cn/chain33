@@ -306,10 +306,12 @@ func (c *Chain33Config) chain33CfgInit(cfg *Config) {
 		}
 
 	}
+	if c.isLocal() {
+		c.setChainConfig("Debug", true)
+	}
 	if c.needSetForkZero() { //local 只用于单元测试
 		if c.isLocal() {
 			c.forks.setLocalFork()
-			c.setChainConfig("Debug", true)
 		} else {
 			c.forks.setForkForParaZero()
 		}
@@ -342,9 +344,12 @@ func checkPrecision(precision int64) bool {
 	return precision == int64(calc)
 }
 
+// needSetForkZero reports whether the chain should use the legacy all-fork-zero
+// test defaults. An explicit [fork.system] section is always honored, including
+// for local development chains.
 func (c *Chain33Config) needSetForkZero() bool {
 	if c.isLocal() {
-		return true
+		return c.mcfg == nil || c.mcfg.Fork == nil || c.mcfg.Fork.System == nil
 	} else if c.isPara() &&
 		(c.mcfg == nil || c.mcfg.Fork == nil || c.mcfg.Fork.System == nil) &&
 		!c.mcfg.EnableParaFork {

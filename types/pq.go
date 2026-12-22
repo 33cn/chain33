@@ -27,6 +27,7 @@ const (
 	// the chain configuration can validate the pair without importing system drivers.
 	pqCryptoDriverName  = "leansphincs"
 	pqAddressDriverName = "pq"
+	pqExecName          = "pq"
 
 	// pqTxDomain is the CIP-002 transaction domain separation tag.
 	pqTxDomain = "C33-PQ-TX-v1"
@@ -74,6 +75,7 @@ func (c *Chain33Config) applyQuantumForkActivation() {
 	}
 	v1 := c.GetFork(ForkQuantumV1)
 	if v1 == MaxHeight {
+		c.forks.SetDappFork(pqExecName, "Enable", MaxHeight)
 		return
 	}
 	if c.mcfg.Crypto == nil {
@@ -147,6 +149,7 @@ func (c *Chain33Config) applyQuantumForkActivation() {
 		c.mcfg.Address.EnableHeight = make(map[string]int64)
 	}
 	c.mcfg.Address.EnableHeight[pqAddressDriverName] = activationHeight
+	c.forks.SetDappFork(pqExecName, "Enable", activationHeight)
 }
 
 // CheckPQConfig validates the Quantum fork height ordering and returns an error
