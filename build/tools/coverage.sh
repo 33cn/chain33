@@ -4,7 +4,7 @@
 set -e -o pipefail
 
 COVERAGE_DIR="${COVERAGE_DIR:-build/coverage}"
-PKG_LIST=$(go list -e ./... | grep -v "vendor" | grep -v "mock" | grep -v "mocks" \
+PKG_LIST=$(go list ./... | grep -v "vendor" | grep -v "mock" | grep -v "mocks" \
     | grep -v "cmd" | grep -v "types" | grep -v "nat" | grep -vE "pbft|snowman" \
     | grep -vE "tss/(gg18|cggmp)")
 
