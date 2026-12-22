@@ -71,11 +71,12 @@ const ForkQuantumV1 = "ForkQuantumV1"
 const ForkQuantumEnrollClose = "ForkQuantumEnrollClose"
 
 // ForkQuantumSunset is the CIP-002 P3 activation height. From this height the
-// transaction check accepts only the canonical leanSPHINCS signature type
-// EncodeSignID(262,5); legacy elliptic curve signatures are rejected for every
-// transaction, including consensus transactions whose plugins must migrate
-// separately (CIP-002 4.11.2/4.11.3). Enroll is closed from this height;
-// Migrate and Rotate stay available through the pq executor.
+// transaction check accepts only signatures from crypto drivers that declare
+// themselves quantum-safe (crypto.QuantumSafeSigner), such as leanSPHINCS; legacy
+// elliptic curve signatures are rejected for every transaction, including
+// consensus transactions whose plugins must migrate separately
+// (CIP-002 4.11.2/4.11.3). Enroll is closed from this height; Migrate and Rotate
+// stay available through the pq executor.
 // The default is off (MaxHeight) until governance configures a height.
 const ForkQuantumSunset = "ForkQuantumSunset"
 

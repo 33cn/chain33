@@ -162,6 +162,12 @@ func (d Driver) ValidSignTy(ty int32) bool {
 
 var _ crypto.SignTyBinder = Driver{}
 
+// IsQuantumSafe implements crypto.QuantumSafeSigner: leanSPHINCS is a post-quantum
+// signature algorithm.
+func (d Driver) IsQuantumSafe() bool { return true }
+
+var _ crypto.QuantumSafeSigner = Driver{}
+
 // GenKey generates a secret key from the CSPRNG.
 func (d Driver) GenKey() (crypto.PrivKey, error) {
 	var seed [SeedSize]byte
