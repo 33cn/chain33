@@ -1,5 +1,13 @@
 changelog
 
+## [1.77.1](https://github.com/33cn/chain33/compare/v1.77.0...v1.77.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **coverage:** 让 go list 忽略遗留 snowman 依赖错误 ([2104fdb](https://github.com/33cn/chain33/commit/2104fdb1744744fccea047dcfc691a671120d5be))
+* **deps:** 对齐 OTLP exporter 到 v1.47.0 ([8b0d822](https://github.com/33cn/chain33/commit/8b0d82224fd4d586e32dabffbfb51f77bf91e07e))
+
 # [1.77.0](https://github.com/33cn/chain33/compare/v1.76.1...v1.77.0) (2026-12-18)
 
 

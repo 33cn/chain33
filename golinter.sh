@@ -4,6 +4,7 @@ set +e
 
 OP="${1}"
 path="${2}"
+CONFIG_FILE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/.golangci.yml"
 
 function filterLinter() {
     # Convert package dirs to relative paths (., ./pkg, ...) for golangci-lint.
@@ -13,16 +14,7 @@ function filterLinter() {
     # flag is reported on stderr with a non-zero exit, and the old stdout-only check
     # turned that into a silent pass.
     res=$(
-        golangci-lint run --no-config --issues-exit-code=1 --timeout=10m --disable-all \
-            --enable=gofmt \
-            --enable=gosimple \
-            --enable=unconvert \
-            --enable=goimports \
-            --enable=misspell \
-            --enable=unused \
-            --enable=revive \
-            --exclude=underscores \
-            --exclude-use-default=false \
+        golangci-lint run --config "$CONFIG_FILE" --issues-exit-code=1 --timeout=10m --show-stats=false \
             $LINT_DIRS 2>&1
     )
     status=$?
@@ -58,16 +50,7 @@ function filterLinter() {
 
 function testLinter() {
     cd "${path}" >/dev/null || exit
-    golangci-lint run --no-config --issues-exit-code=1 --timeout=2m --disable-all \
-        --enable=gofmt \
-        --enable=gosimple \
-        --enable=unconvert \
-        --enable=goimports \
-        --enable=misspell \
-        --enable=unused \
-        --enable=revive \
-        --exclude=underscores \
-        --exclude-use-default=false
+    golangci-lint run --config "$CONFIG_FILE" --issues-exit-code=1 --timeout=2m --show-stats=false
 
     cd - >/dev/null || exit
 }
