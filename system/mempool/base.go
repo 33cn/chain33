@@ -191,8 +191,9 @@ func (mem *Mempool) sortEthSignTyTx(txs []*types.Transaction) []*types.Transacti
 	var merge []*types.Transaction
 	var ethsignTxs = make(map[string]map[int64]*types.Transaction)
 	for _, tx := range txs {
-		//只有eth 签名且非平行链交易才能进入mempool 中进行 nonce 排序
-		if types.IsEthSignID(tx.GetSignature().GetTy()) && !bytes.HasPrefix(tx.GetExecer(), []byte(types.ParaKeyX)) {
+		//只有内嵌 eth 交易且非平行链交易才参与 nonce 排序。普通 chain33 交易即使用 eth 私钥签名，
+		//Nonce 也不是 EVM 账户 nonce
+		if _, ok := types.EthSignedTxEnvelope(tx); ok && !bytes.HasPrefix(tx.GetExecer(), []byte(types.ParaKeyX)) {
 			//暂时不考虑组交易的情况
 			if _, ok := ethsignTxs[tx.From()]; !ok {
 				ethsignTxs[tx.From()] = make(map[int64]*types.Transaction)
@@ -200,10 +201,10 @@ func (mem *Mempool) sortEthSignTyTx(txs []*types.Transaction) []*types.Transacti
 			ethsignTxs[tx.From()][tx.GetNonce()] = tx
 			continue
 		}
-		//非eth 签名 和 平行链交易 在主网节点中直接返回给blockchain,因为主网节点不知道此tx.From地址在主网节点的nonce 状态，没法排序，只能在平行链节点rpc层过滤掉
+		//非内嵌 eth 交易 和 平行链交易 在主网节点中直接返回给blockchain,因为主网节点不知道此tx.From地址在主网节点的nonce 状态，没法排序，只能在平行链节点rpc层过滤掉
 		merge = append(merge, tx)
 	}
-	//没有ethsign 交易直接返回
+	//没有内嵌 eth 交易直接返回
 	if len(merge) == len(txs) {
 		return txs
 	}

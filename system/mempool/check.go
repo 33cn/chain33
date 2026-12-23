@@ -278,7 +278,8 @@ func (mem *Mempool) evmGroupTxNonceCheck(txs []*types.Transaction) error {
 
 // evmTxNonceCheck 检查eth noce 是否有重复值，如果有的话，需要比较txFee大小，用于替换较小的fee的那笔交易
 func (mem *Mempool) evmTxNonceCheck(tx *types.Transaction) error {
-	if !types.IsEthSignID(tx.Tx().GetSignature().GetTy()) {
+	// Only an embedded Ethereum transaction carries an EVM nonce in Transaction.Nonce.
+	if _, ok := types.EthSignedTxEnvelope(tx); !ok {
 		return nil
 	}
 

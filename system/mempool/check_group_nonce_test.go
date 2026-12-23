@@ -36,6 +36,7 @@ func TestCheckTxGroupEthNonce(t *testing.T) {
 		types.ReadFile("../../cmd/chain33/chain33.test.toml"),
 		types.ReadFile("../../cmd/chain33/chain33.fork.toml")))
 	feeRate := cfg.GetMinTxFeeRate()
+	priv, pub := initEmbeddedEthEnv(t, cfg)
 
 	newMember := func(nonce int64) *types.Transaction {
 		action := &cty.CoinsAction{
@@ -51,20 +52,35 @@ func TestCheckTxGroupEthNonce(t *testing.T) {
 			Nonce:   nonce,
 		}
 	}
+	packGroup := func(t *testing.T, members []*types.Transaction) *types.Transaction {
+		t.Helper()
+		group, groupErr := types.CreateTxGroup(members, feeRate)
+		require.Nil(t, groupErr)
+		for _, member := range members {
+			// Embedded carriers keep the eth signature they were assembled with.
+			if _, ok := types.EthSignedTxEnvelope(member); !ok {
+				member.Sign(types.EncodeSignID(secp256k1eth.ID, eth.ID), ethPriv)
+			}
+		}
+		// Tx packs the signed group into the head; GetTxGroup on the receiver side
+		// decodes it from Header.
+		return group.Tx()
+	}
 	newEthGroup := func(t *testing.T, nonces ...int64) *types.Transaction {
 		t.Helper()
 		members := make([]*types.Transaction, len(nonces))
 		for i, nonce := range nonces {
 			members[i] = newMember(nonce)
 		}
-		group, groupErr := types.CreateTxGroup(members, feeRate)
-		require.Nil(t, groupErr)
-		for _, member := range members {
-			member.Sign(types.EncodeSignID(secp256k1eth.ID, eth.ID), ethPriv)
+		return packGroup(t, members)
+	}
+	newCarrierGroup := func(t *testing.T, nonces ...uint64) *types.Transaction {
+		t.Helper()
+		members := make([]*types.Transaction, len(nonces))
+		for i, nonce := range nonces {
+			members[i] = newEthCarrier(t, cfg, priv, pub, nonce, 1)
 		}
-		// Tx packs the signed group into the head; GetTxGroup on the receiver side
-		// decodes it from Header.
-		return group.Tx()
+		return packGroup(t, members)
 	}
 
 	// The stale nonce sits on a member after the first one; the head alone is valid.
@@ -72,7 +88,7 @@ func TestCheckTxGroupEthNonce(t *testing.T) {
 		_, mem := initEnv(10)
 		defer mem.Close()
 
-		msg := mem.client.NewMessage("mempool", types.EventTx, newEthGroup(t, 1, 0))
+		msg := mem.client.NewMessage("mempool", types.EventTx, newCarrierGroup(t, 1, 0))
 		mem.client.Send(msg, true)
 		msg, err := mem.client.Wait(msg)
 		require.Nil(t, err)
@@ -87,7 +103,7 @@ func TestCheckTxGroupEthNonce(t *testing.T) {
 		_, mem := initEnv(10)
 		defer mem.Close()
 
-		msg := mem.client.NewMessage("mempool", types.EventTx, newEthGroup(t, 1, 2))
+		msg := mem.client.NewMessage("mempool", types.EventTx, newCarrierGroup(t, 1, 2))
 		mem.client.Send(msg, true)
 		msg, err := mem.client.Wait(msg)
 		require.Nil(t, err)
@@ -142,6 +158,26 @@ func initEmbeddedEthEnv(t *testing.T, cfg *types.Chain33Config) (*ecdsa.PrivateK
 	return priv, pub
 }
 
+// newEthCarrier assembles the chain33 transaction that carries an embedded eth transaction.
+func newEthCarrier(t *testing.T, cfg *types.Chain33Config, priv *ecdsa.PrivateKey, pub crypto.PubKey, nonce uint64, gasPrice int64) *types.Transaction {
+	t.Helper()
+	to := ecommon.HexToAddress("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+	etx := etypes.NewTx(&etypes.DynamicFeeTx{
+		ChainID:   big.NewInt(secp256k1eth.GetEvmChainID()),
+		Nonce:     nonce,
+		GasTipCap: big.NewInt(gasPrice),
+		GasFeeCap: big.NewInt(gasPrice),
+		Gas:       1000000,
+		To:        &to,
+		Value:     big.NewInt(0),
+	})
+	sig, err := ethcrypto.Sign(etypes.NewLondonSigner(etx.ChainId()).Hash(etx).Bytes(), priv)
+	require.Nil(t, err)
+	carrier := erpctypes.AssembleChain33Tx(etx, sig, pub.Bytes(), cfg)
+	require.NotNil(t, carrier)
+	return carrier
+}
+
 // TestCheckEthSignedEnvelopeFork pins the mempool decision: below the fork the envelope
 // rule is off, so an already-mined assembler shape enters the pool; at the fork the same
 // shape is rejected because it is not what the current assembler emits.
@@ -189,6 +225,44 @@ func TestCheckEthSignedEnvelopeFork(t *testing.T) {
 			} else {
 				require.Error(t, msg.Err())
 			}
+		})
+	}
+}
+
+// TestEthSignedNativeTxNonce checks that an ordinary chain33 transaction signed with an eth
+// key stays out of the EVM nonce rules: its Nonce is not an EVM account nonce, so it must be
+// accepted and offered to block templates whatever the value is.
+func TestEthSignedNativeTxNonce(t *testing.T) {
+	ethCrypto, err := crypto.Load(types.GetSignName("", types.SECP256K1ETH), -1)
+	require.Nil(t, err)
+	key, err := common.FromHex(hexPirv)
+	require.Nil(t, err)
+	ethPriv, err := ethCrypto.PrivKeyFromBytes(key)
+	require.Nil(t, err)
+
+	// The mocked EVM account nonce is 1.
+	for _, nonce := range []int64{7378697629483820646, 0} {
+		t.Run(fmt.Sprintf("nonce %d", nonce), func(t *testing.T) {
+			_, mem := initEnv(10)
+			defer mem.Close()
+
+			action := &cty.CoinsAction{
+				Value: &cty.CoinsAction_Transfer{Transfer: &types.AssetsTransfer{Amount: amount}},
+				Ty:    cty.CoinsActionTransfer,
+			}
+			tx := &types.Transaction{Execer: []byte("coins"), Payload: types.Encode(action), Fee: 100000000, To: toAddr, Nonce: nonce}
+			tx.Sign(types.EncodeSignID(secp256k1eth.ID, eth.ID), ethPriv)
+
+			msg := mem.client.NewMessage("mempool", types.EventTx, tx)
+			mem.client.Send(msg, true)
+			msg, err := mem.client.Wait(msg)
+			require.Nil(t, err)
+			reply := msg.GetData().(*types.Reply)
+			require.True(t, reply.GetIsOk(), string(reply.GetMsg()))
+
+			packed := mem.filterTxList(0, nil, false)
+			require.Len(t, packed, 1)
+			assert.Equal(t, tx.Hash(), packed[0].Hash())
 		})
 	}
 }

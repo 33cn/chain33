@@ -10,8 +10,6 @@ import (
 	"math/rand"
 	"testing"
 
-	"github.com/33cn/chain33/system/address/eth"
-	"github.com/33cn/chain33/system/crypto/secp256k1eth"
 	"github.com/stretchr/testify/assert"
 
 	nty "github.com/33cn/chain33/system/dapp/none/types"
@@ -38,6 +36,8 @@ import (
 	_ "github.com/33cn/chain33/system/store/init"
 	"github.com/33cn/chain33/types"
 	"github.com/stretchr/testify/require"
+
+	etypes "github.com/ethereum/go-ethereum/core/types"
 )
 
 // ----------------------------- data for testing ---------------------------------
@@ -1476,6 +1476,13 @@ func Test_sortEthSignTyTx(t *testing.T) {
 	tx6 := &types.Transaction{ChainID: 3999, Execer: []byte("coins"), Payload: types.Encode(transfer), Fee: 100000000, Expire: 0, To: toAddr, Nonce: 1, Signature: sig2}
 	tx7 := &types.Transaction{ChainID: 3999, Execer: []byte("coins"), Payload: types.Encode(transfer), Fee: 100000000, Expire: 0, To: toAddr, Nonce: 2, Signature: sig2}
 	tx8 := &types.Transaction{ChainID: 3999, Execer: []byte("coins"), Payload: types.Encode(transfer), Fee: 100000000, Expire: 0, To: toAddr, Nonce: 4, Signature: sig2}
+	// only transactions that embed an eth transaction take part in the nonce ordering
+	for _, tx := range []*types.Transaction{tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8} {
+		raw, err := etypes.NewTx(&etypes.LegacyTx{Nonce: uint64(tx.Nonce)}).MarshalBinary()
+		require.Nil(t, err)
+		tx.Execer = []byte("evm")
+		tx.Payload = types.Encode(&types.EVMContractAction4Chain33{Note: common.ToHex(raw)})
+	}
 	var txs []*types.Transaction
 	txs = append(txs, tx4, tx3, tx1, tx2, tx5)
 	_, mem := initEnv(1)
@@ -1495,18 +1502,14 @@ func Test_sortEthSignTyTx(t *testing.T) {
 
 func TestCheckTxsNonce(t *testing.T) {
 	var err error
-	c, _ = crypto.Load(types.GetSignName("", types.SECP256K1ETH), -1)
-	key, _ := common.FromHex(hexPirv)
-	privKey, err = c.PrivKeyFromBytes(key)
-	assert.Nil(t, err)
-	tx0 := &types.Transaction{ChainID: 0, Execer: []byte("evm"), Payload: types.Encode(transfer), Fee: 460000000, Expire: 0, To: toAddr, Nonce: 0}
-	tx0.Sign(types.EncodeSignID(secp256k1eth.ID, eth.ID), privKey)
-	tx1 := &types.Transaction{ChainID: 0, Execer: []byte("evm"), Payload: types.Encode(transfer), Fee: 460000000, Expire: 0, To: toAddr, Nonce: 1}
-	tx1.Sign(types.EncodeSignID(secp256k1eth.ID, eth.ID), privKey)
-	tx2 := &types.Transaction{ChainID: 0, Execer: []byte("evm"), Payload: types.Encode(transfer), Fee: 460000002, Expire: 0, To: toAddr, Nonce: 1}
-	tx2.Sign(types.EncodeSignID(secp256k1eth.ID, eth.ID), privKey)
-	tx3 := &types.Transaction{ChainID: 0, Execer: []byte("evm"), Payload: types.Encode(transfer), Fee: 460000002 + 45999998, Expire: 0, To: toAddr, Nonce: 2}
-	tx3.Sign(types.EncodeSignID(secp256k1eth.ID, eth.ID), privKey)
+	cfg := types.NewChain33Config(types.MergeCfg(
+		types.ReadFile("../../cmd/chain33/chain33.test.toml"),
+		types.ReadFile("../../cmd/chain33/chain33.fork.toml")))
+	priv, pub := initEmbeddedEthEnv(t, cfg)
+	tx0 := newEthCarrier(t, cfg, priv, pub, 0, 1)
+	tx1 := newEthCarrier(t, cfg, priv, pub, 1, 1)
+	tx2 := newEthCarrier(t, cfg, priv, pub, 1, 2)
+	tx3 := newEthCarrier(t, cfg, priv, pub, 2, 3)
 	_, mem := initEnv(10)
 	//测试nonce 较低的情况下进入mempool 检查
 	msg := mem.client.NewMessage("mempool", types.EventTx, tx0)
