@@ -8,7 +8,6 @@ package client
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/33cn/chain33/rpc/grpcclient"
@@ -126,7 +125,7 @@ func (q *QueueProtocol) Send2Mempool(param *types.Transaction) (*types.Reply, er
 			reply.Msg = param.Hash()
 		} else {
 			msg := string(reply.Msg)
-			err = fmt.Errorf(msg)
+			err = errors.New(msg)
 			reply = nil
 		}
 	} else {
