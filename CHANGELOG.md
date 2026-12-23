@@ -1,5 +1,21 @@
 changelog
 
+# [1.78.0](https://github.com/33cn/chain33/compare/v1.77.1...v1.78.0) (2026-12-23)
+
+
+### Bug Fixes
+
+* **blockchain:** address review feedback on the paratx index ([e83ea21](https://github.com/33cn/chain33/commit/e83ea211e093c9624803023cfc06984966592231))
+* **blockchain:** guard the whole para tx index save against panics ([cd95bfe](https://github.com/33cn/chain33/commit/cd95bfe182c2c0e1b12bc873d092d52c4864f78e))
+* **blockchain:** key the paratx index by the real block height and hash ([c1d1684](https://github.com/33cn/chain33/commit/c1d16849687ba06b23e3c51d9ebcfc84d291ac81))
+* **blockchain:** normalize para tx index read errors and cover failure paths ([b35d523](https://github.com/33cn/chain33/commit/b35d5231bbcc2b2cc7ff7eb17cdf2fe3e3150f4d))
+* **blockchain:** silence unused builder params in paratx index tests ([e277b42](https://github.com/33cn/chain33/commit/e277b42be5221ffe76d101c1204a221008b439cb))
+
+
+### Features
+
+* **blockchain:** index para cross txs of a block for commit execution ([1bd6b4c](https://github.com/33cn/chain33/commit/1bd6b4c176f4fee00ceb25480ae014d6c3f90d5e))
+
 ## [1.77.1](https://github.com/33cn/chain33/compare/v1.77.0...v1.77.1) (2026-12-22)
 
 
