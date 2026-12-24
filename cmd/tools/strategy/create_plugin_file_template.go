@@ -209,6 +209,9 @@ superManager=[
 ]
 #系统中所有的fork,默认用chain33的测试网络的
 #但是我们可以替换
+#注意：显式配置 [fork.system] 时必须完整列出所有已注册系统分叉（含三个 ForkQuantum*），
+#并保留 [fork.sub.pq] 段。local 链一旦写了本段就不再走“全分叉清零”的旧逻辑：
+#缺键会在启动校验时报错；DisableForkCheck=true 时未列分叉使用注册默认值（测试网高度），不再是 0。
 [fork.system]
 ForkChainParamV1= 0
 ForkCheckTxDup=0
@@ -246,7 +249,7 @@ ForkQuantumV1=-1
 ForkQuantumEnrollClose=-1
 # CIP-002 阶段 B: 旧椭圆曲线签名日落高度; 必须晚于 ForkQuantumV1; -1 表示关闭
 ForkQuantumSunset=-1
-# pq 执行器的实际启用高度由 ForkQuantumV1 控制; 此处 Enable 会被自动同步为实际激活高度,
+# pq 执行器的实际启用高度由 ForkQuantumV1 控制; 此处 Enable 会被自动同步为 ForkQuantumV1,
 # 保留该段用于 allowlist/配置校验, 无需单独修改。
 [fork.sub.pq]
 Enable=-1

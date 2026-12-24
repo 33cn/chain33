@@ -4,12 +4,13 @@
 
 // Package executor implements the CIP-002 pq system executor: Enroll binds a
 // leanSPHINCS public key to an old address, Rotate replaces that key with the
-// consent of both the old address and the currently enrolled PQ key, and
-// Migrate moves native coins from an enrolled old address to a pq-v2 address.
+// authorization of the currently enrolled PQ key, and Migrate moves native
+// coins from an enrolled old address to a pq-v2 address.
 package executor
 
 import (
 	"bytes"
+	"errors"
 
 	"github.com/33cn/chain33/common/address"
 	"github.com/33cn/chain33/common/crypto"
@@ -118,7 +119,13 @@ func checkNextNonce(nonce uint64, state *pqty.PQEnrollment) error {
 
 func loadEnrollment(db dbm.KV, oldAddr string) (*pqty.PQEnrollment, error) {
 	value, err := db.Get(pqty.EnrollmentKey(oldAddr))
-	if err != nil || len(value) == 0 {
+	if err != nil {
+		if errors.Is(err, types.ErrNotFound) {
+			return nil, pqty.ErrEnrollmentNotFound
+		}
+		return nil, err
+	}
+	if len(value) == 0 {
 		return nil, pqty.ErrEnrollmentNotFound
 	}
 	var enrollment pqty.PQEnrollment
@@ -152,7 +159,11 @@ func (c *PQ) Exec_Enroll(enroll *pqty.PQEnroll, tx *types.Transaction, _ int) (*
 	}
 	oldAddr := tx.From()
 	key := pqty.EnrollmentKey(oldAddr)
-	if value, err := c.GetStateDB().Get(key); err == nil && len(value) != 0 {
+	existing, err := c.GetStateDB().Get(key)
+	if err != nil && !errors.Is(err, types.ErrNotFound) {
+		return nil, err
+	}
+	if err == nil && len(existing) != 0 {
 		return nil, pqty.ErrAlreadyEnrolled
 	}
 	state := &pqty.PQEnrollment{
