@@ -68,7 +68,8 @@ func PQTxPreimage(signID, chainID int32, unsignedTx []byte) []byte {
 // all other configurations activate both drivers at the fork height. When
 // [crypto] enableTypes was left empty (meaning every default-enabled driver),
 // the list is materialised with all currently registered drivers except "none"
-// plus the default-disabled leanSPHINCS driver.
+// plus the default-disabled leanSPHINCS driver. The pq executor itself is
+// always activated at ForkQuantumV1, never at the earlier driver-only height.
 func (c *Chain33Config) applyQuantumForkActivation() {
 	if c == nil || c.mcfg == nil || c.forks == nil {
 		return
@@ -149,7 +150,7 @@ func (c *Chain33Config) applyQuantumForkActivation() {
 		c.mcfg.Address.EnableHeight = make(map[string]int64)
 	}
 	c.mcfg.Address.EnableHeight[pqAddressDriverName] = activationHeight
-	c.forks.SetDappFork(pqExecName, "Enable", activationHeight)
+	c.forks.SetDappFork(pqExecName, "Enable", v1)
 }
 
 // CheckPQConfig validates the Quantum fork height ordering and returns an error

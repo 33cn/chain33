@@ -92,7 +92,8 @@ func init() {
 // InitFork registers the pq fork used by config validation and AllowUserExec.
 // The executor itself is activated by ForkQuantumV1. The [fork.sub.pq] section
 // must exist so pq stays in AllowUserExec; its Enable value is synchronized to
-// the effective ForkQuantumV1 activation height during config initialization.
+// ForkQuantumV1 during config initialization (stage-A driver enable heights do
+// not move the executor activation earlier).
 func InitFork(cfg *types.Chain33Config) {
 	cfg.RegisterDappFork(PQX, "Enable", types.MaxHeight)
 }

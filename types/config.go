@@ -347,6 +347,12 @@ func checkPrecision(precision int64) bool {
 // needSetForkZero reports whether the chain should use the legacy all-fork-zero
 // test defaults. An explicit [fork.system] section is always honored, including
 // for local development chains.
+//
+// Upgrade note: existing local configs that only list part of [fork.system]
+// now enter the complete fork check and fail at startup until all registered
+// forks (including the three Quantum keys and [fork.sub.pq]) are present.
+// With DisableForkCheck=true the check is skipped, but forks missing from the
+// explicit section keep their registered test-net heights instead of all zero.
 func (c *Chain33Config) needSetForkZero() bool {
 	if c.isLocal() {
 		return c.mcfg == nil || c.mcfg.Fork == nil || c.mcfg.Fork.System == nil

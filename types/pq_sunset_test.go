@@ -68,6 +68,13 @@ func TestQuantumSunsetRejectsLegacySignature(t *testing.T) {
 	require.ErrorIs(t, relabelled.Check(cfg, 10, 0, 0), ErrQuantumSunset)
 }
 
+func TestTransactionCheckAllowsNilConfig(t *testing.T) {
+	tx := &Transaction{Execer: []byte("coins")}
+	require.NotPanics(t, func() {
+		require.NoError(t, tx.Check(nil, 0, 0, 0))
+	})
+}
+
 func TestQuantumV1ActivatesPQDrivers(t *testing.T) {
 	raw := ReadFile("testdata/chain33.toml")
 	raw = strings.Replace(raw, "ForkQuantumV1=-1", "ForkQuantumV1=7", 1)
@@ -99,6 +106,8 @@ func TestQuantumV1PreservesEarlierStageAEnableHeight(t *testing.T) {
 	require.Equal(t, int64(0), cfg.mcfg.Crypto.EnableHeight[pqCryptoDriverName],
 		"a historical PQ block before ForkQuantumV1 must still find the driver enabled")
 	require.Equal(t, int64(0), cfg.mcfg.Address.EnableHeight[pqAddressDriverName])
+	require.Equal(t, int64(100000), cfg.GetDappFork("pq", "Enable"),
+		"the pq executor must not activate before ForkQuantumV1 via the earlier stage-A driver switch")
 }
 
 func TestQuantumV1UsesEarlierForkHeightOrActivatesDisabledDrivers(t *testing.T) {
@@ -202,4 +211,23 @@ func TestLocalConfigHonorsExplicitQuantumFork(t *testing.T) {
 	require.Equal(t, int64(10), cfg.GetModuleConfig().Address.EnableHeight[pqAddressDriverName])
 	require.Equal(t, int64(10), cfg.GetDappFork("pq", "Enable"))
 	require.NoError(t, cfg.CheckPQConfig())
+}
+
+func TestLocalPartialForkSectionRequiresCompleteForkList(t *testing.T) {
+	// An explicit [fork.system] on a local chain now goes through the full fork
+	// check instead of the legacy all-zero shortcut. A partial pre-upgrade local
+	// config must list the three Quantum keys and [fork.sub.pq] or fail at startup.
+	raw := GetDefaultCfgstring() + "\n[fork.system]\nForkChainParamV1=0\n"
+	require.Panics(t, func() { NewChain33Config(raw) })
+}
+
+func TestLocalPartialForkSectionWithDisabledCheckKeepsRegisteredDefaults(t *testing.T) {
+	// With DisableForkCheck=true the missing-registration panic is skipped, but
+	// unlisted forks keep their registered test-net heights instead of all-zero.
+	raw := strings.Replace(GetDefaultCfgstring(), "Title=\"local\"",
+		"Title=\"local\"\nDisableForkCheck=true", 1)
+	raw += "\n[fork.system]\nForkQuantumV1=10\n"
+	cfg := NewChain33Config(raw)
+	require.Equal(t, int64(10), cfg.GetFork(ForkQuantumV1))
+	require.Equal(t, int64(110000), cfg.GetFork("ForkChainParamV1"))
 }

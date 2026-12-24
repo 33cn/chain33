@@ -5,11 +5,13 @@
 package executor
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/33cn/chain33/client"
 	"github.com/33cn/chain33/common/address"
 	"github.com/33cn/chain33/common/crypto"
+	dbm "github.com/33cn/chain33/common/db"
 	"github.com/33cn/chain33/queue"
 	"github.com/33cn/chain33/system/crypto/leansphincs"
 	drivers "github.com/33cn/chain33/system/dapp"
@@ -352,4 +354,63 @@ func TestEnrollmentKeyNormalizesEthAddressCase(t *testing.T) {
 	require.NotEqual(t, lower, checksummed)
 	require.Equal(t, pqty.EnrollmentKey(lower), pqty.EnrollmentKey(checksummed),
 		"the same eth address must address the same enrollment record")
+}
+
+type failingGetKV struct {
+	dbm.KV
+	key string
+	err error
+}
+
+func (db failingGetKV) Get(key []byte) ([]byte, error) {
+	if string(key) == db.key {
+		return nil, db.err
+	}
+	return db.KV.Get(key)
+}
+
+func TestPQEnrollFailsClosedOnDBError(t *testing.T) {
+	c, cfg := newPQTestEnv(t)
+	oldAddr, oldPriv := newLegacyTestKey(t)
+	pqPriv := newPQTestKey(t, 110)
+	key := pqty.EnrollmentKey(oldAddr)
+	base := c.GetStateDB()
+	dbErr := errors.New("state db unavailable")
+	c.SetStateDB(failingGetKV{KV: base, key: string(key), err: dbErr})
+
+	_, err := execAction(t, c, cfg,
+		enrollAction(pqPriv.PubKey().Bytes(), pqty.AlgoLeanSPHINCS, 1),
+		func(tx *types.Transaction) { signLegacyAction(t, tx, oldPriv) })
+	require.ErrorIs(t, err, dbErr)
+	require.NotErrorIs(t, err, pqty.ErrAlreadyEnrolled)
+	value, err := base.Get(key)
+	require.ErrorIs(t, err, types.ErrNotFound)
+	require.Empty(t, value)
+}
+
+func TestPQLoadEnrollmentFailsClosedOnDBError(t *testing.T) {
+	c, cfg := newPQTestEnv(t)
+	oldAddr, oldPriv := newLegacyTestKey(t)
+	pqPriv := newPQTestKey(t, 111)
+	newPQPriv := newPQTestKey(t, 120)
+	enroll := enrollAction(pqPriv.PubKey().Bytes(), pqty.AlgoLeanSPHINCS, 1)
+	_, err := execAction(t, c, cfg, enroll,
+		func(tx *types.Transaction) { signLegacyAction(t, tx, oldPriv) })
+	require.NoError(t, err)
+
+	base := c.GetStateDB()
+	key := pqty.EnrollmentKey(oldAddr)
+	dbErr := errors.New("state db unavailable")
+	c.SetStateDB(failingGetKV{KV: base, key: string(key), err: dbErr})
+
+	_, err = execAction(t, c, cfg,
+		rotateAction(oldAddr, pqPriv.PubKey().Bytes(), newPQPriv.PubKey().Bytes(), pqty.AlgoLeanSPHINCS, 2),
+		func(tx *types.Transaction) { signPQAction(t, tx, pqPriv) })
+	require.ErrorIs(t, err, dbErr)
+	require.NotErrorIs(t, err, pqty.ErrEnrollmentNotFound)
+
+	_, err = execAction(t, c, cfg, migrateAction(oldAddr, oldAddr, 1, 2),
+		func(tx *types.Transaction) { signPQAction(t, tx, pqPriv) })
+	require.ErrorIs(t, err, dbErr)
+	require.NotErrorIs(t, err, pqty.ErrEnrollmentNotFound)
 }
