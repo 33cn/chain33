@@ -8,6 +8,8 @@ import (
 	"encoding/binary"
 	"fmt"
 
+	"github.com/33cn/chain33/common/address"
+	"github.com/33cn/chain33/common/crypto"
 	"github.com/33cn/chain33/common/crypto/sha3"
 )
 
@@ -25,6 +27,7 @@ const (
 	// the chain configuration can validate the pair without importing system drivers.
 	pqCryptoDriverName  = "leansphincs"
 	pqAddressDriverName = "pq"
+	pqExecName          = "pq"
 
 	// pqTxDomain is the CIP-002 transaction domain separation tag.
 	pqTxDomain = "C33-PQ-TX-v1"
@@ -57,13 +60,110 @@ func PQTxPreimage(signID, chainID int32, unsignedTx []byte) []byte {
 	return out
 }
 
-// CheckPQConfig returns an error when the leanSPHINCS crypto driver and the pq-v2
-// address driver are not enabled together at the same height. The crypto and address
-// enable heights are separate local settings; enabling only the signature driver
-// would let verification accept a PQ sender whose address format is still disabled.
+// applyQuantumForkActivation wires the governance ForkQuantumV1 height into the
+// crypto and address enable heights. A chain that configures the fork does not
+// have to repeat the two stage-A local switches. Only when both stage-A controls
+// were already consistently enabled at the same earlier height do we preserve
+// that height so historical PQ transactions remain verifiable on replay/resync;
+// all other configurations activate both drivers at the fork height. When
+// [crypto] enableTypes was left empty (meaning every default-enabled driver),
+// the list is materialised with all currently registered drivers except "none"
+// plus the default-disabled leanSPHINCS driver. The pq executor itself is
+// always activated at ForkQuantumV1, never at the earlier driver-only height.
+func (c *Chain33Config) applyQuantumForkActivation() {
+	if c == nil || c.mcfg == nil || c.forks == nil {
+		return
+	}
+	v1 := c.GetFork(ForkQuantumV1)
+	if v1 == MaxHeight {
+		c.forks.SetDappFork(pqExecName, "Enable", MaxHeight)
+		return
+	}
+	if c.mcfg.Crypto == nil {
+		c.mcfg.Crypto = &crypto.Config{}
+	}
+	cryptoWasEnabled := false
+	for _, name := range c.mcfg.Crypto.EnableTypes {
+		if name == pqCryptoDriverName {
+			cryptoWasEnabled = true
+			break
+		}
+	}
+	cryptoStageHeight := int64(-1)
+	if cryptoWasEnabled {
+		existing, ok := c.mcfg.Crypto.EnableHeight[pqCryptoDriverName]
+		if !ok {
+			// crypto.Init defaults an explicitly listed driver to height 0.
+			existing = 0
+		}
+		if existing >= 0 {
+			cryptoStageHeight = existing
+		}
+	}
+	addressStageHeight := int64(-1)
+	if c.mcfg.Address != nil {
+		if existing, ok := c.mcfg.Address.EnableHeight[pqAddressDriverName]; ok {
+			addressStageHeight = existing
+		}
+	}
+	activationHeight := v1
+	if cryptoStageHeight >= 0 && cryptoStageHeight == addressStageHeight && cryptoStageHeight < v1 {
+		activationHeight = cryptoStageHeight
+	}
+	if len(c.mcfg.Crypto.EnableTypes) == 0 {
+		names, _ := crypto.GetCryptoList()
+		enable := make([]string, 0, len(names)+1)
+		hasLean := false
+		for _, name := range names {
+			if name == "none" {
+				continue
+			}
+			if name == pqCryptoDriverName {
+				hasLean = true
+			}
+			enable = append(enable, name)
+		}
+		if !hasLean {
+			enable = append(enable, pqCryptoDriverName)
+		}
+		c.mcfg.Crypto.EnableTypes = enable
+	} else {
+		hasLean := false
+		for _, name := range c.mcfg.Crypto.EnableTypes {
+			if name == pqCryptoDriverName {
+				hasLean = true
+				break
+			}
+		}
+		if !hasLean {
+			c.mcfg.Crypto.EnableTypes = append(c.mcfg.Crypto.EnableTypes, pqCryptoDriverName)
+		}
+	}
+	if c.mcfg.Crypto.EnableHeight == nil {
+		c.mcfg.Crypto.EnableHeight = make(map[string]int64)
+	}
+	c.mcfg.Crypto.EnableHeight[pqCryptoDriverName] = activationHeight
+	if c.mcfg.Address == nil {
+		c.mcfg.Address = &address.Config{}
+	}
+	if c.mcfg.Address.EnableHeight == nil {
+		c.mcfg.Address.EnableHeight = make(map[string]int64)
+	}
+	c.mcfg.Address.EnableHeight[pqAddressDriverName] = activationHeight
+	c.forks.SetDappFork(pqExecName, "Enable", v1)
+}
+
+// CheckPQConfig validates the Quantum fork height ordering and returns an error
+// when the leanSPHINCS crypto driver and the pq-v2 address driver are not enabled
+// together at the same height. The crypto and address enable heights are separate
+// local settings; enabling only the signature driver would let verification accept
+// a PQ sender whose address format is still disabled.
 func (c *Chain33Config) CheckPQConfig() error {
 	if c == nil || c.mcfg == nil {
 		return nil
+	}
+	if err := c.checkQuantumForkConfig(); err != nil {
+		return err
 	}
 	cryptoEnabled := false
 	cryptoHeight := int64(0)
@@ -98,6 +198,36 @@ func (c *Chain33Config) CheckPQConfig() error {
 	case cryptoEnabled && cryptoHeight != addressHeight:
 		return fmt.Errorf("crypto driver %q is enabled at height %d, address driver %q at height %d; they must match",
 			pqCryptoDriverName, cryptoHeight, pqAddressDriverName, addressHeight)
+	}
+	return nil
+}
+
+// checkQuantumForkConfig rejects height combinations that make the new fork
+// family self-contradictory, such as a sunset without the PQ executor or an
+// enrollment window that closes before the executor exists.
+func (c *Chain33Config) checkQuantumForkConfig() error {
+	if c == nil || c.forks == nil {
+		return nil
+	}
+	v1 := c.GetFork(ForkQuantumV1)
+	enrollClose := c.GetFork(ForkQuantumEnrollClose)
+	sunset := c.GetFork(ForkQuantumSunset)
+	if v1 == MaxHeight {
+		if enrollClose != MaxHeight || sunset != MaxHeight {
+			return fmt.Errorf("ForkQuantumEnrollClose and ForkQuantumSunset require ForkQuantumV1 to be enabled")
+		}
+		return nil
+	}
+	if sunset != MaxHeight && sunset <= v1 {
+		return fmt.Errorf("ForkQuantumSunset (%d) must be greater than ForkQuantumV1 (%d)", sunset, v1)
+	}
+	if enrollClose != MaxHeight {
+		if enrollClose <= v1 {
+			return fmt.Errorf("ForkQuantumEnrollClose (%d) must be greater than ForkQuantumV1 (%d)", enrollClose, v1)
+		}
+		if sunset != MaxHeight && enrollClose > sunset {
+			return fmt.Errorf("ForkQuantumEnrollClose (%d) must not be greater than ForkQuantumSunset (%d)", enrollClose, sunset)
+		}
 	}
 	return nil
 }

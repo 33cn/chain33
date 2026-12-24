@@ -30,6 +30,13 @@ func TestAllowExecName(t *testing.T) {
 	isok := IsAllowExecName([]byte("a"), []byte("a"))
 	assert.Equal(t, isok, false)
 
+	AllowUserExec = append(AllowUserExec, []byte("pq"))
+	assert.True(t, IsAllowExecName([]byte("pq"), []byte("pq")),
+		"an explicitly configured system executor may use a name shorter than 3 bytes")
+	assert.True(t, IsAllowExecName([]byte("pq"), []byte("user.p.guodun.pq")))
+	assert.False(t, IsAllowExecName([]byte("xy"), []byte("xy")),
+		"an unconfigured short name must remain rejected")
+
 	isok = IsAllowExecName([]byte("coins"), []byte("coins"))
 	assert.Equal(t, isok, true)
 

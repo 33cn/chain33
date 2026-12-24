@@ -427,7 +427,10 @@ func checkTxBlockedAccount(version *blacklistVersion, height int64, tx *Transact
 	if realTo := tx.GetRealToAddr(); realTo != tx.GetTo() && isBlockedAccount(version, realTo) {
 		return hit("realTo", realTo)
 	}
-	return checkEVMTxBlockedTarget(version, tx, hit)
+	if err := checkEVMTxBlockedTarget(version, tx, hit); err != nil {
+		return err
+	}
+	return checkPQTxBlockedTarget(version, tx, hit)
 }
 
 // checkEVMTxBlockedTarget 解析 EVM 交易 payload 中的真实目标地址。
