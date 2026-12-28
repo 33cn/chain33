@@ -28,6 +28,19 @@ func isAllowKeyWrite(e *executor, key, realExecer []byte, tx *types.Transaction,
 	if bytes.Equal(keyExecer, exec) {
 		return true
 	}
+	// CIP-002: a pq Migrate may move the chain's native coin out of an enrolled old
+	// address. The pq executor validates the enrollment, current PQ key, nonce and
+	// destination; allow only writes to the configured coin exec's account keys.
+	// This covers the default coins executor and custom coinExec chains (e.g.
+	// coinsx) whose own IsFriend does not know about the pq executor.
+	if cfg.IsFork(e.height, types.ForkQuantumV1) &&
+		bytes.Equal([]byte(cfg.ExecName("pq")), tx.Execer) &&
+		types.ExtractCryptoID(tx.GetSignature().GetTy()) == types.PQCryptoID &&
+		tx.ActionName() == "migrate" &&
+		bytes.Equal(keyExecer, []byte(cfg.GetCoinExec())) &&
+		bytes.HasPrefix(key, []byte("mavl-"+cfg.GetCoinExec()+"-")) {
+		return true
+	}
 	// 历史原因做只针对对bityuan的fork特殊化处理一下
 	// manage 的key 是 config
 	// token 的部分key 是 mavl-create-token-

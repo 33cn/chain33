@@ -580,6 +580,14 @@ func (tx *Transaction) check(cfg *Chain33Config, height, minfee, maxFee, blockTi
 	if err := tx.CheckEthSignEnvelopeAtBlockTime(cfg, height, blockTime); err != nil {
 		return err
 	}
+	// CIP-002 P1: the pq executor is only loaded from ForkQuantumV1. Before that,
+	// a tx to the short "pq" exec name would fall back to the none driver and be
+	// accepted as a successful no-op (fee charged, nothing executed). Reject it
+	// explicitly instead. The name check covers para-prefixed pq execers too.
+	if cfg != nil && !cfg.IsFork(height, ForkQuantumV1) &&
+		bytes.Equal(GetRealExecName(tx.Execer), []byte(pqExecName)) {
+		return ErrActionNotSupport
+	}
 	// CIP-002 P3: from ForkQuantumSunset transactions may only be signed by a
 	// crypto driver that declares itself quantum-safe. Consensus plugins that sign
 	// transactions with their own keys must migrate before this height
