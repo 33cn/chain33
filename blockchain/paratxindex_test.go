@@ -728,6 +728,12 @@ func TestParaTxIndexDigestTamper(t *testing.T) {
 		{"builder fields changed", func(index *types.HeightParaIndex) {
 			index.BuilderVersion++
 		}},
+		{"builder fingerprint changed", func(index *types.HeightParaIndex) {
+			index.BuilderFingerprint = []byte("tampered fingerprint")
+		}},
+		{"hash changed", func(index *types.HeightParaIndex) {
+			index.Hash = []byte("tampered block hash")
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db := newParaTxIndexTestDB(t)
@@ -760,6 +766,42 @@ func TestParaTxIndexDigestTamper(t *testing.T) {
 				Height: paraTxIndexTestHeight, Title: paraTxIndexTestTitle,
 			})
 			require.ErrorIs(t, err, types.ErrNotFound)
+		})
+	}
+}
+
+// TestParaTxIndexDigestCoversAllFields 摘要必须覆盖digest以外的全部字段
+func TestParaTxIndexDigestCoversAllFields(t *testing.T) {
+	base := &types.HeightParaIndex{
+		Height:             paraTxIndexTestHeight,
+		Title:              paraTxIndexTestTitle,
+		Hash:               []byte("block-hash"),
+		BaseHashCount:      2,
+		Items:              []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 10000, Tx: []byte("tx")}},
+		BuilderVersion:     1,
+		BuilderFingerprint: []byte("fingerprint"),
+	}
+	base.Digest = types.CalcParaTxIndexDigest(base)
+	require.True(t, types.VerifyParaTxIndexDigest(base))
+
+	for _, tc := range []struct {
+		name   string
+		tamper func(index *types.HeightParaIndex)
+	}{
+		{"height", func(index *types.HeightParaIndex) { index.Height++ }},
+		{"title", func(index *types.HeightParaIndex) { index.Title = paraTxIndexTestTitle2 }},
+		{"hash", func(index *types.HeightParaIndex) { index.Hash = []byte("other-hash") }},
+		{"base hash count", func(index *types.HeightParaIndex) { index.BaseHashCount++ }},
+		{"items", func(index *types.HeightParaIndex) { index.Items[0].BaseIndex++ }},
+		{"builder version", func(index *types.HeightParaIndex) { index.BuilderVersion++ }},
+		{"builder fingerprint", func(index *types.HeightParaIndex) { index.BuilderFingerprint = []byte("other") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tampered := proto.Clone(base).(*types.HeightParaIndex)
+			tc.tamper(tampered)
+			// 任一字段变化都必须改变摘要, 否则原digest在字段被篡改后仍能通过校验
+			require.NotEqual(t, base.Digest, types.CalcParaTxIndexDigest(tampered))
+			require.False(t, types.VerifyParaTxIndexDigest(tampered))
 		})
 	}
 }

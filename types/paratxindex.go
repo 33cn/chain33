@@ -70,6 +70,8 @@ func BuildParaTxIndex(cfg *Chain33Config, detail *BlockDetail) ([]*HeightParaInd
 // CalcParaTxIndexDigest computes the integrity digest of the index content.
 // The digest covers every field of the index except Digest itself, encoded
 // deterministically with types.Encode, and hashed with sha256.
+// The algorithm and the covered field set form a persisted contract: changing
+// either invalidates already stored index rows.
 // The input is not modified; a nil index yields nil.
 func CalcParaTxIndexDigest(index *HeightParaIndex) []byte {
 	if index == nil {
