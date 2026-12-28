@@ -13,6 +13,7 @@ import (
 
 	dbm "github.com/33cn/chain33/common/db"
 	"github.com/33cn/chain33/types"
+	"github.com/golang/protobuf/proto"
 	"github.com/stretchr/testify/require"
 )
 
@@ -50,6 +51,14 @@ func stubParaTxIndexBuilder(cfg *types.Chain33Config, detail *types.BlockDetail)
 			{BaseIndex: 2, Ty: 10000, Tx: []byte("asset tx")},
 		},
 	}}, nil
+}
+
+// setParaTxIndexDigests 给手工构造的索引补齐digest, 模拟保存时chain33写入的摘要
+func setParaTxIndexDigests(indexes ...*types.HeightParaIndex) []*types.HeightParaIndex {
+	for _, index := range indexes {
+		index.Digest = types.CalcParaTxIndexDigest(index)
+	}
+	return indexes
 }
 
 // TestParaTxIndexWithoutBuilder 未注册builder时不能产生任何索引数据
@@ -350,12 +359,12 @@ func TestParaTxIndexGetValidatesHashAndRequest(t *testing.T) {
 	chain.blockStore = blockStore
 
 	storedHash := []byte("stored-block-hash")
-	kvs, err := saveParaTxIndexTable(blockStore.db, []*types.HeightParaIndex{{
+	kvs, err := saveParaTxIndexTable(blockStore.db, setParaTxIndexDigests(&types.HeightParaIndex{
 		Height: paraTxIndexTestHeight,
 		Title:  paraTxIndexTestTitle,
 		Hash:   storedHash,
 		Items:  []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 0}},
-	}})
+	}))
 	require.NoError(t, err)
 	require.NotEmpty(t, kvs)
 	for _, kv := range kvs {
@@ -449,12 +458,12 @@ func TestParaTxIndexGetCorruptedRowReturnsNotFound(t *testing.T) {
 	blockStore := NewBlockStore(chain, newParaTxIndexTestDB(t), chain.client)
 	chain.blockStore = blockStore
 
-	kvs, err := saveParaTxIndexTable(blockStore.db, []*types.HeightParaIndex{{
+	kvs, err := saveParaTxIndexTable(blockStore.db, setParaTxIndexDigests(&types.HeightParaIndex{
 		Height: paraTxIndexTestHeight,
 		Title:  paraTxIndexTestTitle,
 		Hash:   []byte("stored-block-hash"),
 		Items:  []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 0}},
-	}})
+	}))
 	require.NoError(t, err)
 	for _, kv := range kvs {
 		require.NoError(t, blockStore.db.Set(kv.GetKey(), kv.GetValue()))
@@ -602,12 +611,12 @@ func TestParaTxIndexReindexDelRemovesIndex(t *testing.T) {
 	require.Equal(t, int64(1), seq)
 	require.NoError(t, batch.Write())
 
-	kvs, err := saveParaTxIndexTable(blockStore.db, []*types.HeightParaIndex{
-		{Height: height - 1, Title: paraTxIndexTestTitle, Hash: []byte("h-1"), Items: []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 0}}},
-		{Height: height, Title: paraTxIndexTestTitle, Hash: []byte("h0a"), Items: []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 0}}},
-		{Height: height, Title: paraTxIndexTestTitle2, Hash: []byte("h0b"), Items: []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 0}}},
-		{Height: height + 1, Title: paraTxIndexTestTitle, Hash: []byte("h+1"), Items: []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 0}}},
-	})
+	kvs, err := saveParaTxIndexTable(blockStore.db, setParaTxIndexDigests(
+		&types.HeightParaIndex{Height: height - 1, Title: paraTxIndexTestTitle, Hash: []byte("h-1"), Items: []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 0}}},
+		&types.HeightParaIndex{Height: height, Title: paraTxIndexTestTitle, Hash: []byte("h0a"), Items: []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 0}}},
+		&types.HeightParaIndex{Height: height, Title: paraTxIndexTestTitle2, Hash: []byte("h0b"), Items: []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 0}}},
+		&types.HeightParaIndex{Height: height + 1, Title: paraTxIndexTestTitle, Hash: []byte("h+1"), Items: []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 0}}},
+	))
 	require.NoError(t, err)
 	require.NotEmpty(t, kvs)
 	for _, kv := range kvs {
@@ -627,4 +636,186 @@ func TestParaTxIndexReindexDelRemovesIndex(t *testing.T) {
 	index, err = getParaTxIndex(blockStore.db, height+1, paraTxIndexTestTitle)
 	require.NoError(t, err)
 	require.Equal(t, []byte("h+1"), index.GetHash())
+}
+
+// TestParaTxIndexDigestSavedAndVerified 保存后读出的索引带正确digest,
+// builder写入的版本/指纹被保留, 且计算digest不修改传入对象
+func TestParaTxIndexDigestSavedAndVerified(t *testing.T) {
+	regParaTxIndexBuilder(t, stubParaTxIndexBuilder)
+
+	chain := InitEnv()
+	db := newParaTxIndexTestDB(t)
+	blockStore := NewBlockStore(chain, db, chain.client)
+	chain.blockStore = blockStore
+
+	detail := &types.BlockDetail{Block: &types.Block{Height: paraTxIndexTestHeight}}
+	kvs, err := saveParaTxIndexForBlock(chain.client.GetConfig(), db, detail)
+	require.NoError(t, err)
+	for _, kv := range kvs {
+		require.NoError(t, db.Set(kv.GetKey(), kv.GetValue()))
+	}
+
+	index, err := chain.GetParaTxIndex(&types.ReqParaTxIndex{
+		Height: paraTxIndexTestHeight, Title: paraTxIndexTestTitle,
+	})
+	require.NoError(t, err)
+	require.NotEmpty(t, index.GetDigest())
+	require.True(t, types.VerifyParaTxIndexDigest(index))
+	require.Equal(t, index.GetDigest(), types.CalcParaTxIndexDigest(index))
+
+	// 计算digest不能修改传入对象
+	before := proto.Clone(index).(*types.HeightParaIndex)
+	digest := types.CalcParaTxIndexDigest(index)
+	require.Equal(t, index.GetDigest(), digest)
+	require.True(t, proto.Equal(before, index))
+}
+
+// TestParaTxIndexDigestOverridesBuilderDigest builder自带的digest必须被覆盖,
+// builderVersion/builderFingerprint原样保留
+func TestParaTxIndexDigestOverridesBuilderDigest(t *testing.T) {
+	regParaTxIndexBuilder(t, func(_ *types.Chain33Config, _ *types.BlockDetail) ([]*types.HeightParaIndex, error) {
+		return []*types.HeightParaIndex{{
+			Title:              paraTxIndexTestTitle,
+			BuilderVersion:     3,
+			BuilderFingerprint: []byte("fingerprint"),
+			Digest:             []byte("forged"),
+			Items:              []*types.ParaTxIndexItem{{BaseIndex: 0, Ty: 0}},
+		}}, nil
+	})
+
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	db := newParaTxIndexTestDB(t)
+	chain := InitEnv()
+	blockStore := NewBlockStore(chain, db, chain.client)
+	chain.blockStore = blockStore
+	detail := &types.BlockDetail{Block: &types.Block{Height: paraTxIndexTestHeight}}
+	kvs, err := saveParaTxIndexForBlock(cfg, db, detail)
+	require.NoError(t, err)
+	for _, kv := range kvs {
+		require.NoError(t, db.Set(kv.GetKey(), kv.GetValue()))
+	}
+	index, err := getParaTxIndex(db, paraTxIndexTestHeight, paraTxIndexTestTitle)
+	require.NoError(t, err)
+	require.Equal(t, uint32(3), index.GetBuilderVersion())
+	require.Equal(t, []byte("fingerprint"), index.GetBuilderFingerprint())
+	require.NotEqual(t, []byte("forged"), index.GetDigest())
+	require.True(t, types.VerifyParaTxIndexDigest(index))
+}
+
+// TestParaTxIndexDigestTamper 篡改内容或digest(篡改/删除/清空)后,
+// GetParaTxIndex必须返回ErrNotFound, 调用方据此回退到读取区块体
+func TestParaTxIndexDigestTamper(t *testing.T) {
+	regParaTxIndexBuilder(t, stubParaTxIndexBuilder)
+
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	for _, tc := range []struct {
+		name   string
+		tamper func(index *types.HeightParaIndex)
+	}{
+		{"item content", func(index *types.HeightParaIndex) {
+			index.Items[0].Ty = 10000
+			index.Items[0].Tx = []byte("tampered tx")
+		}},
+		{"digest", func(index *types.HeightParaIndex) {
+			index.Digest[0] ^= 0xff
+		}},
+		{"digest removed", func(index *types.HeightParaIndex) {
+			index.Digest = nil
+		}},
+		{"digest emptied", func(index *types.HeightParaIndex) {
+			index.Digest = []byte{}
+		}},
+		{"builder fields changed", func(index *types.HeightParaIndex) {
+			index.BuilderVersion++
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := newParaTxIndexTestDB(t)
+			chain := InitEnv()
+			blockStore := NewBlockStore(chain, db, chain.client)
+			chain.blockStore = blockStore
+			detail := &types.BlockDetail{Block: &types.Block{Height: paraTxIndexTestHeight}}
+
+			kvs, err := saveParaTxIndexForBlock(cfg, db, detail)
+			require.NoError(t, err)
+			for _, kv := range kvs {
+				require.NoError(t, db.Set(kv.GetKey(), kv.GetValue()))
+			}
+
+			// 先确认原始数据可读
+			index, err := getParaTxIndex(db, paraTxIndexTestHeight, paraTxIndexTestTitle)
+			require.NoError(t, err)
+
+			// 构造篡改后的索引并直接写回数据行(绕过保存时重新计算digest)
+			tampered := proto.Clone(index).(*types.HeightParaIndex)
+			tc.tamper(tampered)
+			// saveParaTxIndexTable 不会重算digest, 用于模拟被篡改的存储内容
+			kvs, err = saveParaTxIndexTable(db, []*types.HeightParaIndex{tampered})
+			require.NoError(t, err)
+			for _, kv := range kvs {
+				require.NoError(t, db.Set(kv.GetKey(), kv.GetValue()))
+			}
+
+			_, err = chain.GetParaTxIndex(&types.ReqParaTxIndex{
+				Height: paraTxIndexTestHeight, Title: paraTxIndexTestTitle,
+			})
+			require.ErrorIs(t, err, types.ErrNotFound)
+		})
+	}
+}
+
+// TestParaTxIndexDigestMultipleTitles builder返回多个title时, 每个title各自写入
+// 独立digest, 篡改其中一个不影响另一个
+func TestParaTxIndexDigestMultipleTitles(t *testing.T) {
+	titles := []string{paraTxIndexTestTitle, paraTxIndexTestTitle2}
+	regParaTxIndexBuilder(t, func(_ *types.Chain33Config, detail *types.BlockDetail) ([]*types.HeightParaIndex, error) {
+		indexes := make([]*types.HeightParaIndex, 0, len(titles))
+		for i, title := range titles {
+			indexes = append(indexes, &types.HeightParaIndex{
+				Height:             detail.Block.Height,
+				Title:              title,
+				Hash:               detail.Block.Hash(types.NewChain33Config(types.GetDefaultCfgstring())),
+				BuilderVersion:     uint32(i + 1),
+				BuilderFingerprint: []byte(title),
+				Items:              []*types.ParaTxIndexItem{{BaseIndex: uint32(i), Ty: 10000, Tx: []byte(title)}},
+			})
+		}
+		return indexes, nil
+	})
+
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	db := newParaTxIndexTestDB(t)
+	chain := InitEnv()
+	blockStore := NewBlockStore(chain, db, chain.client)
+	chain.blockStore = blockStore
+	detail := &types.BlockDetail{Block: &types.Block{Height: paraTxIndexTestHeight}}
+
+	kvs, err := saveParaTxIndexForBlock(cfg, db, detail)
+	require.NoError(t, err)
+	for _, kv := range kvs {
+		require.NoError(t, db.Set(kv.GetKey(), kv.GetValue()))
+	}
+
+	for i, title := range titles {
+		index, err := chain.GetParaTxIndex(&types.ReqParaTxIndex{Height: paraTxIndexTestHeight, Title: title})
+		require.NoError(t, err)
+		require.Equal(t, uint32(i+1), index.GetBuilderVersion())
+		require.Equal(t, []byte(title), index.GetBuilderFingerprint())
+		require.True(t, types.VerifyParaTxIndexDigest(index))
+	}
+
+	// 篡改第一个title的内容, 第二个title仍可读
+	first, err := getParaTxIndex(db, paraTxIndexTestHeight, titles[0])
+	require.NoError(t, err)
+	tampered := proto.Clone(first).(*types.HeightParaIndex)
+	tampered.Items[0].Tx = []byte("tampered")
+	kvs, err = saveParaTxIndexTable(db, []*types.HeightParaIndex{tampered})
+	require.NoError(t, err)
+	for _, kv := range kvs {
+		require.NoError(t, db.Set(kv.GetKey(), kv.GetValue()))
+	}
+	_, err = chain.GetParaTxIndex(&types.ReqParaTxIndex{Height: paraTxIndexTestHeight, Title: titles[0]})
+	require.ErrorIs(t, err, types.ErrNotFound)
+	_, err = chain.GetParaTxIndex(&types.ReqParaTxIndex{Height: paraTxIndexTestHeight, Title: titles[1]})
+	require.NoError(t, err)
 }

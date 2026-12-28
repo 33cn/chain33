@@ -489,6 +489,7 @@ func saveParaTxIndexForBlock(cfg *types.Chain33Config, db dbm.DB, detail *types.
 		}
 		index.Height = detail.Block.Height
 		index.Hash = hash
+		index.Digest = types.CalcParaTxIndexDigest(index)
 		valid = append(valid, index)
 	}
 	return saveParaTxIndexTable(db, valid)
@@ -554,6 +555,10 @@ func getParaTxIndex(db dbm.DB, height int64, title string) (*types.HeightParaInd
 	}
 	index, ok := row.Data.(*types.HeightParaIndex)
 	if !ok {
+		return nil, types.ErrDecode
+	}
+	if !types.VerifyParaTxIndexDigest(index) {
+		storeLog.Error("getParaTxIndex:invalid digest", "height", height, "title", title)
 		return nil, types.ErrDecode
 	}
 	return index, nil

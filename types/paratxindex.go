@@ -4,7 +4,13 @@
 
 package types
 
-import "sync"
+import (
+	"bytes"
+	"crypto/sha256"
+	"sync"
+
+	"github.com/golang/protobuf/proto"
+)
 
 // ParaTxIndexBuilder builds the para tx index of one main chain block.
 //
@@ -59,4 +65,30 @@ func BuildParaTxIndex(cfg *Chain33Config, detail *BlockDetail) ([]*HeightParaInd
 		return nil, nil
 	}
 	return builder(cfg, detail)
+}
+
+// CalcParaTxIndexDigest computes the integrity digest of the index content.
+// The digest covers every field of the index except Digest itself, encoded
+// deterministically with types.Encode, and hashed with sha256.
+// The input is not modified; a nil index yields nil.
+func CalcParaTxIndexDigest(index *HeightParaIndex) []byte {
+	if index == nil {
+		return nil
+	}
+	clone, ok := proto.Clone(index).(*HeightParaIndex)
+	if !ok {
+		return nil
+	}
+	clone.Digest = nil
+	sum := sha256.Sum256(Encode(clone))
+	return sum[:]
+}
+
+// VerifyParaTxIndexDigest reports whether the digest stored in the index
+// matches its content. An index without a digest is invalid.
+func VerifyParaTxIndexDigest(index *HeightParaIndex) bool {
+	if index == nil || len(index.Digest) == 0 {
+		return false
+	}
+	return bytes.Equal(index.Digest, CalcParaTxIndexDigest(index))
 }
