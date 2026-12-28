@@ -205,7 +205,7 @@ leanSPHINCS 本身不是 NIST 标准；它是以太坊在 Keccak-256 上实现�
 | 数学基础 | 格（Module-LWE/SIS） | 哈希（FORS + hypertree） | **哈希（WOTS+C / FORS + 分层 hypertree）** |
 | 哈希函数 | — | SHA2 / SHAKE | **Keccak-256** |
 | 标准 | circl 实现是 NIST **round-3** Dilithium，非 FIPS 204 ML-DSA | **FIPS 205 正式标准** | **EIP-8141 Draft + EthLib 规范；非 NIST** |
-| 公钥 | 1,312 B | 32 B | **32 B（`PK.seed(16) ‖ PK.root(16)`）** |
+| 公钥 | 1,312 B | 32 B | **32 B（`PK.root(16) ‖ P(16)`，P 即 PK.seed；实现与 EthLib KAT 一致）** |
 | 私钥 | 2,528 B（钱包存储/备份/二维码都要重做） | 64 B | **32 B 种子 `S_0`** |
 | 签名 | 2,420 B | 7,856 B | **7,740 B** |
 | 消息 | 任意 | 任意长度 + context | **固定 32 B** |
@@ -273,14 +273,14 @@ leanSPHINCS 本身不是 NIST 标准；它是以太坊在 Keccak-256 上实现�
 
 ```
 Ty        = EncodeSignID(262, 5)        // leanSPHINCS-layered + pq-v2 地址
-Pubkey    = 32 B                         // PK.seed(16) ‖ PK.root(16)
+Pubkey    = 32 B                         // PK.root(16) ‖ P(16)（P 即 PK.seed，见 4.3.3）
 Signature = 7,740 B                      // leanSPHINCS signature
 ```
 
 签名域（必须是 32 B，leanSPHINCS 只签 32 B 消息）：
 
 ```
-msg = keccak256("C33-PQ-TX-v1" ‖ uint32(Ty) ‖ uint32(tx.ChainID) ‖ unsignedTxBytes)
+msg = keccak256("C33-PQ-TX-v1" ‖ uint32_le(Ty) ‖ uint32_le(tx.ChainID) ‖ unsignedTxBytes)
 ```
 
 - 验证器输入为 `Pubkey ‖ msg ‖ Signature`，共 **7,804 B**，与 EIP-8141 `LEANSPHINCS_VERIFIER` 的 `key‖msg‖sig` 布局一致；
@@ -325,9 +325,9 @@ checksum(4)= keccak256(keccak256(version ‖ algoID ‖ hash))[:4]
 
 #### 4.3.3 密钥派生
 
-leanSPHINCS 的密钥材料是一个 **32 B 种子 `S_0`**；公钥 32 B = `PK.seed(16) ‖ PK.root(16)`。
+leanSPHINCS 的密钥材料是一个 **32 B 种子 `S_0`**；公钥 32 B = `PK.root(16) ‖ P(16)`（`P` 即 `PK.seed`）。
 
-> 字节序注意：EIP-8141/EIP-8288 最新文本是 `PK.seed ‖ PK.root`；SPHINCS-/safu 的 Solidity 接口目前按 `root ‖ P` 接收。Chain33 以 EIP-8141 为准；接 SPHINCS- verifier 时必须做字节序转换，并在 KAT 中固定。
+> 字节序注意：SPHINCS- 的 Solidity 接口与 Chain33 的参考实现（以及 EthLib KAT）按 `root ‖ P` 接收/输出（见 `system/crypto/leansphincs/leansphincs/sign.go` 的 `PublicKey`）；EIP-8141/EIP-8288 文本以 `PK.seed ‖ PK.root` 描述。Chain33 实现按 `root ‖ P` 编码；接按 EIP-8141 顺序的 verifier 时必须做字节序转换，并在 KAT 中固定。
 
 ```
 BIP39 助记词 → PBKDF2-HMAC-SHA512 → root secret
@@ -358,7 +358,7 @@ info = "C33-PQ-LEANSPHINCS" ‖ uint32_be(i)          // 账户 i > 0
 | [`types/tx.go`](../../types/tx.go) | `Sign`/`SignTx` 与交易验签统一走驱动 `TxSignMessageBuilder`，驱动 hash 后得到 32 B `msg`；`SignTx` 失败不留签名，`Sign` 失败清空签名 | 旧交易路径不变 |
 | [`types/block.go`](../../types/block.go) | `checkSign` 仅在交易上下文（`txCtx != nil`）检查地址启用高度/双向绑定和交易域；区块头只做 crypto 驱动加载、`SignTyBinder` 与 `Validate` | 区块签名域后续单独定义 |
 | [`types/pq.go`](../../types/pq.go) / [`types/config.go`](../../types/config.go) | `CheckPQConfig`：启动时要求 `leansphincs` 与 `pq` 同时启用且启用高度一致，否则配置初始化报错 | 配置防护 |
-| [`wallet/wallet_proc.go`](../../wallet/wallet_proc.go) / [`wallet/seed.go`](../../wallet/seed.go) | `-t/-p` 通过 `CryptoID()` 选择算法；HKDF 派生 32 B 种子（账户索引按 4.3.3）；`getPrivKeyByAddr` 解码地址后比较（兼容 EIP-55）；备份带格式版本头 `C33-WALLET-BACKUP-V2` 写入地址 ID（旧两字段备份按 0 兼容；旧钱包遇到新格式解密失败，不再静默跳过；未知更高版本导入返回明确错误）；dump 失败不落盘；拒绝把地址绑定式驱动设为 `wallet.signType` | 兼容现有 CLI |
+| [`wallet/wallet_proc.go`](../../wallet/wallet_proc.go) / [`wallet/seed.go`](../../wallet/seed.go) | `-t/-p` 通过 `CryptoID()` 选择算法；HKDF 派生 32 B 种子（账户索引按 4.3.3）；`getPrivKeyByAddr` 解码地址后比较（兼容 EIP-55）；备份带格式版本头 `C33-WALLET-BACKUP-V3`，每条记录写入地址 ID 与 PQ 签名计数（`unknown` 表示历史计数不可信；旧两字段/三字段备份按 AddressID=0、无计数兼容；旧钱包遇到新格式解密失败，不再静默跳过；未知更高版本导入返回明确错误）；dump 失败不落盘；拒绝把地址绑定式驱动设为 `wallet.signType` | 兼容现有 CLI |
 | `system/crypto/init` + 构建脚本 | 把新插件编进节点/钱包 | 主网节点必须带该插件 |
 | 新 `pq` 系统执行器 | `Enroll` / `Migrate` / `Rotate` | 需要状态存储与权限设计 |
 | [`system/mempool`](../../system/mempool) + `types/tx.go` | PQ 交易费率、单账户上限、大交易准入 | 约 8 KB 交易计 9 段费；钱包 `GetRealFee` 需按签名类型预估长度（4.11.5） |
@@ -436,7 +436,7 @@ func (tx *Transaction) From() string {
 | **P0 准备** | 现在 – H0 | 测试网实现 leanSPHINCS 插件 + v2 地址 + `Ty` 绑定；审计；钱包/交易所联调；公开演练 | 生成 PQ 地址、小额试转、备份 | 不上主网；测试网可重置 |
 | **P1 双栈** | H0 起 | 激活 leanSPHINCS-layered、pq-v2 地址、`pq` 系统执行器；旧 ECDSA 仍可用；**账户型验证人可开始迁移出块账户** | 迁移资产；可做**预登记**；交易所支持 PQ 提币 | 双栈共存；限额/监控；保留回滚 |
 | **P2 迁移激励** | H0 + 12 个月 | PQ 交易费率优惠；新转入旧地址给出强提醒/限制（可选）；交易所截止日公告 | 完成迁移或预登记 | 预登记仍开放（直到 Q-day 前关闭）；不立即冻结 |
-| **P3 旧签名日落** | H0 + 24–36 个月 | `ForkQuantumSunset`：拒绝旧椭圆曲线签名的新交易（按治理清单，含 secp256k1/ed25519/sm2）；预登记已在预期 Q-day 前关闭，最晚不晚于 P3；已登记地址可用 PQ 救援；**账户型验证人完成出块账户迁移；ticket/BLS 等硬编码链路按 4.11 完成改造** | 迁移/救援；未登记地址进入治理救援流程 | 救援窗口、治理多签、法律评估 |
+| **P3 旧签名日落** | H0 + 24–36 个月 | `ForkQuantumSunset`：拒绝旧椭圆曲线签名的新交易（按驱动能力：只接受实现 `crypto.QuantumSafeSigner` 的驱动，当前仅 leanSPHINCS；secp256k1/ed25519/sm2 及无签名交易均被拒）；预登记由 `ForkQuantumEnrollClose` 在预期 Q-day 前关闭（未配置该项时最晚在 P3 关闭）；已登记地址可用 PQ 救援；**账户型验证人完成出块账户迁移；ticket/BLS 等硬编码链路按 4.11 完成改造** | 迁移/救援；未登记地址进入治理救援流程 | 救援窗口、治理多签、法律评估 |
 | **兜底** | 任意 | 若 CRQC 提前或共识无法达成：按快照启动 PQ 新链/兑付 | 按公告领取 | 只作为最后手段；合约状态难迁移 |
 
 > 时间是相对值，具体高度由治理提案确定。**不要在没有测试网演练和交易所确认的情况下定死主网高度。** 预登记窗口必须在**预期 Q-day 之前硬关闭**，不是等到 P3：Q-day 之后旧密钥已被攻破，晚关只会让攻击者有机会抢先登记或轮换（4.5.2）。关闭时间由治理按威胁情报决定，关闭后只保留已登记地址的迁移通道。
@@ -449,8 +449,9 @@ func (tx *Transaction) From() string {
 
 ```
 Enroll 交易（由旧 ECDSA 地址签名）:
-  oldAddr, pqPubKey(32B), pqAlgoID, nonce
-  → 状态: enrollment[oldAddr] = {pqPubKey, algoID, height, status}
+  负载: pqPubKey(32B), pqAlgoID, nonce（首次必须 > 0）
+  oldAddr = tx.From()（不放进负载）
+  → 状态: enrollment[oldAddr] = {pqPubKey, algoID, nonce, enrollHeight, status}
 ```
 
 **验证与写入（实现必须满足）**：
@@ -460,11 +461,11 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 
 规则：
 
-1. **只能由旧地址签名发起**，且必须在**预期 Q-day 之前**完成；窗口在 Q-day 前硬关闭，之后不再接受新的首次登记。
+1. **只能由旧地址签名发起**，且必须在**预期 Q-day 之前**完成；窗口在 Q-day 前硬关闭，之后不再接受新的首次登记。阶段 B 用独立分叉 `ForkQuantumEnrollClose` 实现窗口关闭（须满足 `V1 < EnrollClose <= Sunset`）；若治理未配置该项（默认 `MaxHeight`/关闭），`Enroll` 会一直开放到 `ForkQuantumSunset`。
 2. 首次写入 **first-wins，不可覆盖**；已登记项只能由**当前登记的 PQ 密钥**发起 `Rotate`：签名消息至少覆盖 `domain ‖ oldAddr ‖ 当前 pqPubKey ‖ 新 pqPubKey ‖ algoID ‖ nonce`，必须匹配 `enrollment[oldAddr]` 里当前生效的 PQ 公钥，`nonce` 单调递增，重复或回退的 nonce 一律拒绝。旧 ECDSA 密钥只参与首次登记。窗口关闭前，攻击者即使拿到旧私钥，也只能抢先登记尚未登记的地址（残余风险见下），不能替换已登记项。
 3. 旧地址被量子攻破后，攻击者不能用旧密钥覆盖或轮换已登记项（覆盖/轮换都需要已登记 PQ 私钥）。
 4. **预登记不是花费锁**：P3 之前旧密钥仍然能花掉余额，攻击者拿到旧私钥也能盗取；预登记保住的是日落后的迁移/救援权，不阻止盗取。
-5. 日落后，已登记地址可由 PQ 密钥发起 `Migrate`，把原生币/已知 Token 转到 PQ 地址（Token 需要 Token 执行器配合，不能只靠一个通用执行器）；
+5. 日落后，已登记地址可由 PQ 密钥发起 `Migrate`，把原生币转到 PQ 地址；阶段 B（#1442）的 `Migrate` 只实现原生币（`coins`），Token 迁移需要 Token 执行器配合、尚未实现；
 6. 未登记地址在日落后冻结，进入治理救援（多签 + 时间锁 + 公开清单），不承诺一定救回；被抢登的已登记项也走同一套治理救援（见残余风险）。窗口关闭后才出现的救援请求无法与攻击者区分。
 
 这相当于给每个地址发一张“量子保险单”：**登记不需要马上搬币，但必须在 Q-day 前登记——而且它只保日落后的迁移权，不保 Q-day 到日落这段窗口。** 32 B 的 leanSPHINCS 公钥让预登记交易本身只有几十字节，不构成链上负担。
@@ -473,7 +474,7 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 
 #### 4.5.3 日落与救援
 
-- **P3 不是“一键没收”**：先禁用旧椭圆曲线签名（secp256k1/ed25519/sm2 等，按治理清单）的新交易，保留已登记地址的 PQ 救援通道；
+- **P3 不是“一键没收”**：先禁用旧椭圆曲线签名（secp256k1/ed25519/sm2 等）的新交易——代码按驱动能力 `crypto.QuantumSafeSigner` 判定（当前仅 leanSPHINCS），没有单独的治理名单；保留已登记地址的 PQ 救援通道；
 - **救援窗口**：建议至少 6–12 个月，期间 PQ 密钥可迁移；窗口结束后未登记余额进入“冻结/治理”状态；
 - **治理救援**：多签 + 时间锁 + 公开地址清单 + 法律意见；只对能提供历史控制证明（如早期签名消息、交易所 KYC、继承文件）的案例开放；
 - **合约资产**：通用救援不适用于合约内部状态；dApp 必须自行迁移/兑付，用户应提前撤出流动性；
@@ -492,14 +493,14 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 
 ### 4.6 激活与治理
 
-- **高度激活**：`ForkQuantumV1`（P1）、`ForkQuantumSunset`（P3）用链上高度门控，不用时间戳，避免出块波动；
+- **高度激活**：`ForkQuantumV1`（P1）、`ForkQuantumEnrollClose`（预登记窗口关闭，须 `V1 < EnrollClose <= Sunset`）、`ForkQuantumSunset`（P3）用链上高度门控，不用时间戳，避免出块波动；三个分叉默认都关闭（`MaxHeight`），治理必须显式配置。若未配置 `ForkQuantumEnrollClose`，`Enroll` 只会在 `ForkQuantumSunset` 被拒（与“Q-day 前硬关闭”的要求不符，部署时必须单独配置）；
 - **节点升级**：主网激活前至少留 3 个月窗口；所有验证人/交易所/托管方必须升级；旧节点在 P3 后会与主网分叉；
 - **测试网先行**：完整演练“激活 → 迁移 → 预登记 → 日落 → 救援”，至少两轮，包含交易所模拟；
 - **回滚**：P1/P2 保留回滚预案；P3 之后不承诺回滚（否则日落无意义）；
 - **治理**：CIP 公开评论 → 社区投票/验证人信号 → 基金会发布签名公告 → 激活；
 - **紧急条款**：若出现可信 CRQC 证据或链上异常，按预授权流程提前激活 P3；紧急动作需多签 + 公开说明，不能暗箱冻结。
 
-**阶段 A 参考实现的本地激活开关（2026-12）**：`leansphincs`（crypto）与 `pq`（address）驱动默认禁用；启用需在配置中显式设置 `[crypto] enableTypes=["leansphincs"]`（可用 `[crypto.enableHeight] leansphincs=H`，默认 0）以及 `[address.enableHeight] pq=H`，二者必须同时启用且启用高度一致，否则节点配置初始化报错（`CheckPQConfig`）。交易验签按区块高度加载地址驱动，未到启用高度前不接受该地址格式；链上 `ForkQuantumV1` 强制激活仍属后续治理/阶段 B。
+**阶段 A 本地开关与阶段 B 治理激活（2026-12）**：`leansphincs`（crypto）与 `pq`（address）驱动默认禁用；未配置 `ForkQuantumV1` 时，启用需显式设置 `[crypto] enableTypes=["leansphincs"]`（可用 `[crypto.enableHeight] leansphincs=H`，默认 0）以及 `[address.enableHeight] pq=H`，二者必须同时启用且启用高度一致，否则节点配置初始化报错（`CheckPQConfig`）。阶段 B（#1442）实现 `ForkQuantumV1`：配置该分叉后会自动把 `leansphincs` 加入 `enableTypes`、把 crypto/address 启用高度设为 V1（仅当阶段 A 两个本地开关已一致启用在更早高度时保留该高度用于历史重放），并把 `[fork.sub.pq].Enable` 同步为 V1；三个 `ForkQuantum*` 默认均为 `MaxHeight`（关闭），显式配置 `[fork.system]` 时须完整列出并保留 `[fork.sub.pq]` 段。交易验签按区块高度加载地址驱动，未到启用高度前不接受该地址格式。
 
 ### 4.7 生态改造清单
 
@@ -527,7 +528,7 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 - 地址类型绑定：未实现 `SignTyBinder` 的旧驱动保持原有 `Ty` 行为；leanSPHINCS 只接受 canonical `EncodeSignID(262,5)`；地址驱动通过 `CryptoID()` 声明绑定，交易验签按高度确认地址启用并检查 address→crypto 反向绑定，legacy 地址驱动返回 0 不受影响；mempool 的 `CheckSignAddressAtHeight` 与共识 `CheckSign` 一致拒绝非法 `Ty`/未启用地址格式；
 - 块头边界：默认配置下旧 crypto 借用 pq 地址 ID 的块头签名仍可验签，块头不接受地址格式绑定/启用高度约束，保持未升级节点接受集合；
 - 激活与配置：`leansphincs`/`pq` 默认禁用；仅启用其中一个或启用高度不一致时启动失败；mempool 的签名、收款地址与黑名单检查统一使用下一块高度；
-- 钱包：PQ/ETH dump/import 往返保留地址类型（旧两字段备份按 AddressID=0 兼容）；带版本头的新备份被旧钱包拒绝而不是静默跳过；导入未知更高格式版本返回明确错误；dump 错误不落盘；`getPrivKeyByAddr` 接受 EIP-55 与大小写形式；默认禁用驱动 dump 报错；
+- 钱包：PQ/ETH dump/import 往返保留地址类型（旧两字段备份按 AddressID=0 兼容）；V3 备份带 `pqUsage` 计数（unknown 表示不可信）；带版本头的新备份被旧钱包拒绝而不是静默跳过；导入未知更高格式版本返回明确错误；dump 错误不落盘；`getPrivKeyByAddr` 接受 EIP-55 与大小写形式；默认禁用驱动 dump 报错；
 
 **协议/共识**：
 
@@ -670,7 +671,7 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 | 项 | leanSPHINCS（以太坊） | SLH-DSA（FIPS 205） |
 |---|---|---|
 | 哈希 | **Keccak-256** | SHA2 / SHAKE |
-| 公钥 | 32 B（`PK.seed \|\| PK.root`） | 32 B（128s） |
+| 公钥 | 32 B（`root ‖ P`，SPHINCS- 布局） | 32 B（128s） |
 | 签名 | **7,740 B** | 7,856 B（128s） |
 | 消息 | 固定 32 B | 任意长度 + context |
 | 标准状态 | EIP-8141/EIP-8288 Draft | NIST Final |
