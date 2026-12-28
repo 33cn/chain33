@@ -231,3 +231,18 @@ func TestLocalPartialForkSectionWithDisabledCheckKeepsRegisteredDefaults(t *test
 	require.Equal(t, int64(10), cfg.GetFork(ForkQuantumV1))
 	require.Equal(t, int64(110000), cfg.GetFork("ForkChainParamV1"))
 }
+
+func TestPQExecRejectedBeforeQuantumV1(t *testing.T) {
+	cfg := newNonLocalQuantumTestConfig()
+	require.Equal(t, int64(MaxHeight), cfg.GetFork(ForkQuantumV1))
+
+	pq := &Transaction{Execer: []byte(pqExecName)}
+	require.ErrorIs(t, pq.Check(cfg, 1, 0, 0), ErrActionNotSupport)
+	para := &Transaction{Execer: []byte("user.p.guodun.pq")}
+	require.ErrorIs(t, para.Check(cfg, 1, 0, 0), ErrActionNotSupport)
+
+	cfg.SetFork(ForkQuantumV1, 10)
+	require.NoError(t, pq.Check(cfg, 10, 0, 0))
+	require.NoError(t, para.Check(cfg, 10, 0, 0))
+	require.ErrorIs(t, pq.Check(cfg, 9, 0, 0), ErrActionNotSupport)
+}
