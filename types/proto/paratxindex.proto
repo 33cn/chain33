@@ -24,6 +24,13 @@ message HeightParaIndex {
     uint32 baseHashCount = 4;
     // 按交易在区块内的顺序排列
     repeated ParaTxIndexItem items = 5;
+    // 索引构建器的语义版本, 由构建者写入
+    uint32 builderVersion = 6;
+    // 影响构建结果的配置指纹, 由构建者写入
+    bytes builderFingerprint = 7;
+    // 索引内容的完整性摘要, 保存时由chain33计算、读取时校验;
+    // 为空或校验失败视为无效索引
+    bytes digest = 8;
 }
 
 // ReqParaTxIndex asks for the para tx index of one block by height and title.
