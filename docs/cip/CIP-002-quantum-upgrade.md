@@ -465,7 +465,7 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 2. 首次写入 **first-wins，不可覆盖**；已登记项只能由**当前登记的 PQ 密钥**发起 `Rotate`：签名消息至少覆盖 `domain ‖ oldAddr ‖ 当前 pqPubKey ‖ 新 pqPubKey ‖ algoID ‖ nonce`，必须匹配 `enrollment[oldAddr]` 里当前生效的 PQ 公钥，`nonce` 单调递增，重复或回退的 nonce 一律拒绝。旧 ECDSA 密钥只参与首次登记。窗口关闭前，攻击者即使拿到旧私钥，也只能抢先登记尚未登记的地址（残余风险见下），不能替换已登记项。
 3. 旧地址被量子攻破后，攻击者不能用旧密钥覆盖或轮换已登记项（覆盖/轮换都需要已登记 PQ 私钥）。
 4. **预登记不是花费锁**：P3 之前旧密钥仍然能花掉余额，攻击者拿到旧私钥也能盗取；预登记保住的是日落后的迁移/救援权，不阻止盗取。
-5. 日落后，已登记地址可由 PQ 密钥发起 `Migrate`，把原生币转到 PQ 地址；阶段 B（#1442）的 `Migrate` 只实现原生币（`coins`），Token 迁移需要 Token 执行器配合、尚未实现；
+5. 日落后，已登记地址可由 PQ 密钥发起 `Migrate`，把原生币转到 PQ 地址；阶段 B（#1442）的 `Migrate` 只实现原生币（按配置的 `coinExec`，`isAllowKeyWrite` 在 V1 后仅对 PQ 签名的 `pq` migrate 放行 `mavl-<coinExec>-` 账户键，覆盖 coinsx 等自定义 coinExec 链），Token 迁移需要 Token 执行器配合、尚未实现；
 6. 未登记地址在日落后冻结，进入治理救援（多签 + 时间锁 + 公开清单），不承诺一定救回；被抢登的已登记项也走同一套治理救援（见残余风险）。窗口关闭后才出现的救援请求无法与攻击者区分。
 
 这相当于给每个地址发一张“量子保险单”：**登记不需要马上搬币，但必须在 Q-day 前登记——而且它只保日落后的迁移权，不保 Q-day 到日落这段窗口。** 32 B 的 leanSPHINCS 公钥让预登记交易本身只有几十字节，不构成链上负担。
@@ -500,7 +500,7 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 - **治理**：CIP 公开评论 → 社区投票/验证人信号 → 基金会发布签名公告 → 激活；
 - **紧急条款**：若出现可信 CRQC 证据或链上异常，按预授权流程提前激活 P3；紧急动作需多签 + 公开说明，不能暗箱冻结。
 
-**阶段 A 本地开关与阶段 B 治理激活（2026-12）**：`leansphincs`（crypto）与 `pq`（address）驱动默认禁用；未配置 `ForkQuantumV1` 时，启用需显式设置 `[crypto] enableTypes=["leansphincs"]`（可用 `[crypto.enableHeight] leansphincs=H`，默认 0）以及 `[address.enableHeight] pq=H`，二者必须同时启用且启用高度一致，否则节点配置初始化报错（`CheckPQConfig`）。阶段 B（#1442）实现 `ForkQuantumV1`：配置该分叉后会自动把 `leansphincs` 加入 `enableTypes`、把 crypto/address 启用高度设为 V1（仅当阶段 A 两个本地开关已一致启用在更早高度时保留该高度用于历史重放），并把 `[fork.sub.pq].Enable` 同步为 V1；三个 `ForkQuantum*` 默认均为 `MaxHeight`（关闭），显式配置 `[fork.system]` 时须完整列出并保留 `[fork.sub.pq]` 段。交易验签按区块高度加载地址驱动，未到启用高度前不接受该地址格式。
+**阶段 A 本地开关与阶段 B 治理激活（2026-12）**：`leansphincs`（crypto）与 `pq`（address）驱动默认禁用；未配置 `ForkQuantumV1` 时，启用需显式设置 `[crypto] enableTypes=["leansphincs"]`（可用 `[crypto.enableHeight] leansphincs=H`，默认 0）以及 `[address.enableHeight] pq=H`，二者必须同时启用且启用高度一致，否则节点配置初始化报错（`CheckPQConfig`）。阶段 B（#1442）实现 `ForkQuantumV1`：配置该分叉后会自动把 `leansphincs` 加入 `enableTypes`、把 crypto/address 启用高度设为 V1（仅当阶段 A 两个本地开关已一致启用在更早高度时保留该高度用于历史重放），并把 `[fork.sub.pq].Enable` 同步为 V1，同时确保 `pq` 在 `AllowUserExec` 中（`DisableForkCheck=true` 且未配置 `[fork.sub.pq]` 时也不会被 `ErrExecNameNotAllow` 拒绝）；V1 之前发往 `pq`（含平行链前缀）的交易在 `tx.check` 直接返回 `ErrActionNotSupport`，不会落到 none 驱动被当成扣费的空操作；三个 `ForkQuantum*` 默认均为 `MaxHeight`（关闭），显式配置 `[fork.system]` 时须完整列出并保留 `[fork.sub.pq]` 段。交易验签按区块高度加载地址驱动，未到启用高度前不接受该地址格式。
 
 ### 4.7 生态改造清单
 
@@ -527,7 +527,7 @@ Enroll 交易（由旧 ECDSA 地址签名）:
 - 通用签名能力回归：未实现 `TxSignMessageBuilder` 的旧驱动签名 hash/结果不变；`MessageHash(TxSignMessage(ctx, msg)) == PQTxMsg`，改 `Ty`/`tx.ChainID` 会改变前像；unsigned 编码恰好 32 B 的交易仍签域摘要；
 - 地址类型绑定：未实现 `SignTyBinder` 的旧驱动保持原有 `Ty` 行为；leanSPHINCS 只接受 canonical `EncodeSignID(262,5)`；地址驱动通过 `CryptoID()` 声明绑定，交易验签按高度确认地址启用并检查 address→crypto 反向绑定，legacy 地址驱动返回 0 不受影响；mempool 的 `CheckSignAddressAtHeight` 与共识 `CheckSign` 一致拒绝非法 `Ty`/未启用地址格式；
 - 块头边界：默认配置下旧 crypto 借用 pq 地址 ID 的块头签名仍可验签，块头不接受地址格式绑定/启用高度约束，保持未升级节点接受集合；
-- 激活与配置：`leansphincs`/`pq` 默认禁用；仅启用其中一个或启用高度不一致时启动失败；mempool 的签名、收款地址与黑名单检查统一使用下一块高度；
+- 激活与配置：`leansphincs`/`pq` 默认禁用；仅启用其中一个或启用高度不一致时启动失败；mempool 的签名、收款地址与黑名单检查统一使用下一块高度；账户黑名单同时接受 20 B 旧地址与 32 B pq-v2 地址 hash；`ForkQuantumV1` 之前 `pq` 执行器的所有动作被拒绝（`ErrActionNotSupport`）；
 - 钱包：PQ/ETH dump/import 往返保留地址类型（旧两字段备份按 AddressID=0 兼容）；V3 备份带 `pqUsage` 计数（unknown 表示不可信）；带版本头的新备份被旧钱包拒绝而不是静默跳过；导入未知更高格式版本返回明确错误；dump 错误不落盘；`getPrivKeyByAddr` 接受 EIP-55 与大小写形式；默认禁用驱动 dump 报错；
 
 **协议/共识**：
