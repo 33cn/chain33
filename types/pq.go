@@ -151,6 +151,21 @@ func (c *Chain33Config) applyQuantumForkActivation() {
 	}
 	c.mcfg.Address.EnableHeight[pqAddressDriverName] = activationHeight
 	c.forks.SetDappFork(pqExecName, "Enable", v1)
+	ensureAllowUserExec(pqExecName)
+}
+
+// ensureAllowUserExec makes sure name is accepted by IsAllowExecName. initForkConfig
+// rebuilds AllowUserExec from the configured [fork.sub.*] sections only, so a chain
+// with DisableForkCheck=true that configures ForkQuantumV1 without [fork.sub.pq]
+// would otherwise keep pq out of the allowlist and reject every pq transaction
+// with ErrExecNameNotAllow even though the executor is active at that height.
+func ensureAllowUserExec(name string) {
+	for i := range AllowUserExec {
+		if string(AllowUserExec[i]) == name {
+			return
+		}
+	}
+	AllowUserExec = append(AllowUserExec, []byte(name))
 }
 
 // CheckPQConfig validates the Quantum fork height ordering and returns an error

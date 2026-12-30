@@ -230,6 +230,13 @@ func TestLocalPartialForkSectionWithDisabledCheckKeepsRegisteredDefaults(t *test
 	cfg := NewChain33Config(raw)
 	require.Equal(t, int64(10), cfg.GetFork(ForkQuantumV1))
 	require.Equal(t, int64(110000), cfg.GetFork("ForkChainParamV1"))
+	// initForkConfig rebuilds AllowUserExec from [fork.sub.*] only; activating
+	// ForkQuantumV1 must still keep pq allowed, otherwise every pq transaction
+	// would be rejected with ErrExecNameNotAllow at the configured height.
+	require.True(t, IsAllowExecName([]byte(pqExecName), []byte(pqExecName)),
+		"ForkQuantumV1 must allow the pq exec name even without [fork.sub.pq]")
+	require.True(t, IsAllowExecName([]byte(pqExecName), []byte("user.p.guodun.pq")),
+		"the para-prefixed pq exec name resolves to the same real exec name")
 }
 
 func TestPQExecRejectedBeforeQuantumV1(t *testing.T) {
