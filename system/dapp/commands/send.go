@@ -59,9 +59,26 @@ func oneStepSend(cmd *cobra.Command, cmdName string, params []string) {
 		}
 		createParams = append(createParams, v)
 	}
+
+	//构造和签名默认使用 --rpc_laddr；只有广播使用的 --send_rpc_addr 可以单独指定
+	rpcAddr, _ := cmd.Root().PersistentFlags().GetString("rpc_laddr")
+	if v, ok := findFlagValue(params, "--rpc_laddr"); ok {
+		rpcAddr = v
+	}
+	sendRPCAddr, _ := cmd.Root().PersistentFlags().GetString("send_rpc_addr")
+	if v, ok := findFlagValue(params, "--send_rpc_addr"); ok {
+		sendRPCAddr = v
+	}
+	if sendRPCAddr == "" {
+		sendRPCAddr = rpcAddr
+	}
+	if _, ok := findFlagValue(params, "--rpc_laddr"); !ok {
+		createParams = append(createParams, "--rpc_laddr", rpcAddr)
+	}
+
 	//创建交易命令
 	cmdCreate := exec.Command(cmdName, createParams...)
-	createRes, err := execCmd(cmdCreate)
+	createRes, err := execCmdFunc(cmdCreate)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return
@@ -89,27 +106,57 @@ func oneStepSend(cmd *cobra.Command, cmdName string, params []string) {
 		keyParams = append([]string{}, "-k", key, "-p", fmt.Sprintf("%d", addrTy))
 	}
 
-	//采用内部的构造交易命令,解析rpc_laddr地址参数
-	createCmd, createFlags, _ := cmd.Root().Traverse(createParams)
-	_ = createCmd.ParseFlags(createFlags)
-	rpcAddr, _ := createCmd.Flags().GetString("rpc_laddr")
 	//交易签名命令调用
 	signParams := []string{"wallet", "sign", "-d", createRes, "--rpc_laddr", rpcAddr}
 	cmdSign := exec.Command(cmdName, append(signParams, keyParams...)...)
-	signRes, err := execCmd(cmdSign)
+	signRes, err := execCmdFunc(cmdSign)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return
 	}
 	//交易发送命令调用
-	sendParams := []string{"wallet", "send", "-d", signRes, "--rpc_laddr", rpcAddr}
+	sendParams := []string{"wallet", "send", "-d", signRes, "--rpc_laddr", sendRPCAddr}
 	cmdSend := exec.Command(cmdName, sendParams...)
-	sendRes, err := execCmd(cmdSend)
+	sendRes, err := execCmdFunc(cmdSend)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return
 	}
 	fmt.Println(sendRes)
+}
+
+var execCmdFunc = execCmd
+
+func findFlagValue(args []string, name string) (string, bool) {
+	for i, arg := range args {
+		if arg == name && i+1 < len(args) {
+			return args[i+1], true
+		}
+		if strings.HasPrefix(arg, name+"=") {
+			return strings.TrimPrefix(arg, name+"="), true
+		}
+	}
+	return "", false
+}
+
+func resolveSendRPCAddr(cmd *cobra.Command) string {
+	if addr, err := cmd.Flags().GetString("send_rpc_addr"); err == nil && addr != "" {
+		return addr
+	}
+	if cmd.Root() != cmd {
+		if addr, err := cmd.Root().PersistentFlags().GetString("send_rpc_addr"); err == nil && addr != "" {
+			return addr
+		}
+	}
+	if addr, err := cmd.Flags().GetString("rpc_laddr"); err == nil && addr != "" {
+		return addr
+	}
+	if cmd.Root() != cmd {
+		if addr, err := cmd.Root().PersistentFlags().GetString("rpc_laddr"); err == nil {
+			return addr
+		}
+	}
+	return ""
 }
 
 func execCmd(c *exec.Cmd) (string, error) {
@@ -143,6 +190,8 @@ equivalent to three steps:
 Flags:
   -h, --help                 help for send
   -k, --key string           address or private key for sign tx, required
+      --rpc_laddr string     rpc used to build/sign tx (local node)
+      --send_rpc_addr string rpc used only to broadcast the signed tx (remote node)
       --signAddrType int32   sign address type ID, btc(0), btcMultiSign(1), eth(2)`
 	fmt.Println(help)
 }

@@ -620,7 +620,7 @@ func addSendTxFlags(cmd *cobra.Command) {
 }
 
 func sendTx(cmd *cobra.Command, _ []string) {
-	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
+	rpcLaddr := resolveSendRPCAddr(cmd)
 	data, _ := cmd.Flags().GetString("data")
 	token, _ := cmd.Flags().GetString("token")
 	ethType, _ := cmd.Flags().GetBool("ethType")
