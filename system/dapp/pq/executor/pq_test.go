@@ -260,6 +260,23 @@ func TestPQEnrollClosed(t *testing.T) {
 	require.ErrorIs(t, err, pqty.ErrEnrollClosed)
 }
 
+// ForkQuantumV1 未到高度时，pq 执行器的所有动作都必须被拒绝。
+func TestPQRejectedBeforeQuantumV1(t *testing.T) {
+	c, cfg := newPQTestEnv(t)
+	_, oldPriv := newLegacyTestKey(t)
+	pqPriv := newPQTestKey(t, 4)
+	enroll := enrollAction(pqPriv.PubKey().Bytes(), pqty.AlgoLeanSPHINCS, 1)
+
+	cfg.SetFork(types.ForkQuantumV1, 5)
+	c.SetEnv(1, 123, 1)
+	_, err := execAction(t, c, cfg, enroll, func(tx *types.Transaction) { signLegacyAction(t, tx, oldPriv) })
+	require.ErrorIs(t, err, types.ErrActionNotSupport)
+
+	cfg.SetFork(types.ForkQuantumV1, types.MaxHeight)
+	_, err = execAction(t, c, cfg, enroll, func(tx *types.Transaction) { signLegacyAction(t, tx, oldPriv) })
+	require.ErrorIs(t, err, types.ErrActionNotSupport)
+}
+
 func TestPQMigrateValidation(t *testing.T) {
 	c, cfg := newPQTestEnv(t)
 	oldAddr, oldPriv := newLegacyTestKey(t)

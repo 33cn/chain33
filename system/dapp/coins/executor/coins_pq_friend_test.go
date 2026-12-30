@@ -108,3 +108,38 @@ func TestCoinsIsFriendAllowsPQMigrateWithoutFriendFork(t *testing.T) {
 	require.True(t, c.IsFriend([]byte("coins"), []byte("mavl-coins-bty-old"), migrate),
 		"PQ Migrate must not depend on the legacy ForkFriendExecer gate")
 }
+
+// ForkQuantumV1 未到高度时，PQ Migrate 不得获得 coins 账户写权限。
+func TestCoinsIsFriendRejectsPQMigrateBeforeQuantumV1(t *testing.T) {
+	cfg := types.NewChain33Config(types.GetDefaultCfgstring())
+	cfg.SetFork(types.ForkQuantumV1, 5)
+	q := queue.New("coins-pq-friend-before-v1-test")
+	q.SetConfig(cfg)
+	api, err := client.New(q.Client(), nil)
+	require.NoError(t, err)
+	dir, stateDB, kvDB := util.CreateTestDB()
+	c := newCoins().(*Coins)
+	c.SetAPI(api)
+	c.SetStateDB(stateDB)
+	c.SetLocalDB(kvDB)
+	c.SetEnv(1, 123, 1)
+	t.Cleanup(func() {
+		util.CloseTestDB(dir, stateDB)
+		q.Close()
+	})
+
+	migrate := &types.Transaction{
+		Execer: []byte(pqty.PQX),
+		Payload: types.Encode(&pqty.PQAction{
+			Ty: pqty.PQActionMigrate,
+			Value: &pqty.PQAction_Migrate{Migrate: &pqty.PQMigrate{
+				OldAddr: "old", To: "to", Amount: 1, Nonce: 2,
+			}},
+		}),
+		Signature: &types.Signature{
+			Ty: types.EncodeSignID(types.PQCryptoID, types.PQAddressID),
+		},
+	}
+	require.False(t, c.IsFriend([]byte("coins"), []byte("mavl-coins-bty-old"), migrate),
+		"PQ Migrate must not write coin accounts before ForkQuantumV1")
+}
