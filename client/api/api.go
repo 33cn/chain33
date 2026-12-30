@@ -1,5 +1,6 @@
 //这个包提供了平行链和主链的统一的访问接口
 
+// Package api implements the local client API that talks to the node's queue.
 package api
 
 import (

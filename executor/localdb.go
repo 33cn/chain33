@@ -66,6 +66,7 @@ func (l *LocalDB) resetTx() {
 	l.txcache.Reset()
 	l.keys = nil
 	l.hasbegin = false
+	l.kvs = nil
 }
 
 // StartTx reset state db keys
@@ -78,8 +79,17 @@ func (l *LocalDB) GetSetKeys() (keys []string) {
 	return l.keys
 }
 
-// Begin 开始一个事务
+// Begin 开始一个事务。事务不能嵌套。
 func (l *LocalDB) Begin() {
+	if l.intx {
+		panic("localdb: Begin called inside transaction")
+	}
+	// 事务外的写不可回滚，进入事务前先提交，包括已经 save 但尚未提交的写。
+	if l.kvs != nil || l.hasbegin {
+		if err := l.Commit(); err != nil {
+			panic(err)
+		}
+	}
 	l.intx = true
 	l.keys = nil
 	l.txcache.Reset()
@@ -128,6 +138,7 @@ func (l *LocalDB) Commit() error {
 // Close 提交一个事务
 func (l *LocalDB) Close() error {
 	l.cache.Reset()
+	l.kvs = nil
 	l.resetTx()
 	err := l.api.LocalClose(l.txid)
 	return err
@@ -137,6 +148,11 @@ func (l *LocalDB) Close() error {
 // ResetCache evm 使用
 func (l *LocalDB) ResetCache() {
 	l.cache.Reset()
+	if l.hasbegin {
+		if err := l.api.LocalRollback(l.txid); err != nil {
+			panic(err)
+		}
+	}
 	l.resetTx()
 }
 
@@ -220,7 +236,7 @@ func (l *LocalDB) List(prefix, key []byte, count, direction int32) ([][]byte, er
 }
 
 // PrefixCount 从数据库中查询指定前缀的key的数量
-func (l *LocalDB) PrefixCount(prefix []byte) (count int64) {
+func (l *LocalDB) PrefixCount(_ []byte) (count int64) {
 	panic("localdb not support PrefixCount")
 }
 

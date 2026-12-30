@@ -18,7 +18,7 @@ import (
 )
 
 // SendTransactionSync send transaction by network and query
-func (g *Grpc) SendTransactionSync(ctx context.Context, in *pb.Transaction) (*pb.Reply, error) {
+func (g *Grpc) SendTransactionSync(_ context.Context, in *pb.Transaction) (*pb.Reply, error) {
 	reply, err := g.cli.SendTx(in)
 	if err != nil {
 		return reply, err
@@ -38,12 +38,12 @@ func (g *Grpc) SendTransactionSync(ctx context.Context, in *pb.Transaction) (*pb
 }
 
 // SendTransaction send transaction by network
-func (g *Grpc) SendTransaction(ctx context.Context, in *pb.Transaction) (*pb.Reply, error) {
+func (g *Grpc) SendTransaction(_ context.Context, in *pb.Transaction) (*pb.Reply, error) {
 	return g.cli.SendTx(in)
 }
 
 // SendTransactions send transaction by network
-func (g *Grpc) SendTransactions(ctx context.Context, in *pb.Transactions) (*pb.Replies, error) {
+func (g *Grpc) SendTransactions(_ context.Context, in *pb.Transactions) (*pb.Replies, error) {
 	if len(in.GetTxs()) == 0 {
 		return nil, nil
 	}
@@ -60,7 +60,7 @@ func (g *Grpc) SendTransactions(ctx context.Context, in *pb.Transactions) (*pb.R
 }
 
 // CreateNoBalanceTxs create multiple transaction with no balance
-func (g *Grpc) CreateNoBalanceTxs(ctx context.Context, in *pb.NoBalanceTxs) (*pb.ReplySignRawTx, error) {
+func (g *Grpc) CreateNoBalanceTxs(_ context.Context, in *pb.NoBalanceTxs) (*pb.ReplySignRawTx, error) {
 	reply, err := g.cli.CreateNoBalanceTxs(in)
 	if err != nil {
 		return nil, err
@@ -70,7 +70,7 @@ func (g *Grpc) CreateNoBalanceTxs(ctx context.Context, in *pb.NoBalanceTxs) (*pb
 }
 
 // CreateNoBalanceTransaction create transaction with no balance
-func (g *Grpc) CreateNoBalanceTransaction(ctx context.Context, in *pb.NoBalanceTx) (*pb.ReplySignRawTx, error) {
+func (g *Grpc) CreateNoBalanceTransaction(_ context.Context, in *pb.NoBalanceTx) (*pb.ReplySignRawTx, error) {
 	params := &pb.NoBalanceTxs{
 		TxHexs:  []string{in.GetTxHex()},
 		PayAddr: in.GetPayAddr(),
@@ -86,7 +86,7 @@ func (g *Grpc) CreateNoBalanceTransaction(ctx context.Context, in *pb.NoBalanceT
 }
 
 // CreateRawTransaction create rawtransaction of grpc
-func (g *Grpc) CreateRawTransaction(ctx context.Context, in *pb.CreateTx) (*pb.UnsignTx, error) {
+func (g *Grpc) CreateRawTransaction(_ context.Context, in *pb.CreateTx) (*pb.UnsignTx, error) {
 	reply, err := g.cli.CreateRawTransaction(in)
 	if err != nil {
 		return nil, err
@@ -95,7 +95,7 @@ func (g *Grpc) CreateRawTransaction(ctx context.Context, in *pb.CreateTx) (*pb.U
 }
 
 // ReWriteTx re-write raw tx parameters of grpc
-func (g *Grpc) ReWriteTx(ctx context.Context, in *pb.ReWriteRawTx) (*pb.UnsignTx, error) {
+func (g *Grpc) ReWriteTx(_ context.Context, in *pb.ReWriteRawTx) (*pb.UnsignTx, error) {
 	reply, err := g.cli.ReWriteRawTx(in)
 	if err != nil {
 		return nil, err
@@ -104,7 +104,7 @@ func (g *Grpc) ReWriteTx(ctx context.Context, in *pb.ReWriteRawTx) (*pb.UnsignTx
 }
 
 // CreateTransaction create transaction of grpc
-func (g *Grpc) CreateTransaction(ctx context.Context, in *pb.CreateTxIn) (*pb.UnsignTx, error) {
+func (g *Grpc) CreateTransaction(_ context.Context, in *pb.CreateTxIn) (*pb.UnsignTx, error) {
 	pb.AssertConfig(g.cli)
 	cfg := g.cli.GetConfig()
 	execer := cfg.ExecName(string(in.Execer))
@@ -130,7 +130,7 @@ func (g *Grpc) CreateTransaction(ctx context.Context, in *pb.CreateTxIn) (*pb.Un
 }
 
 // CreateRawTxGroup create rawtransaction for group
-func (g *Grpc) CreateRawTxGroup(ctx context.Context, in *pb.CreateTransactionGroup) (*pb.UnsignTx, error) {
+func (g *Grpc) CreateRawTxGroup(_ context.Context, in *pb.CreateTransactionGroup) (*pb.UnsignTx, error) {
 	reply, err := g.cli.CreateRawTxGroup(in)
 	if err != nil {
 		return nil, err
@@ -139,12 +139,12 @@ func (g *Grpc) CreateRawTxGroup(ctx context.Context, in *pb.CreateTransactionGro
 }
 
 // QueryTransaction query transaction by grpc
-func (g *Grpc) QueryTransaction(ctx context.Context, in *pb.ReqHash) (*pb.TransactionDetail, error) {
+func (g *Grpc) QueryTransaction(_ context.Context, in *pb.ReqHash) (*pb.TransactionDetail, error) {
 	return g.cli.QueryTx(in)
 }
 
 // GetBlocks get blocks by grpc
-func (g *Grpc) GetBlocks(ctx context.Context, in *pb.ReqBlocks) (*pb.Reply, error) {
+func (g *Grpc) GetBlocks(_ context.Context, in *pb.ReqBlocks) (*pb.Reply, error) {
 	reply, err := g.cli.GetBlocks(&pb.ReqBlocks{
 		Start:    in.Start,
 		End:      in.End,
@@ -160,17 +160,17 @@ func (g *Grpc) GetBlocks(ctx context.Context, in *pb.ReqBlocks) (*pb.Reply, erro
 }
 
 // GetLastHeader get lastheader information
-func (g *Grpc) GetLastHeader(ctx context.Context, in *pb.ReqNil) (*pb.Header, error) {
+func (g *Grpc) GetLastHeader(_ context.Context, _ *pb.ReqNil) (*pb.Header, error) {
 	return g.cli.GetLastHeader()
 }
 
 // GetTransactionByAddr get transaction by address
-func (g *Grpc) GetTransactionByAddr(ctx context.Context, in *pb.ReqAddr) (*pb.ReplyTxInfos, error) {
+func (g *Grpc) GetTransactionByAddr(_ context.Context, in *pb.ReqAddr) (*pb.ReplyTxInfos, error) {
 	return g.cli.GetTransactionByAddr(in)
 }
 
 // GetHexTxByHash get hex transaction by hash
-func (g *Grpc) GetHexTxByHash(ctx context.Context, in *pb.ReqHash) (*pb.HexTx, error) {
+func (g *Grpc) GetHexTxByHash(_ context.Context, in *pb.ReqHash) (*pb.HexTx, error) {
 	reply, err := g.cli.QueryTx(in)
 	if err != nil {
 		return nil, err
@@ -183,17 +183,17 @@ func (g *Grpc) GetHexTxByHash(ctx context.Context, in *pb.ReqHash) (*pb.HexTx, e
 }
 
 // GetTransactionByHashes get transaction by hashes
-func (g *Grpc) GetTransactionByHashes(ctx context.Context, in *pb.ReqHashes) (*pb.TransactionDetails, error) {
+func (g *Grpc) GetTransactionByHashes(_ context.Context, in *pb.ReqHashes) (*pb.TransactionDetails, error) {
 	return g.cli.GetTransactionByHash(in)
 }
 
 // GetMemPool get mempool contents
-func (g *Grpc) GetMemPool(ctx context.Context, in *pb.ReqGetMempool) (*pb.ReplyTxList, error) {
+func (g *Grpc) GetMemPool(_ context.Context, in *pb.ReqGetMempool) (*pb.ReplyTxList, error) {
 	return g.cli.GetMempool(in)
 }
 
 // GetAccounts get  accounts
-func (g *Grpc) GetAccounts(ctx context.Context, in *pb.ReqNil) (*pb.WalletAccounts, error) {
+func (g *Grpc) GetAccounts(_ context.Context, _ *pb.ReqNil) (*pb.WalletAccounts, error) {
 	req := &pb.ReqAccountList{WithoutBalance: false}
 	reply, err := g.cli.ExecWalletFunc("wallet", "WalletGetAccountList", req)
 	if err != nil {
@@ -203,7 +203,7 @@ func (g *Grpc) GetAccounts(ctx context.Context, in *pb.ReqNil) (*pb.WalletAccoun
 }
 
 // NewAccount produce new account
-func (g *Grpc) NewAccount(ctx context.Context, in *pb.ReqNewAccount) (*pb.WalletAccount, error) {
+func (g *Grpc) NewAccount(_ context.Context, in *pb.ReqNewAccount) (*pb.WalletAccount, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "NewAccount", in)
 	if err != nil {
 		return nil, err
@@ -212,7 +212,7 @@ func (g *Grpc) NewAccount(ctx context.Context, in *pb.ReqNewAccount) (*pb.Wallet
 }
 
 // WalletTransactionList transaction list of wallet
-func (g *Grpc) WalletTransactionList(ctx context.Context, in *pb.ReqWalletTransactionList) (*pb.WalletTxDetails, error) {
+func (g *Grpc) WalletTransactionList(_ context.Context, in *pb.ReqWalletTransactionList) (*pb.WalletTxDetails, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "WalletTransactionList", in)
 	if err != nil {
 		return nil, err
@@ -221,7 +221,7 @@ func (g *Grpc) WalletTransactionList(ctx context.Context, in *pb.ReqWalletTransa
 }
 
 // ImportPrivkey import privkey
-func (g *Grpc) ImportPrivkey(ctx context.Context, in *pb.ReqWalletImportPrivkey) (*pb.WalletAccount, error) {
+func (g *Grpc) ImportPrivkey(_ context.Context, in *pb.ReqWalletImportPrivkey) (*pb.WalletAccount, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "WalletImportPrivkey", in)
 	if err != nil {
 		return nil, err
@@ -230,7 +230,7 @@ func (g *Grpc) ImportPrivkey(ctx context.Context, in *pb.ReqWalletImportPrivkey)
 }
 
 // SendToAddress send to address of coins
-func (g *Grpc) SendToAddress(ctx context.Context, in *pb.ReqWalletSendToAddress) (*pb.ReplyHash, error) {
+func (g *Grpc) SendToAddress(_ context.Context, in *pb.ReqWalletSendToAddress) (*pb.ReplyHash, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "WalletSendToAddress", in)
 	if err != nil {
 		return nil, err
@@ -239,7 +239,7 @@ func (g *Grpc) SendToAddress(ctx context.Context, in *pb.ReqWalletSendToAddress)
 }
 
 // SetTxFee set tx fee
-func (g *Grpc) SetTxFee(ctx context.Context, in *pb.ReqWalletSetFee) (*pb.Reply, error) {
+func (g *Grpc) SetTxFee(_ context.Context, in *pb.ReqWalletSetFee) (*pb.Reply, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "WalletSetFee", in)
 	if err != nil {
 		return nil, err
@@ -248,7 +248,7 @@ func (g *Grpc) SetTxFee(ctx context.Context, in *pb.ReqWalletSetFee) (*pb.Reply,
 }
 
 // SetLabl set labl
-func (g *Grpc) SetLabl(ctx context.Context, in *pb.ReqWalletSetLabel) (*pb.WalletAccount, error) {
+func (g *Grpc) SetLabl(_ context.Context, in *pb.ReqWalletSetLabel) (*pb.WalletAccount, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "WalletSetLabel", in)
 	if err != nil {
 		return nil, err
@@ -257,7 +257,7 @@ func (g *Grpc) SetLabl(ctx context.Context, in *pb.ReqWalletSetLabel) (*pb.Walle
 }
 
 // MergeBalance merge balance of wallet
-func (g *Grpc) MergeBalance(ctx context.Context, in *pb.ReqWalletMergeBalance) (*pb.ReplyHashes, error) {
+func (g *Grpc) MergeBalance(_ context.Context, in *pb.ReqWalletMergeBalance) (*pb.ReplyHashes, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "WalletMergeBalance", in)
 	if err != nil {
 		return nil, err
@@ -266,7 +266,7 @@ func (g *Grpc) MergeBalance(ctx context.Context, in *pb.ReqWalletMergeBalance) (
 }
 
 // SetPasswd set password
-func (g *Grpc) SetPasswd(ctx context.Context, in *pb.ReqWalletSetPasswd) (*pb.Reply, error) {
+func (g *Grpc) SetPasswd(_ context.Context, in *pb.ReqWalletSetPasswd) (*pb.Reply, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "WalletSetPasswd", in)
 	if err != nil {
 		return nil, err
@@ -275,7 +275,7 @@ func (g *Grpc) SetPasswd(ctx context.Context, in *pb.ReqWalletSetPasswd) (*pb.Re
 }
 
 // Lock wallet lock
-func (g *Grpc) Lock(ctx context.Context, in *pb.ReqNil) (*pb.Reply, error) {
+func (g *Grpc) Lock(_ context.Context, in *pb.ReqNil) (*pb.Reply, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "WalletLock", in)
 	if err != nil {
 		return nil, err
@@ -284,7 +284,7 @@ func (g *Grpc) Lock(ctx context.Context, in *pb.ReqNil) (*pb.Reply, error) {
 }
 
 // UnLock wallet unlock
-func (g *Grpc) UnLock(ctx context.Context, in *pb.WalletUnLock) (*pb.Reply, error) {
+func (g *Grpc) UnLock(_ context.Context, in *pb.WalletUnLock) (*pb.Reply, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "WalletUnLock", in)
 	if err != nil {
 		return nil, err
@@ -293,43 +293,43 @@ func (g *Grpc) UnLock(ctx context.Context, in *pb.WalletUnLock) (*pb.Reply, erro
 }
 
 // GetPeerInfo get peer information
-func (g *Grpc) GetPeerInfo(ctx context.Context, req *pb.P2PGetPeerReq) (*pb.PeerList, error) {
+func (g *Grpc) GetPeerInfo(_ context.Context, req *pb.P2PGetPeerReq) (*pb.PeerList, error) {
 	return g.cli.PeerInfo(req)
 }
 
 // GetHeaders return headers
-func (g *Grpc) GetHeaders(ctx context.Context, in *pb.ReqBlocks) (*pb.Headers, error) {
+func (g *Grpc) GetHeaders(_ context.Context, in *pb.ReqBlocks) (*pb.Headers, error) {
 	return g.cli.GetHeaders(in)
 }
 
 // GetLastMemPool return last mempool contents
-func (g *Grpc) GetLastMemPool(ctx context.Context, in *pb.ReqNil) (*pb.ReplyTxList, error) {
+func (g *Grpc) GetLastMemPool(_ context.Context, _ *pb.ReqNil) (*pb.ReplyTxList, error) {
 	return g.cli.GetLastMempool()
 }
 
 // GetProperFee return last mempool proper fee
-func (g *Grpc) GetProperFee(ctx context.Context, in *pb.ReqProperFee) (*pb.ReplyProperFee, error) {
+func (g *Grpc) GetProperFee(_ context.Context, in *pb.ReqProperFee) (*pb.ReplyProperFee, error) {
 	return g.cli.GetProperFee(in)
 }
 
 // GetBlockOverview get block overview
 // GetBlockOverview(parm *types.ReqHash) (*types.BlockOverview, error)   //add by hyb
-func (g *Grpc) GetBlockOverview(ctx context.Context, in *pb.ReqHash) (*pb.BlockOverview, error) {
+func (g *Grpc) GetBlockOverview(_ context.Context, in *pb.ReqHash) (*pb.BlockOverview, error) {
 	return g.cli.GetBlockOverview(in)
 }
 
 // GetAddrOverview get address overview
-func (g *Grpc) GetAddrOverview(ctx context.Context, in *pb.ReqAddr) (*pb.AddrOverview, error) {
+func (g *Grpc) GetAddrOverview(_ context.Context, in *pb.ReqAddr) (*pb.AddrOverview, error) {
 	return g.cli.GetAddrOverview(in)
 }
 
 // GetBlockHash get block  hash
-func (g *Grpc) GetBlockHash(ctx context.Context, in *pb.ReqInt) (*pb.ReplyHash, error) {
+func (g *Grpc) GetBlockHash(_ context.Context, in *pb.ReqInt) (*pb.ReplyHash, error) {
 	return g.cli.GetBlockHash(in)
 }
 
 // GenSeed seed
-func (g *Grpc) GenSeed(ctx context.Context, in *pb.GenSeedLang) (*pb.ReplySeed, error) {
+func (g *Grpc) GenSeed(_ context.Context, in *pb.GenSeedLang) (*pb.ReplySeed, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "GenSeed", in)
 	if err != nil {
 		return nil, err
@@ -338,7 +338,7 @@ func (g *Grpc) GenSeed(ctx context.Context, in *pb.GenSeedLang) (*pb.ReplySeed, 
 }
 
 // GetSeed get seed
-func (g *Grpc) GetSeed(ctx context.Context, in *pb.GetSeedByPw) (*pb.ReplySeed, error) {
+func (g *Grpc) GetSeed(_ context.Context, in *pb.GetSeedByPw) (*pb.ReplySeed, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "GetSeed", in)
 	if err != nil {
 		return nil, err
@@ -347,7 +347,7 @@ func (g *Grpc) GetSeed(ctx context.Context, in *pb.GetSeedByPw) (*pb.ReplySeed, 
 }
 
 // SaveSeed save seed
-func (g *Grpc) SaveSeed(ctx context.Context, in *pb.SaveSeedByPw) (*pb.Reply, error) {
+func (g *Grpc) SaveSeed(_ context.Context, in *pb.SaveSeedByPw) (*pb.Reply, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "SaveSeed", in)
 	if err != nil {
 		return nil, err
@@ -356,7 +356,7 @@ func (g *Grpc) SaveSeed(ctx context.Context, in *pb.SaveSeedByPw) (*pb.Reply, er
 }
 
 // GetWalletStatus get wallet status
-func (g *Grpc) GetWalletStatus(ctx context.Context, in *pb.ReqNil) (*pb.WalletStatus, error) {
+func (g *Grpc) GetWalletStatus(_ context.Context, in *pb.ReqNil) (*pb.WalletStatus, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "GetWalletStatus", in)
 	if err != nil {
 		return nil, err
@@ -365,7 +365,7 @@ func (g *Grpc) GetWalletStatus(ctx context.Context, in *pb.ReqNil) (*pb.WalletSt
 }
 
 // GetBalance get balance
-func (g *Grpc) GetBalance(ctx context.Context, in *pb.ReqBalance) (*pb.Accounts, error) {
+func (g *Grpc) GetBalance(_ context.Context, in *pb.ReqBalance) (*pb.Accounts, error) {
 	reply, err := g.cli.GetBalance(in)
 	if err != nil {
 		return nil, err
@@ -374,12 +374,12 @@ func (g *Grpc) GetBalance(ctx context.Context, in *pb.ReqBalance) (*pb.Accounts,
 }
 
 // GetAllExecBalance get balance of exec
-func (g *Grpc) GetAllExecBalance(ctx context.Context, in *pb.ReqAllExecBalance) (*pb.AllExecBalance, error) {
+func (g *Grpc) GetAllExecBalance(_ context.Context, in *pb.ReqAllExecBalance) (*pb.AllExecBalance, error) {
 	return g.cli.GetAllExecBalance(in)
 }
 
 // QueryConsensus query consensus
-func (g *Grpc) QueryConsensus(ctx context.Context, in *pb.ChainExecutor) (*pb.Reply, error) {
+func (g *Grpc) QueryConsensus(_ context.Context, in *pb.ChainExecutor) (*pb.Reply, error) {
 	msg, err := g.cli.QueryConsensus(in)
 	if err != nil {
 		return nil, err
@@ -391,7 +391,7 @@ func (g *Grpc) QueryConsensus(ctx context.Context, in *pb.ChainExecutor) (*pb.Re
 }
 
 // QueryChain query chain
-func (g *Grpc) QueryChain(ctx context.Context, in *pb.ChainExecutor) (*pb.Reply, error) {
+func (g *Grpc) QueryChain(_ context.Context, in *pb.ChainExecutor) (*pb.Reply, error) {
 	msg, err := g.cli.QueryChain(in)
 	if err != nil {
 		return nil, err
@@ -403,7 +403,7 @@ func (g *Grpc) QueryChain(ctx context.Context, in *pb.ChainExecutor) (*pb.Reply,
 }
 
 // ExecWallet  exec wallet
-func (g *Grpc) ExecWallet(ctx context.Context, in *pb.ChainExecutor) (*pb.Reply, error) {
+func (g *Grpc) ExecWallet(_ context.Context, in *pb.ChainExecutor) (*pb.Reply, error) {
 	msg, err := g.cli.ExecWallet(in)
 	if err != nil {
 		return nil, err
@@ -415,7 +415,7 @@ func (g *Grpc) ExecWallet(ctx context.Context, in *pb.ChainExecutor) (*pb.Reply,
 }
 
 // DumpPrivkey dump Privkey
-func (g *Grpc) DumpPrivkey(ctx context.Context, in *pb.ReqString) (*pb.ReplyString, error) {
+func (g *Grpc) DumpPrivkey(_ context.Context, in *pb.ReqString) (*pb.ReplyString, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "DumpPrivkey", in)
 	if err != nil {
 		return nil, err
@@ -424,7 +424,7 @@ func (g *Grpc) DumpPrivkey(ctx context.Context, in *pb.ReqString) (*pb.ReplyStri
 }
 
 // DumpPrivkeysFile dumps private key to file.
-func (g *Grpc) DumpPrivkeysFile(ctx context.Context, in *pb.ReqPrivkeysFile) (*pb.Reply, error) {
+func (g *Grpc) DumpPrivkeysFile(_ context.Context, in *pb.ReqPrivkeysFile) (*pb.Reply, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "DumpPrivkeysFile", in)
 	if err != nil {
 		return nil, err
@@ -433,7 +433,7 @@ func (g *Grpc) DumpPrivkeysFile(ctx context.Context, in *pb.ReqPrivkeysFile) (*p
 }
 
 // ImportPrivkeysFile imports private key from file.
-func (g *Grpc) ImportPrivkeysFile(ctx context.Context, in *pb.ReqPrivkeysFile) (*pb.Reply, error) {
+func (g *Grpc) ImportPrivkeysFile(_ context.Context, in *pb.ReqPrivkeysFile) (*pb.Reply, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "ImportPrivkeysFile", in)
 	if err != nil {
 		return nil, err
@@ -442,31 +442,31 @@ func (g *Grpc) ImportPrivkeysFile(ctx context.Context, in *pb.ReqPrivkeysFile) (
 }
 
 // Version version
-func (g *Grpc) Version(ctx context.Context, in *pb.ReqNil) (*pb.VersionInfo, error) {
+func (g *Grpc) Version(_ context.Context, _ *pb.ReqNil) (*pb.VersionInfo, error) {
 
 	return g.cli.Version()
 }
 
 // IsSync is the sync
-func (g *Grpc) IsSync(ctx context.Context, in *pb.ReqNil) (*pb.Reply, error) {
+func (g *Grpc) IsSync(_ context.Context, _ *pb.ReqNil) (*pb.Reply, error) {
 
 	return g.cli.IsSync()
 }
 
 // IsNtpClockSync is ntp clock sync
-func (g *Grpc) IsNtpClockSync(ctx context.Context, in *pb.ReqNil) (*pb.Reply, error) {
+func (g *Grpc) IsNtpClockSync(_ context.Context, _ *pb.ReqNil) (*pb.Reply, error) {
 
 	return g.cli.IsNtpClockSync()
 }
 
 // NetInfo net information
-func (g *Grpc) NetInfo(ctx context.Context, in *pb.P2PGetNetInfoReq) (*pb.NodeNetInfo, error) {
+func (g *Grpc) NetInfo(_ context.Context, in *pb.P2PGetNetInfoReq) (*pb.NodeNetInfo, error) {
 
 	return g.cli.GetNetInfo(in)
 }
 
 // GetFatalFailure return  fatal of failure
-func (g *Grpc) GetFatalFailure(ctx context.Context, in *pb.ReqNil) (*pb.Int32, error) {
+func (g *Grpc) GetFatalFailure(_ context.Context, in *pb.ReqNil) (*pb.Int32, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "GetFatalFailure", in)
 	if err != nil {
 		return nil, err
@@ -475,7 +475,7 @@ func (g *Grpc) GetFatalFailure(ctx context.Context, in *pb.ReqNil) (*pb.Int32, e
 }
 
 // CloseQueue close queue
-func (g *Grpc) CloseQueue(ctx context.Context, in *pb.ReqNil) (*pb.Reply, error) {
+func (g *Grpc) CloseQueue(_ context.Context, _ *pb.ReqNil) (*pb.Reply, error) {
 	go func() {
 		time.Sleep(time.Millisecond * 100)
 		_, err := g.cli.CloseQueue()
@@ -488,27 +488,27 @@ func (g *Grpc) CloseQueue(ctx context.Context, in *pb.ReqNil) (*pb.Reply, error)
 }
 
 // GetLastBlockSequence get last block sequence
-func (g *Grpc) GetLastBlockSequence(ctx context.Context, in *pb.ReqNil) (*pb.Int64, error) {
+func (g *Grpc) GetLastBlockSequence(_ context.Context, _ *pb.ReqNil) (*pb.Int64, error) {
 	return g.cli.GetLastBlockSequence()
 }
 
 // GetBlockByHashes get block by hashes
-func (g *Grpc) GetBlockByHashes(ctx context.Context, in *pb.ReqHashes) (*pb.BlockDetails, error) {
+func (g *Grpc) GetBlockByHashes(_ context.Context, in *pb.ReqHashes) (*pb.BlockDetails, error) {
 	return g.cli.GetBlockByHashes(in)
 }
 
 // GetSequenceByHash get block sequece by hash
-func (g *Grpc) GetSequenceByHash(ctx context.Context, in *pb.ReqHash) (*pb.Int64, error) {
+func (g *Grpc) GetSequenceByHash(_ context.Context, in *pb.ReqHash) (*pb.Int64, error) {
 	return g.cli.GetSequenceByHash(in)
 }
 
 // GetBlockBySeq get block with hash by seq
-func (g *Grpc) GetBlockBySeq(ctx context.Context, in *pb.Int64) (*pb.BlockSeq, error) {
+func (g *Grpc) GetBlockBySeq(_ context.Context, in *pb.Int64) (*pb.BlockSeq, error) {
 	return g.cli.GetBlockBySeq(in)
 }
 
 // SignRawTx signature rawtransaction
-func (g *Grpc) SignRawTx(ctx context.Context, in *pb.ReqSignRawTx) (*pb.ReplySignRawTx, error) {
+func (g *Grpc) SignRawTx(_ context.Context, in *pb.ReqSignRawTx) (*pb.ReplySignRawTx, error) {
 	reply, err := g.cli.ExecWalletFunc("wallet", "SignRawTx", in)
 	if err != nil {
 		return nil, err
@@ -517,7 +517,7 @@ func (g *Grpc) SignRawTx(ctx context.Context, in *pb.ReqSignRawTx) (*pb.ReplySig
 }
 
 // QueryRandNum query randHash from ticket
-func (g *Grpc) QueryRandNum(ctx context.Context, in *pb.ReqRandHash) (*pb.ReplyHash, error) {
+func (g *Grpc) QueryRandNum(_ context.Context, in *pb.ReqRandHash) (*pb.ReplyHash, error) {
 	reply, err := g.cli.Query(in.ExecName, "RandNumHash", in)
 	if err != nil {
 		return nil, err
@@ -526,7 +526,7 @@ func (g *Grpc) QueryRandNum(ctx context.Context, in *pb.ReqRandHash) (*pb.ReplyH
 }
 
 // GetFork get fork height by fork key
-func (g *Grpc) GetFork(ctx context.Context, in *pb.ReqKey) (*pb.Int64, error) {
+func (g *Grpc) GetFork(_ context.Context, in *pb.ReqKey) (*pb.Int64, error) {
 	pb.AssertConfig(g.cli)
 	cfg := g.cli.GetConfig()
 	keys := strings.Split(string(in.Key), "-")
@@ -537,22 +537,22 @@ func (g *Grpc) GetFork(ctx context.Context, in *pb.ReqKey) (*pb.Int64, error) {
 }
 
 // GetParaTxByTitle 通过seq以及title获取对应平行连的交易
-func (g *Grpc) GetParaTxByTitle(ctx context.Context, in *pb.ReqParaTxByTitle) (*pb.ParaTxDetails, error) {
+func (g *Grpc) GetParaTxByTitle(_ context.Context, in *pb.ReqParaTxByTitle) (*pb.ParaTxDetails, error) {
 	return g.cli.GetParaTxByTitle(in)
 }
 
 // LoadParaTxByTitle //获取拥有此title交易的区块高度
-func (g *Grpc) LoadParaTxByTitle(ctx context.Context, in *pb.ReqHeightByTitle) (*pb.ReplyHeightByTitle, error) {
+func (g *Grpc) LoadParaTxByTitle(_ context.Context, in *pb.ReqHeightByTitle) (*pb.ReplyHeightByTitle, error) {
 	return g.cli.LoadParaTxByTitle(in)
 }
 
 // GetParaTxByHeight //通过区块高度列表+title获取平行链交易
-func (g *Grpc) GetParaTxByHeight(ctx context.Context, in *pb.ReqParaTxByHeight) (*pb.ParaTxDetails, error) {
+func (g *Grpc) GetParaTxByHeight(_ context.Context, in *pb.ReqParaTxByHeight) (*pb.ParaTxDetails, error) {
 	return g.cli.GetParaTxByHeight(in)
 }
 
 // GetAccount 通过地址标签获取账户地址以及账户余额信息
-func (g *Grpc) GetAccount(ctx context.Context, in *pb.ReqGetAccount) (*pb.WalletAccount, error) {
+func (g *Grpc) GetAccount(_ context.Context, in *pb.ReqGetAccount) (*pb.WalletAccount, error) {
 	acc, err := g.cli.ExecWalletFunc("wallet", "WalletGetAccount", in)
 	if err != nil {
 		return nil, err
@@ -562,7 +562,7 @@ func (g *Grpc) GetAccount(ctx context.Context, in *pb.ReqGetAccount) (*pb.Wallet
 }
 
 // GetServerTime get server time
-func (g *Grpc) GetServerTime(ctx context.Context, in *pb.ReqNil) (*pb.ServerTime, error) {
+func (g *Grpc) GetServerTime(_ context.Context, _ *pb.ReqNil) (*pb.ServerTime, error) {
 	serverTime := &pb.ServerTime{
 		CurrentTimestamp: pb.Now().Unix(),
 	}
@@ -570,32 +570,32 @@ func (g *Grpc) GetServerTime(ctx context.Context, in *pb.ReqNil) (*pb.ServerTime
 }
 
 // GetCryptoList 获取加密算法列表
-func (g *Grpc) GetCryptoList(ctx context.Context, in *pb.ReqNil) (*pb.CryptoList, error) {
+func (g *Grpc) GetCryptoList(_ context.Context, _ *pb.ReqNil) (*pb.CryptoList, error) {
 	return g.cli.GetCryptoList(), nil
 }
 
 // GetAddressDrivers 获取已注册地址插件
-func (g *Grpc) GetAddressDrivers(ctx context.Context, in *pb.ReqNil) (*pb.AddressDrivers, error) {
+func (g *Grpc) GetAddressDrivers(_ context.Context, _ *pb.ReqNil) (*pb.AddressDrivers, error) {
 	return g.cli.GetAddressDrivers(), nil
 }
 
 // SendDelayTransaction send delay tx
-func (g *Grpc) SendDelayTransaction(ctx context.Context, in *pb.DelayTx) (*pb.Reply, error) {
+func (g *Grpc) SendDelayTransaction(_ context.Context, in *pb.DelayTx) (*pb.Reply, error) {
 	return g.cli.SendDelayTx(in, true)
 }
 
 // GetWalletRecoverAddress get recover addr
-func (g *Grpc) GetWalletRecoverAddress(ctx context.Context, in *pb.ReqGetWalletRecoverAddr) (*pb.ReplyString, error) {
+func (g *Grpc) GetWalletRecoverAddress(_ context.Context, in *pb.ReqGetWalletRecoverAddr) (*pb.ReplyString, error) {
 	return g.cli.GetWalletRecoverAddr(in)
 }
 
 // SignWalletRecoverTx sign wallet recover tx
-func (g *Grpc) SignWalletRecoverTx(ctx context.Context, in *pb.ReqSignWalletRecoverTx) (*pb.ReplySignRawTx, error) {
+func (g *Grpc) SignWalletRecoverTx(_ context.Context, in *pb.ReqSignWalletRecoverTx) (*pb.ReplySignRawTx, error) {
 	return g.cli.SignWalletRecoverTx(in)
 }
 
 // GetFinalizedBlock get finalized block choice
-func (g *Grpc) GetFinalizedBlock(ctx context.Context, in *pb.ReqNil) (*pb.SnowChoice, error) {
+func (g *Grpc) GetFinalizedBlock(_ context.Context, _ *pb.ReqNil) (*pb.SnowChoice, error) {
 
 	choice, err := g.cli.GetFinalizedBlock()
 	if err != nil {
@@ -629,28 +629,28 @@ func (g *Grpc) GetChainConfig(ctx context.Context, in *pb.ReqNil) (*pb.ChainConf
 }
 
 // ConvertExectoAddr 根据执行器的名字创建地址
-func (g *Grpc) ConvertExectoAddr(ctx context.Context, in *pb.ReqString) (*pb.ReplyString, error) {
+func (g *Grpc) ConvertExectoAddr(_ context.Context, in *pb.ReqString) (*pb.ReplyString, error) {
 	addr := address.ExecAddress(in.GetData())
 	return &pb.ReplyString{Data: addr}, nil
 }
 
 // GetCoinSymbol get coin symbol
-func (g *Grpc) GetCoinSymbol(ctx context.Context, in *pb.ReqNil) (*pb.ReplyString, error) {
+func (g *Grpc) GetCoinSymbol(_ context.Context, _ *pb.ReqNil) (*pb.ReplyString, error) {
 	return &pb.ReplyString{Data: g.cli.GetConfig().GetCoinSymbol()}, nil
 }
 
 // GetBlockSequences ...
-func (g *Grpc) GetBlockSequences(ctx context.Context, in *pb.ReqBlocks) (*pb.BlockSequences, error) {
+func (g *Grpc) GetBlockSequences(_ context.Context, in *pb.ReqBlocks) (*pb.BlockSequences, error) {
 	return g.cli.GetBlockSequences(in)
 }
 
 // AddPushSubscribe ...
-func (g *Grpc) AddPushSubscribe(ctx context.Context, in *pb.PushSubscribeReq) (*pb.ReplySubscribePush, error) {
+func (g *Grpc) AddPushSubscribe(_ context.Context, in *pb.PushSubscribeReq) (*pb.ReplySubscribePush, error) {
 	return g.cli.AddPushSubscribe(in)
 }
 
 // ListPushes  列举推送服务
-func (g *Grpc) ListPushes(ctx context.Context, in *pb.ReqNil) (*pb.PushSubscribes, error) {
+func (g *Grpc) ListPushes(_ context.Context, _ *pb.ReqNil) (*pb.PushSubscribes, error) {
 	resp, err := g.cli.ListPushes()
 	if err != nil {
 		return nil, err
@@ -659,7 +659,7 @@ func (g *Grpc) ListPushes(ctx context.Context, in *pb.ReqNil) (*pb.PushSubscribe
 }
 
 // GetPushSeqLastNum  Get Seq Call Back Last Num
-func (g *Grpc) GetPushSeqLastNum(ctx context.Context, in *pb.ReqString) (*pb.Int64, error) {
+func (g *Grpc) GetPushSeqLastNum(_ context.Context, in *pb.ReqString) (*pb.Int64, error) {
 	return g.cli.GetPushSeqLastNum(in)
 }
 
@@ -725,7 +725,7 @@ func (g *Grpc) SubEvent(in *pb.ReqSubscribe, resp pb.Chain33_SubEventServer) err
 }
 
 // UnSubEvent 取消订阅
-func (g *Grpc) UnSubEvent(ctx context.Context, in *pb.ReqString) (*pb.Reply, error) {
+func (g *Grpc) UnSubEvent(_ context.Context, in *pb.ReqString) (*pb.Reply, error) {
 	//删除缓存的TopicID
 	err := g.delSubInfo(in.GetData(), nil)
 	if err != nil {

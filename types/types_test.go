@@ -30,6 +30,13 @@ func TestAllowExecName(t *testing.T) {
 	isok := IsAllowExecName([]byte("a"), []byte("a"))
 	assert.Equal(t, isok, false)
 
+	AllowUserExec = append(AllowUserExec, []byte("pq"))
+	assert.True(t, IsAllowExecName([]byte("pq"), []byte("pq")),
+		"an explicitly configured system executor may use a name shorter than 3 bytes")
+	assert.True(t, IsAllowExecName([]byte("pq"), []byte("user.p.guodun.pq")))
+	assert.False(t, IsAllowExecName([]byte("xy"), []byte("xy")),
+		"an unconfigured short name must remain rejected")
+
 	isok = IsAllowExecName([]byte("coins"), []byte("coins"))
 	assert.Equal(t, isok, true)
 
@@ -236,9 +243,8 @@ func genPrefixEdge(prefix []byte) (r []byte) {
 		if r[i] < 0xff {
 			r[i]++
 			break
-		} else {
-			i--
 		}
+		i--
 	}
 
 	return r
@@ -254,7 +260,8 @@ func (t *StoreListReply) IterateCallBack(key, value []byte) bool {
 		t.Keys = append(t.Keys, cloneByte(key))
 		t.Values = append(t.Values, cloneByte(value))
 		return false
-	} else if t.Mode == 2 { //prefix + suffix
+	}
+	if t.Mode == 2 { //prefix + suffix
 		if len(key) > len(t.Suffix) {
 			if string(key[len(key)-len(t.Suffix):]) == string(t.Suffix) {
 				t.Num++
@@ -268,10 +275,9 @@ func (t *StoreListReply) IterateCallBack(key, value []byte) bool {
 			return false
 		}
 		return false
-	} else {
-		fmt.Println("StoreListReply.IterateCallBack unsupported mode", "mode", t.Mode)
-		return true
 	}
+	fmt.Println("StoreListReply.IterateCallBack unsupported mode", "mode", t.Mode)
+	return true
 }
 
 func cloneByte(v []byte) []byte {

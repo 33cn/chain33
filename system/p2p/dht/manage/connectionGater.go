@@ -91,7 +91,7 @@ func (s *Conngater) checkWhitePeerList(p peer.ID) bool {
 
 // InterceptAddrDial tests whether we're permitted to dial the specified
 // multiaddr for the given peer.
-func (s *Conngater) InterceptAddrDial(p peer.ID, m multiaddr.Multiaddr) (allow bool) {
+func (s *Conngater) InterceptAddrDial(p peer.ID, _ multiaddr.Multiaddr) (allow bool) {
 	return !s.blacklist.Has(p.String())
 }
 
@@ -134,7 +134,7 @@ func (s *Conngater) checkWhitAddr(addr multiaddr.Multiaddr) bool {
 
 // InterceptSecured tests whether a given connection, now authenticated,
 // is allowed.
-func (s *Conngater) InterceptSecured(_ network.Direction, p peer.ID, n network.ConnMultiaddrs) (allow bool) {
+func (s *Conngater) InterceptSecured(_ network.Direction, p peer.ID, _ network.ConnMultiaddrs) (allow bool) {
 	return !s.blacklist.Has(p.String())
 }
 

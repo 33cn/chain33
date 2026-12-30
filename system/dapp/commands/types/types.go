@@ -10,11 +10,11 @@ import (
 )
 
 var (
-	secp_256k1 = "secp256k1"
-	sm_2       = "sm2"
-	ed_25519   = "ed25519"
+	signTypeSecp256k1 = "secp256k1"
+	signTypeSM2       = "sm2"
+	signTypeEd25519   = "ed25519"
 
-	default_uid = []byte{0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38}
+	defaultUID = []byte{0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38}
 )
 
 // AccountsResult defines accountsresult command
@@ -67,6 +67,7 @@ type TxResult struct {
 	Next       string              `json:"next,omitempty"`
 	Hash       string              `json:"hash,omitempty"`
 	ChainID    int32               `json:"chainID,"`
+	Version    int32               `json:"version,omitempty"`
 }
 
 // ReceiptAccountTransfer defines receipt account transfer

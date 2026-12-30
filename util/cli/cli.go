@@ -67,7 +67,7 @@ func Run(RPCAddr, ParaName, name string) {
 	closeCmd := &cobra.Command{
 		Use:   "close",
 		Short: "Close " + chain33Cfg.GetTitle(),
-		Run: func(cmd *cobra.Command, args []string) {
+		Run: func(cmd *cobra.Command, _ []string) {
 			rpcLaddr, err := cmd.Flags().GetString("rpc_laddr")
 			if err != nil {
 				panic(err)
@@ -110,6 +110,7 @@ func Run(RPCAddr, ParaName, name string) {
 	chain33Cfg.S("RPCAddr", RPCAddr)
 	chain33Cfg.S("ParaName", ParaName)
 	rootCmd.PersistentFlags().String("rpc_laddr", chain33Cfg.GStr("RPCAddr"), "http url")
+	rootCmd.PersistentFlags().String("send_rpc_addr", "", "http url used only to broadcast signed transactions, defaults to rpc_laddr")
 	rootCmd.PersistentFlags().String("paraName", chain33Cfg.GStr("ParaName"), "parachain")
 	rootCmd.PersistentFlags().String("title", chain33Cfg.GetTitle(), "get title name")
 	rootCmd.PersistentFlags().MarkHidden("title")

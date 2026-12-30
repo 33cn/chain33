@@ -278,9 +278,8 @@ func (c *Chain33Config) chain33CfgInit(cfg *Config) {
 		} else {
 			if c.isPara() {
 				panic("must config CoinSymbol in para chain")
-			} else {
-				c.coinSymbol = DefaultCoinsSymbol
 			}
+			c.coinSymbol = DefaultCoinsSymbol
 		}
 
 		//配置coinPrecision支持0~8, 最大8,也就是1e8
@@ -307,10 +306,12 @@ func (c *Chain33Config) chain33CfgInit(cfg *Config) {
 		}
 
 	}
+	if c.isLocal() {
+		c.setChainConfig("Debug", true)
+	}
 	if c.needSetForkZero() { //local 只用于单元测试
 		if c.isLocal() {
 			c.forks.setLocalFork()
-			c.setChainConfig("Debug", true)
 		} else {
 			c.forks.setForkForParaZero()
 		}
@@ -319,12 +320,20 @@ func (c *Chain33Config) chain33CfgInit(cfg *Config) {
 			c.initForkConfig(cfg.Fork)
 		}
 	}
+	// CIP-002 P1: ForkQuantumV1 is the governance activation switch for the
+	// leanSPHINCS crypto driver and the pq-v2 address driver.
+	c.applyQuantumForkActivation()
 	// 更新fork配置信息
 	if c.mver != nil {
 		c.mver.UpdateFork(c.forks)
 	}
 	// 黑名单快照依赖最终的fork高度与mver版本表，必须在两者都就绪之后构建
 	c.initAccountBlacklist(cfg)
+	// leanSPHINCS 与 pq-v2 地址驱动必须同时启用且启用高度一致，否则会出现
+	// 签名可按 pq 地址派生付款人、收款地址却仍被拒绝的本地配置。
+	if err := c.CheckPQConfig(); err != nil {
+		panic(err)
+	}
 }
 
 // 只检查是否是10的指数，不限制最大精度
@@ -335,9 +344,18 @@ func checkPrecision(precision int64) bool {
 	return precision == int64(calc)
 }
 
+// needSetForkZero reports whether the chain should use the legacy all-fork-zero
+// test defaults. An explicit [fork.system] section is always honored, including
+// for local development chains.
+//
+// Upgrade note: existing local configs that only list part of [fork.system]
+// now enter the complete fork check and fail at startup until all registered
+// forks (including the three Quantum keys and [fork.sub.pq]) are present.
+// With DisableForkCheck=true the check is skipped, but forks missing from the
+// explicit section keep their registered test-net heights instead of all zero.
 func (c *Chain33Config) needSetForkZero() bool {
 	if c.isLocal() {
-		return true
+		return c.mcfg == nil || c.mcfg.Fork == nil || c.mcfg.Fork.System == nil
 	} else if c.isPara() &&
 		(c.mcfg == nil || c.mcfg.Fork == nil || c.mcfg.Fork.System == nil) &&
 		!c.mcfg.EnableParaFork {
@@ -489,9 +507,8 @@ func (c *Chain33Config) S(key string, value interface{}) {
 	if strings.HasPrefix(key, "config.") {
 		if !c.isLocal() && !c.isTestPara() { //only local and test para can modify for test
 			panic("prefix config. is readonly")
-		} else {
-			tlog.Error("modify " + key + " is only for test")
 		}
+		tlog.Error("modify " + key + " is only for test")
 	}
 	c.setChainConfig(key, value)
 }

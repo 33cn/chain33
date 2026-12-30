@@ -106,10 +106,9 @@ func (chain *BlockChain) FastDownLoadBlocks() {
 			chain.UpdateDownloadSyncStatus(normalDownLoadMode)
 			synlog.Info("FastDownLoadBlocks:waitTimeDownLoad:quit!", "curheight", curheight, "peerMaxBlkHeight", peerMaxBlkHeight, "pids", pids)
 			break
-		} else {
-			synlog.Info("FastDownLoadBlocks task sleep 1 second !")
-			time.Sleep(time.Second)
 		}
+		synlog.Info("FastDownLoadBlocks task sleep 1 second !")
+		time.Sleep(time.Second)
 	}
 }
 
@@ -158,16 +157,14 @@ func (chain *BlockChain) ReadBlockToExec(height int64, isNewStart bool) {
 					}
 					time.Sleep(time.Second)
 					continue
-				} else {
-					synlog.Info("ReadBlockToExec:ReadBlockByHeight", "height", curheight+1, "peerMaxBlkHeight", peerMaxBlkHeight, "err", err)
-					time.Sleep(time.Second)
-					continue
 				}
-			} else {
-				chain.cancelDownLoadFlag(isNewStart)
-				synlog.Error("ReadBlockToExec:ReadBlockByHeight", "height", curheight+1, "peerMaxBlkHeight", peerMaxBlkHeight, "err", err)
-				break
+				synlog.Info("ReadBlockToExec:ReadBlockByHeight", "height", curheight+1, "peerMaxBlkHeight", peerMaxBlkHeight, "err", err)
+				time.Sleep(time.Second)
+				continue
 			}
+			chain.cancelDownLoadFlag(isNewStart)
+			synlog.Error("ReadBlockToExec:ReadBlockByHeight:timeout", "height", curheight+1, "peerMaxBlkHeight", peerMaxBlkHeight, "err", err)
+			break
 		}
 		_, ismain, isorphan, err := chain.ProcessBlock(false, &types.BlockDetail{Block: block}, "download", true, -1)
 		if err != nil {
@@ -482,10 +479,9 @@ func (chain *BlockChain) ChunkDownLoadBlocks() {
 			synlog.Info("ChunkDownLoadBlocks:waitTimeDownLoad:quit!", "curheight", curheight, "peerMaxBlkHeight", peerMaxBlkHeight, "pids", pids)
 			chain.UpdateDownloadSyncStatus(normalDownLoadMode)
 			break
-		} else {
-			synlog.Info("ChunkDownLoadBlocks task sleep 5 second !")
-			time.Sleep(time.Second * 5)
 		}
+		synlog.Info("ChunkDownLoadBlocks task sleep 5 second !")
+		time.Sleep(time.Second * 5)
 	}
 	synlog.Info("ChunkDownLoadBlocks out", "curHeight", curHeight, "lastTempHight", lastTempHight)
 }

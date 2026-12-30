@@ -88,12 +88,12 @@ func (client *Client) CreateGenesisTx() (ret []*types.Transaction) {
 }
 
 // ProcEvent false
-func (client *Client) ProcEvent(msg *queue.Message) bool {
+func (client *Client) ProcEvent(_ *queue.Message) bool {
 	return false
 }
 
 // CheckBlock solo没有交易时返回错误
-func (client *Client) CheckBlock(parent *types.Block, current *types.BlockDetail) error {
+func (client *Client) CheckBlock(_ *types.Block, current *types.BlockDetail) error {
 	if len(current.Block.Txs) == 0 {
 		return types.ErrEmptyTx
 	}
@@ -159,6 +159,6 @@ func (client *Client) CreateBlock() {
 }
 
 // CmpBestBlock 比较newBlock是不是最优区块
-func (client *Client) CmpBestBlock(newBlock *types.Block, cmpBlock *types.Block) bool {
+func (client *Client) CmpBestBlock(_ *types.Block, _ *types.Block) bool {
 	return false
 }

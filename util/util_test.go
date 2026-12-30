@@ -20,6 +20,7 @@ import (
 	qmocks "github.com/33cn/chain33/queue/mocks"
 	_ "github.com/33cn/chain33/system/crypto/secp256k1"
 	_ "github.com/33cn/chain33/system/dapp/coins/types"
+	_ "github.com/33cn/chain33/system/dapp/pq/types"
 	"github.com/33cn/chain33/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -362,7 +363,7 @@ func TestCheckDupTx(t *testing.T) {
 	assert.NoError(t, err)
 }
 
-func TestReportErrEventToFront(t *testing.T) {
+func TestReportErrEventToFront(_ *testing.T) {
 	logger := log.New("test")
 	client := &testClient{}
 	client.On("SendTimeout", mock.Anything, mock.Anything, mock.Anything).Return(nil)

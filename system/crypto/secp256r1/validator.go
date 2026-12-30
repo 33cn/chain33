@@ -269,7 +269,7 @@ func (validator *ecdsaValidator) setupCRLs(conf *core.AuthConfig) error {
 	return nil
 }
 
-func (validator *ecdsaValidator) finalizeSetupCAs(config *core.AuthConfig) error {
+func (validator *ecdsaValidator) finalizeSetupCAs(_ *core.AuthConfig) error {
 	for _, cert := range append(append([]*x509.Certificate{}, validator.rootCerts...), validator.intermediateCerts...) {
 		if !isCACert(cert) {
 			return fmt.Errorf("CA Certificate did not have the Subject Key Identifier extension, (SN: %s)", cert.SerialNumber)

@@ -1,3 +1,4 @@
+// Package types assembles Ethereum transactions into chain33 transactions.
 package types
 
 import (

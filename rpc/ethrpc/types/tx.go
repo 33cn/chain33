@@ -112,7 +112,7 @@ func CaculateRealV(v *big.Int, chainID uint64, txTyppe uint8) (byte, error) {
 	case etypes.AccessListTxType:
 		return byte(v.Uint64() - 27), nil
 	default:
-		return 0, fmt.Errorf(fmt.Sprintf("no support this tx type:%v", txTyppe))
+		return 0, fmt.Errorf("no support this tx type:%v", txTyppe)
 	}
 
 }

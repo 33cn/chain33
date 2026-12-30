@@ -41,7 +41,7 @@ func addCommitDelayFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("delaytime")
 }
 
-func createCommintDelayTx(cmd *cobra.Command, args []string) {
+func createCommintDelayTx(cmd *cobra.Command, _ []string) {
 	delayTx, _ := cmd.Flags().GetString("delaytx")
 	delayTime, _ := cmd.Flags().GetInt64("delaytime")
 

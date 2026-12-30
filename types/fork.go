@@ -44,6 +44,45 @@ const ForkEthSignEnvelope = "ForkEthSignEnvelope"
 // 关闭(缺省 MaxHeight 或配置为 -1)时保持旧行为, 历史区块按旧规则重放。
 const ForkEthSignEnvelopeV2 = "ForkEthSignEnvelopeV2"
 
+// ForkEthSignEnvelopeV3 补齐 ForkEthSignEnvelopeV2 对执行失败交易的遗漏, 配置在 [fork.system] 节。
+// V2 的扣费前 nonce 校验只挡住了执行成功的交易: 执行失败的交易在 ExecLocal 运行前就返回,
+// 区块执行期间存储的 EVM nonce 不会前进, 同一笔 eth 交易改写 Expire 造出的后续变体仍能
+// 通过校验、被留在区块里并再次扣费。启用后, 被保留但执行失败的 eth 签名信封交易会推进
+// 存储的 EVM nonce, 后续变体在扣费前被拒绝。需同时开启 ForkEthSignEnvelope 与 V2。
+// 关闭(缺省 MaxHeight 或配置为 -1)时保持旧行为, 历史区块按旧规则重放。
+// 注意: 必须配置为未来高度。对已包含"同一区块内重复出现同一嵌入 eth 交易变体"的历史
+// 高度生效时, 重放会在扣费前的 gate 处得到与该块执行时不同的结论, 验证节点会拒绝该块。
+const ForkEthSignEnvelopeV3 = "ForkEthSignEnvelopeV3"
+
+// ForkQuantumV1 is the CIP-002 P1 activation height for the post-quantum
+// migration primitives: the pq system executor (Enroll/Rotate/Migrate) is
+// registered from this height, and the config loader sets the leanSPHINCS
+// crypto driver and pq-v2 address driver enable heights to this same height.
+// The stage-A local enable switches remain available when the fork is off.
+// The default is off (MaxHeight): existing chains keep their old behaviour
+// until they explicitly configure a height in [fork.system].
+const ForkQuantumV1 = "ForkQuantumV1"
+
+// ForkQuantumEnrollClose closes the enrollment window from this height. CIP-002
+// requires the window to close before the expected Q-day, not at P3; governance
+// configures this height accordingly. Enroll is rejected at or after this height
+// (and at or after ForkQuantumSunset even when the close height is unset). When
+// configured, it must be greater than ForkQuantumV1 and not greater than
+// ForkQuantumSunset.
+// The default is off (MaxHeight).
+const ForkQuantumEnrollClose = "ForkQuantumEnrollClose"
+
+// ForkQuantumSunset is the CIP-002 P3 activation height. From this height the
+// transaction check accepts only signatures from crypto drivers that declare
+// themselves quantum-safe (crypto.QuantumSafeSigner), such as leanSPHINCS; legacy
+// elliptic curve signatures are rejected for every transaction, including
+// consensus transactions whose plugins must migrate separately
+// (CIP-002 4.11.2/4.11.3). Enroll is closed from this height; Migrate and Rotate
+// stay available through the pq executor.
+// When configured, it must be greater than ForkQuantumV1.
+// The default is off (MaxHeight) until governance configures a height.
+const ForkQuantumSunset = "ForkQuantumSunset"
+
 // Forks fork分叉结构体
 type Forks struct {
 	forks map[string]int64
@@ -185,6 +224,13 @@ func (f *Forks) RegisterSystemFork() {
 	f.SetFork(ForkEthSignEnvelope, MaxHeight)
 	// eth 信封的收尾修复, 同上默认关闭。
 	f.SetFork(ForkEthSignEnvelopeV2, MaxHeight)
+	// eth 信封执行失败交易的 nonce 收尾修复, 同上默认关闭。
+	f.SetFork(ForkEthSignEnvelopeV3, MaxHeight)
+	// CIP-002 阶段 B 的 pq 执行器与旧签名日落, 代码默认关闭;
+	// 主网/测试网需在 [fork.system] 中显式配置治理确认的高度。
+	f.SetFork(ForkQuantumV1, MaxHeight)
+	f.SetFork(ForkQuantumEnrollClose, MaxHeight)
+	f.SetFork(ForkQuantumSunset, MaxHeight)
 	// 创世动作只允许在高度 0 执行。历史链上只有执行器自身漏写 height 校验时才可能
 	// 在高度 != 0 成功执行创世动作(属于缺陷), 因此该分叉默认按 0 生效;
 	// 若某条链确认历史区块中存在此类交易, 需在 [fork.system] 中显式配置为 -1 或未来高度。
@@ -196,6 +242,12 @@ func (f *Forks) setLocalFork() {
 	f.SetAllFork(0)
 	f.ReplaceFork("ForkBlockHash", 1)
 	f.ReplaceFork("ForkRootHash", 1)
+	// CIP-002 P3 rejects legacy signatures; local/para chains without an
+	// explicit [fork] section must not enable it implicitly. A chain with an
+	// explicit fork section is initialized from that section instead of here.
+	f.ReplaceFork(ForkQuantumV1, MaxHeight)
+	f.ReplaceFork(ForkQuantumEnrollClose, MaxHeight)
+	f.ReplaceFork(ForkQuantumSunset, MaxHeight)
 }
 
 // paraName not used currently
@@ -203,6 +255,9 @@ func (f *Forks) setForkForParaZero() {
 	f.SetAllFork(0)
 	f.ReplaceFork("ForkBlockHash", 1)
 	f.ReplaceFork("ForkRootHash", 1)
+	f.ReplaceFork(ForkQuantumV1, MaxHeight)
+	f.ReplaceFork(ForkQuantumEnrollClose, MaxHeight)
+	f.ReplaceFork(ForkQuantumSunset, MaxHeight)
 }
 
 // IsFork 是否系统 fork高度

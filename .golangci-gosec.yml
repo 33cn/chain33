@@ -1,0 +1,34 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - gosec
+  settings:
+    gosec:
+      excludes:
+        - G108
+        - G204
+        - G306
+        - G404
+        - G114
+        - G115
+        - G406
+        - G507
+        # golangci-lint v2.16.0 内置的 gosec v2.30.0 新增报告的规则；
+        # 为保持升级前的门禁范围，先不启用。
+        - G118
+        - G407
+        - G602
+        - G702
+        - G703
+        - G706
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    paths:
+      - "(^|/)commands(/|$)"

@@ -36,7 +36,7 @@ func (t testConn) ID() string {
 }
 
 // NewStream constructs a new Stream over this conn.
-func (t testConn) NewStream(ctx context.Context) (network.Stream, error) { return nil, nil }
+func (t testConn) NewStream(_ context.Context) (network.Stream, error) { return nil, nil }
 
 // GetStreams returns all open streams over this conn.
 func (t testConn) GetStreams() []network.Stream { return nil }
@@ -52,6 +52,14 @@ func (t testConn) IsClosed() bool {
 
 func (t testConn) Scope() network.ConnScope {
 	return &network.NullScope{}
+}
+
+func (t testConn) As(_ any) bool {
+	return false
+}
+
+func (t testConn) CloseWithError(_ network.ConnErrorCode) error {
+	return nil
 }
 
 func newtestConn(stat network.ConnStats) network.Conn {

@@ -226,6 +226,16 @@ ForkGenesisOnlyAtHeightZero=0
 # eth 签名交易的 chain33 信封校验；-1 表示关闭
 ForkEthSignEnvelope=-1
 ForkEthSignEnvelopeV2=-1
+ForkEthSignEnvelopeV3=-1
+# CIP-002 阶段 B: pq 系统执行器(Enroll/Rotate/Migrate)启用高度; -1 表示关闭
+ForkQuantumV1=-1
+# CIP-002 阶段 B: 预登记(Enroll)窗口关闭高度; 必须在预期 Q-day 前, 最晚不晚于日落; -1 表示关闭
+ForkQuantumEnrollClose=-1
+# CIP-002 阶段 B: 旧椭圆曲线签名日落高度; -1 表示关闭
+ForkQuantumSunset=-1
+[fork.sub.pq]
+Enable=-1
+
 [fork.sub.coins]
 Enable=0
 

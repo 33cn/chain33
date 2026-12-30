@@ -34,7 +34,7 @@ func Test_trace(t *testing.T) {
 	msgChan := make(chan SubMsg, msgNum)
 	testDone := make(chan struct{})
 
-	pt.addSubscriber(topic, func(tp string, msg SubMsg) {
+	pt.addSubscriber(topic, func(_ string, msg SubMsg) {
 		msgChan <- msg
 	})
 

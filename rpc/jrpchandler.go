@@ -224,7 +224,7 @@ func (c *Chain33) GetBlocks(in rpctypes.BlockParam, result *interface{}) error {
 }
 
 // GetLastHeader get last header
-func (c *Chain33) GetLastHeader(in *types.ReqNil, result *interface{}) error {
+func (c *Chain33) GetLastHeader(_ *types.ReqNil, result *interface{}) error {
 	reply, err := c.cli.GetLastHeader()
 	if err != nil {
 		return err
@@ -422,7 +422,7 @@ func (c *Chain33) GetMempool(in *types.ReqGetMempool, result *interface{}) error
 }
 
 // GetAccountsV2 get accounts for version 2
-func (c *Chain33) GetAccountsV2(in *types.ReqNil, result *interface{}) error {
+func (c *Chain33) GetAccountsV2(_ *types.ReqNil, result *interface{}) error {
 	req := &types.ReqAccountList{WithoutBalance: false}
 	return c.GetAccounts(req, result)
 }
@@ -705,7 +705,7 @@ func (c *Chain33) GetHeaders(in *types.ReqBlocks, result *interface{}) error {
 }
 
 // GetLastMemPool get  contents in last mempool
-func (c *Chain33) GetLastMemPool(in *types.ReqNil, result *interface{}) error {
+func (c *Chain33) GetLastMemPool(_ *types.ReqNil, result *interface{}) error {
 	reply, err := c.cli.GetLastMempool()
 	if err != nil {
 		return err
@@ -993,7 +993,7 @@ func (c *Chain33) ImportPrivkeysFile(in *types.ReqPrivkeysFile, result *interfac
 }
 
 // Version get software version
-func (c *Chain33) Version(in *types.ReqNil, result *interface{}) error {
+func (c *Chain33) Version(_ *types.ReqNil, result *interface{}) error {
 	resp, err := c.cli.Version()
 	if err != nil {
 		return err
@@ -1013,7 +1013,7 @@ func (c *Chain33) GetTotalCoins(in *types.ReqGetTotalCoins, result *interface{})
 }
 
 // IsSync is sync or not
-func (c *Chain33) IsSync(in *types.ReqNil, result *interface{}) error {
+func (c *Chain33) IsSync(_ *types.ReqNil, result *interface{}) error {
 	reply, err := c.cli.IsSync()
 	if err != nil {
 		return err
@@ -1027,7 +1027,7 @@ func (c *Chain33) IsSync(in *types.ReqNil, result *interface{}) error {
 }
 
 // IsNtpClockSync  is ntp clock sync
-func (c *Chain33) IsNtpClockSync(in *types.ReqNil, result *interface{}) error {
+func (c *Chain33) IsNtpClockSync(_ *types.ReqNil, result *interface{}) error {
 	reply, err := c.cli.IsNtpClockSync()
 	if err != nil {
 		return err
@@ -1096,7 +1096,7 @@ func (c *Chain33) GetNetInfo(in *types.P2PGetNetInfoReq, result *interface{}) er
 }
 
 // GetFatalFailure return fatal failure
-func (c *Chain33) GetFatalFailure(in *types.ReqNil, result *interface{}) error {
+func (c *Chain33) GetFatalFailure(_ *types.ReqNil, result *interface{}) error {
 	reply, err := c.cli.ExecWalletFunc("wallet", "FatalFailure", &types.ReqNil{})
 	if err != nil {
 		return err
@@ -1136,7 +1136,7 @@ func (c *Chain33) DecodeRawTransaction(in *types.ReqDecodeRawTransaction, result
 }
 
 // GetTimeStatus get status of time
-func (c *Chain33) GetTimeStatus(in *types.ReqNil, result *interface{}) error {
+func (c *Chain33) GetTimeStatus(_ *types.ReqNil, result *interface{}) error {
 	reply, err := c.cli.GetTimeStatus()
 	if err != nil {
 		return err
@@ -1151,7 +1151,7 @@ func (c *Chain33) GetTimeStatus(in *types.ReqNil, result *interface{}) error {
 }
 
 // GetServerTime get server time
-func (c *Chain33) GetServerTime(in *types.ReqNil, result *interface{}) error {
+func (c *Chain33) GetServerTime(_ *types.ReqNil, result *interface{}) error {
 
 	serverTime := &types.ServerTime{
 		CurrentTimestamp: types.Now().Unix(),
@@ -1161,7 +1161,7 @@ func (c *Chain33) GetServerTime(in *types.ReqNil, result *interface{}) error {
 }
 
 // CloseQueue close queue
-func (c *Chain33) CloseQueue(in *types.ReqNil, result *interface{}) error {
+func (c *Chain33) CloseQueue(_ *types.ReqNil, result *interface{}) error {
 	go func() {
 		time.Sleep(time.Millisecond * 100)
 		_, err := c.cli.CloseQueue()
@@ -1175,7 +1175,7 @@ func (c *Chain33) CloseQueue(in *types.ReqNil, result *interface{}) error {
 }
 
 // GetLastBlockSequence get sequence last block
-func (c *Chain33) GetLastBlockSequence(in *types.ReqNil, result *interface{}) error {
+func (c *Chain33) GetLastBlockSequence(_ *types.ReqNil, result *interface{}) error {
 	resp, err := c.cli.GetLastBlockSequence()
 	if err != nil {
 		return err
@@ -1273,7 +1273,7 @@ func (c *Chain33) AddPushSubscribe(in *types.PushSubscribeReq, result *interface
 }
 
 // ListPushes  List Seq CallBack
-func (c *Chain33) ListPushes(in *types.ReqNil, result *interface{}) error {
+func (c *Chain33) ListPushes(_ *types.ReqNil, result *interface{}) error {
 	resp, err := c.cli.ListPushes()
 	if err != nil {
 		return err
@@ -1358,7 +1358,7 @@ func fmtAccount(balances []*types.Account) []*rpctypes.Account {
 }
 
 // GetCoinSymbol get coin symbol
-func (c *Chain33) GetCoinSymbol(in *types.ReqNil, result *interface{}) error {
+func (c *Chain33) GetCoinSymbol(_ *types.ReqNil, result *interface{}) error {
 	cfg := c.cli.GetConfig()
 	symbol := cfg.GetCoinSymbol()
 	resp := types.ReplyString{Data: symbol}
@@ -1560,19 +1560,19 @@ func (c *Chain33) QueryChain(in rpctypes.ChainExecutor, result *interface{}) err
 }
 
 // GetChainID 获取chain ID
-func (c *Chain33) GetChainID(in *types.ReqNil, result *interface{}) error {
+func (c *Chain33) GetChainID(_ *types.ReqNil, result *interface{}) error {
 	*result = &rpctypes.ChainIDInfo{ChainID: c.cli.GetConfig().GetChainID()}
 	return nil
 }
 
 // GetCryptoList 获取加密列表
-func (c *Chain33) GetCryptoList(in *types.ReqNil, result *interface{}) error {
+func (c *Chain33) GetCryptoList(_ *types.ReqNil, result *interface{}) error {
 	*result = c.cli.GetCryptoList()
 	return nil
 }
 
 // GetAddressDrivers 获取系统已注册地址插件
-func (c *Chain33) GetAddressDrivers(in *types.ReqNil, result *interface{}) error {
+func (c *Chain33) GetAddressDrivers(_ *types.ReqNil, result *interface{}) error {
 	*result = c.cli.GetAddressDrivers()
 	return nil
 }
@@ -1616,7 +1616,7 @@ func (c *Chain33) SignWalletRecoverTx(req *types.ReqSignWalletRecoverTx, result 
 }
 
 // GetChainConfig 获取chain config 参数
-func (c *Chain33) GetChainConfig(in *types.ReqNil, result *interface{}) error {
+func (c *Chain33) GetChainConfig(_ *types.ReqNil, result *interface{}) error {
 	cfg := c.cli.GetConfig()
 	currentH := int64(0)
 	lastH, err := c.cli.GetLastHeader()
@@ -1706,7 +1706,7 @@ func (c *Chain33) ClosePeer(in *types.SetPeer, result *interface{}) error {
 }
 
 // GetFinalizedBlock get finalized block choice
-func (c *Chain33) GetFinalizedBlock(in *types.ReqNil, result *interface{}) error {
+func (c *Chain33) GetFinalizedBlock(_ *types.ReqNil, result *interface{}) error {
 
 	choice, err := c.cli.GetFinalizedBlock()
 	if err != nil {

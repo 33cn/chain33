@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/ioutil"
 	"net/http"
@@ -99,7 +100,7 @@ func (client *JSONClient) Call(method string, params, resp interface{}) error {
 		if x == "" {
 			x = "unspecified error"
 		}
-		return fmt.Errorf(x)
+		return errors.New(x)
 	}
 	if cresp.Result == nil {
 		return types.ErrEmpty

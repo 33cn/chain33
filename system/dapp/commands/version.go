@@ -22,7 +22,7 @@ func VersionCmd() *cobra.Command {
 	return cmd
 }
 
-func version(cmd *cobra.Command, args []string) {
+func version(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	var res types.VersionInfo
 	ctx := jsonclient.NewRPCCtx(rpcLaddr, "Chain33.Version", nil, &res)

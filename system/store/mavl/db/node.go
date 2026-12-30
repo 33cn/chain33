@@ -42,7 +42,7 @@ func NewNode(key []byte, value []byte) *Node {
 // MakeNode 从数据库中读取数据，创建Node
 // NOTE: The hash is not saved or set.  The caller should set the hash afterwards.
 // (Presumably the caller already has the hash)
-func MakeNode(buf []byte, t *Tree) (node *Node, err error) {
+func MakeNode(buf []byte, _ *Tree) (node *Node, err error) {
 	node = &Node{}
 
 	var storeNode types.StoreNode
@@ -103,11 +103,11 @@ func (node *Node) get(t *Tree, key []byte) (index int32, value []byte, exists bo
 		cmp := bytes.Compare(node.key, key)
 		if cmp == 0 {
 			return 0, node.value, true
-		} else if cmp == -1 {
-			return 1, nil, false
-		} else {
-			return 0, nil, false
 		}
+		if cmp == -1 {
+			return 1, nil, false
+		}
+		return 0, nil, false
 	}
 	if bytes.Compare(key, node.key) < 0 {
 		return node.getLeftNode(t).get(t, key)
@@ -123,11 +123,11 @@ func (node *Node) getHash(t *Tree, key []byte) (index int32, hash []byte, exists
 		cmp := bytes.Compare(node.key, key)
 		if cmp == 0 {
 			return 0, node.hash, true
-		} else if cmp == -1 {
-			return 1, nil, false
-		} else {
-			return 0, nil, false
 		}
+		if cmp == -1 {
+			return 1, nil, false
+		}
+		return 0, nil, false
 	}
 	if bytes.Compare(key, node.key) < 0 {
 		return node.getLeftNode(t).getHash(t, key)
@@ -145,14 +145,13 @@ func (node *Node) getByIndex(t *Tree, index int32) (key []byte, value []byte) {
 			return node.key, node.value
 		}
 		panic("getByIndex asked for invalid index")
-	} else {
-		// TODO: could improve this by storing the sizes as well as left/right hash.
-		leftNode := node.getLeftNode(t)
-		if index < leftNode.size {
-			return leftNode.getByIndex(t, index)
-		}
-		return node.getRightNode(t).getByIndex(t, index-leftNode.size)
 	}
+	// TODO: could improve this by storing the sizes as well as left/right hash.
+	leftNode := node.getLeftNode(t)
+	if index < leftNode.size {
+		return leftNode.getByIndex(t, index)
+	}
+	return node.getRightNode(t).getByIndex(t, index-leftNode.size)
 }
 
 // Hash 计算节点的hash
@@ -309,32 +308,30 @@ func (node *Node) set(t *Tree, key []byte, value []byte) (newSelf *Node, updated
 		} else if cmp == 0 {
 			removeOrphan(t, node)
 			return NewNode(key, value), true
-		} else {
-			return &Node{
-				key:       key,
-				height:    1,
-				size:      2,
-				leftNode:  node,
-				rightNode: NewNode(key, value),
-			}, false
 		}
-	} else {
-		removeOrphan(t, node)
-		node = node._copy()
-		if bytes.Compare(key, node.key) < 0 {
-			node.leftNode, updated = node.getLeftNode(t).set(t, key, value)
-			node.leftHash = nil // leftHash is yet unknown
-		} else {
-			node.rightNode, updated = node.getRightNode(t).set(t, key, value)
-			node.rightHash = nil // rightHash is yet unknown
-		}
-		if updated {
-			return node, updated
-		}
-		//有节点插入，需要重新计算height和size以及tree的平衡
-		node.calcHeightAndSize(t)
-		return node.balance(t), updated
+		return &Node{
+			key:       key,
+			height:    1,
+			size:      2,
+			leftNode:  node,
+			rightNode: NewNode(key, value),
+		}, false
 	}
+	removeOrphan(t, node)
+	node = node._copy()
+	if bytes.Compare(key, node.key) < 0 {
+		node.leftNode, updated = node.getLeftNode(t).set(t, key, value)
+		node.leftHash = nil // leftHash is yet unknown
+	} else {
+		node.rightNode, updated = node.getRightNode(t).set(t, key, value)
+		node.rightHash = nil // rightHash is yet unknown
+	}
+	if updated {
+		return node, updated
+	}
+	//有节点插入，需要重新计算height和size以及tree的平衡
+	node.calcHeightAndSize(t)
+	return node.balance(t), updated
 }
 
 func (node *Node) getLeftNode(t *Tree) *Node {
@@ -503,13 +500,9 @@ func removeOrphan(t *Tree, node *Node) {
 
 // 迭代整个树
 func (node *Node) traverse(t *Tree, ascending bool, cb func(*Node) bool) bool {
-	return node.traverseInRange(t, nil, nil, ascending, false, 0, func(node *Node, depth uint8) bool {
+	return node.traverseInRange(t, nil, nil, ascending, false, 0, func(node *Node, _ uint8) bool {
 		return cb(node)
 	})
-}
-
-func (node *Node) traverseWithDepth(t *Tree, ascending bool, cb func(*Node, uint8) bool) bool {
-	return node.traverseInRange(t, nil, nil, ascending, false, 0, cb)
 }
 
 func (node *Node) traverseInRange(t *Tree, start, end []byte, ascending bool, inclusive bool, depth uint8, cb func(*Node, uint8) bool) bool {
@@ -556,20 +549,4 @@ func (node *Node) traverseInRange(t *Tree, start, end []byte, ascending bool, in
 	}
 
 	return stop
-}
-
-// Only used in testing...
-func (node *Node) lmd(t *Tree) *Node {
-	if node.height == 0 {
-		return node
-	}
-	return node.getLeftNode(t).lmd(t)
-}
-
-// Only used in testing...
-func (node *Node) rmd(t *Tree) *Node {
-	if node.height == 0 {
-		return node
-	}
-	return node.getRightNode(t).rmd(t)
 }

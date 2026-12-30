@@ -1,3 +1,4 @@
+// Package listmap provides an ordered map backed by a list.
 package listmap
 
 import (

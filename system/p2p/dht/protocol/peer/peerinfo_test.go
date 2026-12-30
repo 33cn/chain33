@@ -255,16 +255,16 @@ func (p *peerInfoManager) Refresh(info *types.Peer) {
 	p.peers.Store(info.Name, info)
 }
 
-func (p *peerInfoManager) Fetch(pid peer.ID) *types.Peer { return nil }
+func (p *peerInfoManager) Fetch(_ peer.ID) *types.Peer { return nil }
 func (p *peerInfoManager) FetchAll() []*types.Peer {
 	var peers []*types.Peer
-	p.peers.Range(func(k, v interface{}) bool {
+	p.peers.Range(func(_, v interface{}) bool {
 		peers = append(peers, v.(*types.Peer))
 		return true
 	})
 	return peers
 }
-func (p *peerInfoManager) PeerHeight(pid peer.ID) int64 {
+func (p *peerInfoManager) PeerHeight(_ peer.ID) int64 {
 	return p.PeerMaxHeight()
 }
 
@@ -283,7 +283,7 @@ func (c *connManager) GetNetRate() metrics.Stats    { return metrics.Stats{} }
 func (c *connManager) BandTrackerByProtocol() *types.NetProtocolInfos {
 	return &types.NetProtocolInfos{}
 }
-func (c *connManager) RateCalculate(ratebytes float64) string { return "" }
+func (c *connManager) RateCalculate(_ float64) string { return "" }
 
 func testCheckVerisonLimit(t *testing.T, p *Protocol) {
 	testV0 := "1.67.1-64139470@5.7.0"

@@ -118,7 +118,7 @@ func TestGetAllCoinsMVCCIter(t *testing.T) {
 
 	fmt.Println("---case 1-2----")
 	var matchValues [][]byte
-	listhelper.IteratorCallback([]byte("mavl-coins-bty-"), nil, 0, 1, func(key, value []byte) bool {
+	listhelper.IteratorCallback([]byte("mavl-coins-bty-"), nil, 0, 1, func(_, value []byte) bool {
 		matchValues = append(matchValues, value)
 		return false
 	})
@@ -151,7 +151,7 @@ func TestGetAllCoinsMVCCIter(t *testing.T) {
 	//m.PrintAll()
 	fmt.Println("---case 2-2----")
 	matchValues = nil
-	listhelper.IteratorCallback(([]byte("mavl-coins-bty-")), []byte("mavl-coins-bty-exec-"), 0, 1, func(key, value []byte) bool {
+	listhelper.IteratorCallback(([]byte("mavl-coins-bty-")), []byte("mavl-coins-bty-exec-"), 0, 1, func(_, value []byte) bool {
 		matchValues = append(matchValues, value)
 		return false
 	})
@@ -167,7 +167,7 @@ func TestGetAllCoinsMVCCIter(t *testing.T) {
 
 	fmt.Println("---case 2-3----")
 	matchValues = nil
-	listhelper.IteratorCallback(([]byte("mavl-coins-bty-16htvcBNSEA7fZhAdLJphDwQRQJaHpyHTq")), []byte("mavl-coins-bty-exec-"), 0, 1, func(key, value []byte) bool {
+	listhelper.IteratorCallback(([]byte("mavl-coins-bty-16htvcBNSEA7fZhAdLJphDwQRQJaHpyHTq")), []byte("mavl-coins-bty-exec-"), 0, 1, func(_, value []byte) bool {
 		matchValues = append(matchValues, value)
 		return false
 	})

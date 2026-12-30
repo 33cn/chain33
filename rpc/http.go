@@ -141,7 +141,7 @@ type serverResponse struct {
 	Error  interface{} `json:"error"`
 }
 
-func writeError(w http.ResponseWriter, r *http.Request, id uint64, errstr string) {
+func writeError(w http.ResponseWriter, _ *http.Request, id uint64, errstr string) {
 	w.Header().Set("Content-type", "application/json")
 	//错误的请求也返回 200
 	w.WriteHeader(200)

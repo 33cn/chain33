@@ -43,14 +43,17 @@ func GenSeedCmd() *cobra.Command {
 
 func addGenSeedFlags(cmd *cobra.Command) {
 	cmd.Flags().Int32P("lang", "l", 0, "seed language(0:English, 1:简体中文)")
+	cmd.Flags().Int32P("bitsize", "b", 0, "entropy bitsize(0:default 160/15 words, 128:12 words, 256:24 words)")
 	cmd.MarkFlagRequired("lang")
 }
 
-func genSeed(cmd *cobra.Command, args []string) {
+func genSeed(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	lang, _ := cmd.Flags().GetInt32("lang")
+	bitsize, _ := cmd.Flags().GetInt32("bitsize")
 	params := types.GenSeedLang{
-		Lang: lang,
+		Lang:    lang,
+		Bitsize: bitsize,
 	}
 	var res types.ReplySeed
 	ctx := jsonclient.NewRPCCtx(rpcLaddr, "Chain33.GenSeed", &params, &res)
@@ -78,7 +81,7 @@ func addGetSeedFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("pwd")
 }
 
-func getSeed(cmd *cobra.Command, args []string) {
+func getSeed(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	pwd, _ := cmd.Flags().GetString("pwd")
 	params := types.GetSeedByPw{
@@ -108,7 +111,7 @@ func addSaveSeedFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("pwd")
 }
 
-func saveSeed(cmd *cobra.Command, args []string) {
+func saveSeed(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	seed, _ := cmd.Flags().GetString("seed")
 	pwd, _ := cmd.Flags().GetString("pwd")

@@ -1,0 +1,25 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - staticcheck
+    - unconvert
+    - misspell
+    - unused
+    - revive
+  settings:
+    staticcheck:
+      # v2 把 gosimple 合并进了 staticcheck；保持原来的 gosimple 检查范围。
+      checks:
+        - "S*"
+  exclusions:
+    generated: lax
+    rules:
+      - path: ".*"
+        text: "underscores"
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

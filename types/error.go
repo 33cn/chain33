@@ -208,6 +208,7 @@ var (
 	ErrTxReceiptReduced   = errors.New("ErrTxReceiptReduced")
 	ErrPushNotSubscribed  = errors.New("ErrPushNotSubscribed")
 	ErrTxChainID          = errors.New("ErrTxChainID")
+	ErrQuantumSunset      = errors.New("ErrQuantumSunset")
 	ErrTimeout            = errors.New("ErrTimeout")
 	ErrLowNonce           = errors.New("ErrNonceTooLow")
 )

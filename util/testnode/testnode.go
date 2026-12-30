@@ -4,6 +4,7 @@
 
 // package testnode 提供一个通用的测试节点，用于单元测试和集成测试。
 
+// Package testnode runs a local chain33 node for tests.
 package testnode
 
 import (
@@ -100,6 +101,9 @@ func newWithConfig(cfg *types.Chain33Config, mockapi client.QueueProtocolAPI) *C
 }
 
 func newWithConfigNoLock(cfg *types.Chain33Config, mockapi client.QueueProtocolAPI) *Chain33Mock {
+	if err := cfg.CheckPQConfig(); err != nil {
+		panic(err)
+	}
 	mfg := cfg.GetModuleConfig()
 	sub := cfg.GetSubConfig()
 	q := queue.New("channel")

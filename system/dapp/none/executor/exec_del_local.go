@@ -11,6 +11,6 @@ import "github.com/33cn/chain33/types"
  */
 
 // ExecDelLocal localdb kv数据自动回滚接口
-func (n *None) ExecDelLocal(tx *types.Transaction, receipt *types.ReceiptData, index int) (*types.LocalDBSet, error) {
+func (n *None) ExecDelLocal(_ *types.Transaction, _ *types.ReceiptData, _ int) (*types.LocalDBSet, error) {
 	return nil, nil
 }

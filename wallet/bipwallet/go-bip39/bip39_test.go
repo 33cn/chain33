@@ -43,13 +43,13 @@ func TestIsMnemonicValid(t *testing.T) {
 	}
 }
 
-func TestMnemonicToByteArray(t *testing.T) {
+func TestMnemonicToByteArray(_ *testing.T) {
 
 }
 
 func TestMnemonicToByteArrayForDifferentArrayLangths(t *testing.T) {
-	max := 1000
-	for i := 0; i < max; i++ {
+	maxLen := 1000
+	for i := 0; i < maxLen; i++ {
 		//16, 20, 24, 28, 32
 		length := 16 + (i%5)*4
 		seed := make([]byte, length)

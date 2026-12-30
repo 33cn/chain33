@@ -281,6 +281,29 @@ func ExecBlock(client queue.Client, prevStateRoot []byte, block *types.Block, er
 	return detail, deltx, nil
 }
 
+// sameSignedTx 判断 mempool 中按同哈希取出的交易是否就是块内这笔已签名交易。
+// 哈希命中只保证 body 相同(Hash() 不含 Signature 和 Header)，不能说明签名没被换掉；
+// 只有 Ty、Pubkey、签名字节和 Header 全部相同，才是入口处验过的那笔交易。
+// 任一侧缺少签名或任一项不同都返回 false，由调用方交给 VerifySignature 处理。
+// 前提: mempool 中的交易在入口处(push 与 delBlock 回退重入)验证过签名，
+// 且签名驱动在两侧的启用状态一致(crypto.Load 按 blockHeight 检查驱动启用，
+// 重组到跨越驱动启用高度的较低区块时该前提不成立)。
+// 例外: 交易组在 mempool 中以整组形态保存(Header 是整组编码)，区块内是扁平成员
+// (Header 是队头哈希)，两侧 Header 必然不同，因此 group 队头每块都会走验签，本快路径只覆盖普通交易。
+func sameSignedTx(pooled, tx *types.Transaction) bool {
+	if pooled == nil || tx == nil {
+		return false
+	}
+	pooledSig, txSig := pooled.GetSignature(), tx.GetSignature()
+	if pooledSig == nil || txSig == nil {
+		return false
+	}
+	return pooledSig.GetTy() == txSig.GetTy() &&
+		bytes.Equal(pooledSig.GetPubkey(), txSig.GetPubkey()) &&
+		bytes.Equal(pooledSig.GetSignature(), txSig.GetSignature()) &&
+		bytes.Equal(pooled.GetHeader(), tx.GetHeader())
+}
+
 // PreExecBlock : pre exec block
 func PreExecBlock(client queue.Client, prevStateRoot []byte, block *types.Block, errReturn, sync, checkblock bool) (*types.BlockDetail, []*types.Transaction, error) {
 	//发送执行交易给execs模块
@@ -290,35 +313,41 @@ func PreExecBlock(client queue.Client, prevStateRoot []byte, block *types.Block,
 	cacheTxs := types.TxsToCache(block.Txs)
 	beg := types.Now()
 	//区块验签，只验证非本节点打包的区块
+	//快路径信任mempool中同哈希交易的已验签状态，前提是mempool只保存已验签交易
+	//(入口push与delBlock回退重入前均验证签名)。
 	if errReturn && block.Height > 0 {
-
-		//首先向mempool模块查询是否存在该交易，避免重复验签，同步历史区块时方案无效
-		checkReq := &types.ReqCheckTxsExist{TxHashes: make([][]byte, len(block.Txs))}
-		for i, tx := range cacheTxs {
-			checkReq.TxHashes[i] = tx.Hash()
+		//Hash()不含签名(签名里带公钥)，同body、同哈希的交易可以被换成别人的公钥和无效签名。
+		//所以只有当mempool中同哈希交易的签名与Header和块内交易完全一致时，才认为它是同一笔已签名交易并跳过验签。
+		req := &types.ReqTxHashList{Hashes: make([]string, len(block.Txs))}
+		for i, tx := range block.Txs {
+			req.Hashes[i] = types.Bytes2Str(tx.Hash())
 		}
-		checkReqMsg := client.NewMessage("mempool", types.EventCheckTxsExist, checkReq)
-		err := client.Send(checkReqMsg, true)
+		checkMsg := client.NewMessage("mempool", types.EventTxListByHash, req)
+		err := client.Send(checkMsg, true)
 		if err != nil {
-			ulog.Error("PreExecBlock", "send mempool check txs exist err", err)
+			ulog.Error("PreExecBlock", "send mempool get tx list by hash err", err)
 			return nil, nil, err
 		}
-		reply, err := client.Wait(checkReqMsg)
+		reply, err := client.Wait(checkMsg)
 		if err != nil {
-			ulog.Error("PreExecBlock", "wait mempool check txs exist reply err", err)
+			ulog.Error("PreExecBlock", "wait mempool get tx list by hash reply err", err)
 			return nil, nil, err
 		}
-		replyData := reply.GetData().(*types.ReplyCheckTxsExist)
-		unverifiedTxs := block.Txs
-		//区块中交易在mempool中已有存在情况，重新构造需要验签的交易列表
-		if replyData.ExistCount > 0 {
-			unverifiedTxs = make([]*types.Transaction, 0, len(block.Txs)-int(replyData.ExistCount))
-			for index, exist := range replyData.ExistFlags {
-				//只需要对mempool中不存在的交易验签
-				if !exist {
-					unverifiedTxs = append(unverifiedTxs, block.Txs[index])
-				}
+		replyData, ok := reply.GetData().(*types.ReplyTxList)
+		if !ok {
+			ulog.Error("PreExecBlock", "invalid mempool get tx list by hash reply", "type", fmt.Sprintf("%T", reply.GetData()))
+			return nil, nil, types.ErrInvalidParam
+		}
+		replyTxs := replyData.GetTxs()
+		//回包必须与区块交易逐位对齐; 项数不一致(缺失/额外/省略nil)时无法按位置对应，全部走完整验签
+		aligned := len(replyTxs) == len(block.Txs)
+		unverifiedTxs := make([]*types.Transaction, 0, len(block.Txs))
+		for i, tx := range block.Txs {
+			//长度不对齐、mempool中不存在或签名/Header不同，都按未验签处理
+			if aligned && sameSignedTx(replyTxs[i], tx) {
+				continue
 			}
+			unverifiedTxs = append(unverifiedTxs, tx)
 		}
 		signOK := types.VerifySignature(config, block, unverifiedTxs)
 		ulog.Info("PreExecBlock", "height", block.GetHeight(), "checkCount", len(unverifiedTxs), "CheckSign", types.Since(beg))

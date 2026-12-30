@@ -38,9 +38,9 @@ func TestInit(t *testing.T) {
 
 type mockDriver struct{}
 
-func (m *mockDriver) PubKeyToAddr(pubKey []byte) string { return "" }
+func (m *mockDriver) PubKeyToAddr(_ []byte) string { return "" }
 
-func (m *mockDriver) ValidateAddr(addr string) error { return nil }
+func (m *mockDriver) ValidateAddr(_ string) error { return nil }
 
 func (m *mockDriver) GetName() string { return "mock" }
 
@@ -48,7 +48,7 @@ func (m *mockDriver) ToString([]byte) string { return "" }
 
 func (m *mockDriver) FromString(string) ([]byte, error) { return nil, nil }
 
-func (m *mockDriver) FormatAddr(addr string) string { return "" }
+func (m *mockDriver) FormatAddr(_ string) string { return "" }
 
 func Test_RegisterDriver(t *testing.T) {
 
@@ -57,6 +57,16 @@ func Test_RegisterDriver(t *testing.T) {
 	require.Panics(t, func() { address.RegisterDriver(0, m, 0) })
 	require.NotPanics(t, func() { address.RegisterDriver(address.MaxID, m, 0) })
 	require.Panics(t, func() { address.RegisterDriver(address.MaxID-1, m, 0) })
+}
+
+func Test_CanPubKeyToAddr(t *testing.T) {
+	require.True(t, address.CanPubKeyToAddr(btc.NormalAddressID))
+	require.True(t, address.CanPubKeyToAddr(btc.MultiSignAddressID))
+	require.True(t, address.CanPubKeyToAddr(eth.ID))
+	// utxo registers a driver at id 3, but an outpoint is not an account address.
+	require.False(t, address.CanPubKeyToAddr(3))
+	// 4 is not registered in the test binary.
+	require.False(t, address.CanPubKeyToAddr(4))
 }
 
 func Test_LoadDriver(t *testing.T) {

@@ -13,7 +13,6 @@ import (
 
 	"github.com/33cn/chain33/common/version"
 	"github.com/33cn/chain33/system/p2p/dht/protocol"
-	types2 "github.com/33cn/chain33/system/p2p/dht/types"
 	"github.com/33cn/chain33/types"
 	"github.com/libp2p/go-libp2p/core/network"
 	"github.com/libp2p/go-libp2p/core/peer"
@@ -217,44 +216,6 @@ func (p *Protocol) detectNodeAddr() {
 	}
 }
 
-func (p *Protocol) queryPeerInfoOld(pid peer.ID) (*types.Peer, error) {
-	ctx, cancel := context.WithTimeout(p.Ctx, time.Second*3)
-	defer cancel()
-	stream, err := p.Host.NewStream(ctx, pid, peerInfoOld)
-	if err != nil {
-		log.Error("refreshPeerInfo", "new stream error", err, "peer id", pid)
-		return nil, err
-	}
-	_ = stream.SetDeadline(time.Now().Add(time.Second * 5))
-	defer stream.Close()
-	err = protocol.WriteStream(&types.MessagePeerInfoReq{}, stream)
-	if err != nil {
-		return nil, err
-	}
-	var resp types.MessagePeerInfoResp
-	err = protocol.ReadStream(&resp, stream)
-	if err != nil {
-		return nil, err
-	}
-	if resp.Message == nil {
-		return nil, types2.ErrInvalidResponse
-	}
-	pInfo := types.Peer{
-		Addr:        resp.Message.Addr,
-		Port:        resp.Message.Port,
-		Name:        resp.Message.Name,
-		MempoolSize: resp.Message.MempoolSize,
-		Header:      resp.Message.Header,
-		Version:     resp.Message.Version,
-		//LocalDBVersion: resp.Message.LocalDBVersion,
-		//StoreDBVersion: resp.Message.StoreDBVersion,
-		FullNode:    resp.Message.GetFullNode(),
-		RunningTime: resp.Message.GetRunningTime(),
-		Blocked:     resp.Message.GetBlocked(),
-	}
-	return &pInfo, nil
-}
-
 func (p *Protocol) queryPeerInfo(pid peer.ID) (*types.Peer, error) {
 	ctx, cancel := context.WithTimeout(p.Ctx, time.Second*3)
 	defer cancel()
@@ -271,52 +232,6 @@ func (p *Protocol) queryPeerInfo(pid peer.ID) (*types.Peer, error) {
 		return nil, err
 	}
 	return &resp, nil
-}
-
-func (p *Protocol) queryVersionOld(pid peer.ID) error {
-	ctx, cancel := context.WithTimeout(p.Ctx, time.Second*3)
-	defer cancel()
-	stream, err := p.Host.NewStream(ctx, pid, peerVersionOld)
-	if err != nil {
-		log.Error("NewStream", "err", err, "remoteID", pid)
-		return err
-	}
-	_ = stream.SetDeadline(time.Now().Add(time.Second * 5))
-	defer stream.Close()
-
-	req := types.MessageP2PVersionReq{
-		Message: &types.P2PVersion{
-			Version:  p.SubConfig.Channel,
-			AddrFrom: fmt.Sprintf("/ip4/%v/tcp/%d", p.getPublicIP(), p.SubConfig.Port),
-			AddrRecv: stream.Conn().RemoteMultiaddr().String(),
-		},
-	}
-	err = protocol.WriteStream(&req, stream)
-	if err != nil {
-		log.Error("queryVersion", "WriteStream err", err)
-		return err
-	}
-	var res types.MessageP2PVersionResp
-	err = protocol.ReadStream(&res, stream)
-	if err != nil {
-		log.Error("queryVersion", "ReadStream err", err)
-		return err
-	}
-	msg := res.Message
-	addr := msg.GetAddrRecv()
-	p.setExternalAddr(addr)
-	if !strings.Contains(msg.AddrFrom, "/ip4") {
-		_, port := parseIPAndPort(stream.Conn().RemoteMultiaddr().String())
-		msg.AddrFrom = fmt.Sprintf("/ip4/%s/tcp/%d", msg.AddrFrom, port)
-	}
-	if ip, _ := parseIPAndPort(msg.GetAddrFrom()); utils.IsPublicIP(ip) {
-		remoteMAddr, err := multiaddr.NewMultiaddr(msg.GetAddrFrom())
-		if err != nil {
-			return err
-		}
-		p.Host.Peerstore().AddAddr(pid, remoteMAddr, time.Hour*12)
-	}
-	return nil
 }
 
 func (p *Protocol) queryVersion(pid peer.ID) error {

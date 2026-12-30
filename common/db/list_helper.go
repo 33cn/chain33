@@ -209,7 +209,7 @@ func isReverse(direction int32) bool {
 }
 
 // nextKeyValue List 时, count 为 1, deriction 为 ListSeek, key 非空， 取key 的下一个KV
-func (db *ListHelper) nextKeyValue(prefix, key []byte, count, direction int32) (values [][]byte) {
+func (db *ListHelper) nextKeyValue(prefix, key []byte, _, _ int32) (values [][]byte) {
 	it := db.db.Iterator(prefix, nil, true)
 	defer it.Close()
 	it.Seek(key)

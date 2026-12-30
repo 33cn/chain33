@@ -1,3 +1,4 @@
+// Package web3 implements the ethrpc web3 namespace.
 package web3
 
 import (

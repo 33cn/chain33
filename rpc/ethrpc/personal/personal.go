@@ -1,3 +1,4 @@
+// Package personal implements the ethrpc personal namespace.
 package personal
 
 import (
@@ -66,7 +67,7 @@ func (p *personalHandler) NewAccount(label string) (string, error) {
 }
 
 // UnlockAccount personal_unlockAccount
-func (p *personalHandler) UnlockAccount(account, passwd string, duration int64) bool {
+func (p *personalHandler) UnlockAccount(_, passwd string, duration int64) bool {
 	req := &ctypes.WalletUnLock{Passwd: passwd, Timeout: duration}
 	resp, err := p.cli.ExecWalletFunc("wallet", "WalletUnLock", req)
 	if err != nil {
@@ -90,7 +91,10 @@ func (p *personalHandler) ImportRawKey(keydata, label string) (string, error) {
 
 // Sign personal_sign
 func (p *personalHandler) Sign(data *hexutil.Bytes, address, passwd string) (string, error) {
-	msg := fmt.Sprintf("\x19Ethereum Signed Message:\n%d%s", len(*data), *data)
+	// Convert to []byte first: hexutil.Bytes implements String() and would
+	// otherwise render as a hex string under %s.
+	msgBytes := []byte(*data)
+	msg := fmt.Sprintf("\x19Ethereum Signed Message:\n%d%s", len(msgBytes), msgBytes)
 	sha3Hash := common.Sha3([]byte(msg))
 	//解锁钱包
 	var key string

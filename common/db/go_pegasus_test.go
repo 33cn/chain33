@@ -47,48 +47,48 @@ func (tbl *MyTable) Get(ctx context.Context, hashKey []byte, sortKey []byte) ([]
 	}
 	return args.Get(0).([]byte), args.Error(1)
 }
-func (tbl *MyTable) SetTTL(ctx context.Context, hashKey []byte, sortKey []byte, value []byte, ttl time.Duration) error {
+func (tbl *MyTable) SetTTL(_ context.Context, _ []byte, _ []byte, _ []byte, _ time.Duration) error {
 	return nil
 }
-func (tbl *MyTable) Del(ctx context.Context, hashKey []byte, sortKey []byte) error { return nil }
+func (tbl *MyTable) Del(_ context.Context, _ []byte, _ []byte) error { return nil }
 
 func (tbl *MyTable) MultiGet(ctx context.Context, hashKey []byte, sortKeys [][]byte) ([]*pegasus.KeyValue, bool, error) {
 	args := tbl.Called(ctx, hashKey, sortKeys)
 	return args.Get(0).([]*pegasus.KeyValue), args.Bool(1), args.Error(2)
 }
-func (tbl *MyTable) MultiGetOpt(ctx context.Context, hashKey []byte, sortKeys [][]byte, options *pegasus.MultiGetOptions) ([]*pegasus.KeyValue, bool, error) {
+func (tbl *MyTable) MultiGetOpt(_ context.Context, _ []byte, _ [][]byte, _ *pegasus.MultiGetOptions) ([]*pegasus.KeyValue, bool, error) {
 	return nil, false, nil
 }
-func (tbl *MyTable) MultiGetRange(ctx context.Context, hashKey []byte, startSortKey []byte, stopSortKey []byte) ([]*pegasus.KeyValue, bool, error) {
+func (tbl *MyTable) MultiGetRange(_ context.Context, _ []byte, _ []byte, _ []byte) ([]*pegasus.KeyValue, bool, error) {
 	return nil, false, nil
 }
-func (tbl *MyTable) MultiGetRangeOpt(ctx context.Context, hashKey []byte, startSortKey []byte, stopSortKey []byte, options *pegasus.MultiGetOptions) ([]*pegasus.KeyValue, bool, error) {
+func (tbl *MyTable) MultiGetRangeOpt(_ context.Context, _ []byte, _ []byte, _ []byte, _ *pegasus.MultiGetOptions) ([]*pegasus.KeyValue, bool, error) {
 	return nil, false, nil
 }
-func (tbl *MyTable) MultiSet(ctx context.Context, hashKey []byte, sortKeys [][]byte, values [][]byte) error {
+func (tbl *MyTable) MultiSet(_ context.Context, _ []byte, _ [][]byte, _ [][]byte) error {
 	return nil
 }
-func (tbl *MyTable) MultiSetOpt(ctx context.Context, hashKey []byte, sortKeys [][]byte, values [][]byte, ttl time.Duration) error {
+func (tbl *MyTable) MultiSetOpt(_ context.Context, _ []byte, _ [][]byte, _ [][]byte, _ time.Duration) error {
 	return nil
 }
-func (tbl *MyTable) MultiDel(ctx context.Context, hashKey []byte, sortKeys [][]byte) error {
+func (tbl *MyTable) MultiDel(_ context.Context, _ []byte, _ [][]byte) error {
 	return nil
 }
-func (tbl *MyTable) TTL(ctx context.Context, hashKey []byte, sortKey []byte) (int, error) {
+func (tbl *MyTable) TTL(_ context.Context, _ []byte, _ []byte) (int, error) {
 	return 0, nil
 }
-func (tbl *MyTable) Exist(ctx context.Context, hashKey []byte, sortKey []byte) (bool, error) {
+func (tbl *MyTable) Exist(_ context.Context, _ []byte, _ []byte) (bool, error) {
 	return false, nil
 }
-func (tbl *MyTable) GetScanner(ctx context.Context, hashKey []byte, startSortKey []byte, stopSortKey []byte, options *pegasus.ScannerOptions) (pegasus.Scanner, error) {
+func (tbl *MyTable) GetScanner(_ context.Context, _ []byte, _ []byte, _ []byte, _ *pegasus.ScannerOptions) (pegasus.Scanner, error) {
 	return nil, nil
 }
-func (tbl *MyTable) GetUnorderedScanners(ctx context.Context, maxSplitCount int, options *pegasus.ScannerOptions) ([]pegasus.Scanner, error) {
+func (tbl *MyTable) GetUnorderedScanners(_ context.Context, _ int, _ *pegasus.ScannerOptions) ([]pegasus.Scanner, error) {
 	return nil, nil
 }
-func (tbl *MyTable) CheckAndSet(ctx context.Context, hashKey []byte, checkSortKey []byte, checkType pegasus.CheckType,
-	checkOperand []byte, setSortKey []byte, setValue []byte, options *pegasus.CheckAndSetOptions) (*pegasus.CheckAndSetResult, error) {
+func (tbl *MyTable) CheckAndSet(_ context.Context, _ []byte, _ []byte, _ pegasus.CheckType,
+	_ []byte, _ []byte, _ []byte, _ *pegasus.CheckAndSetOptions) (*pegasus.CheckAndSetResult, error) {
 	return nil, nil
 }
-func (tbl *MyTable) SortKeyCount(ctx context.Context, hashKey []byte) (int64, error) { return 0, nil }
-func (tbl *MyTable) Close() error                                                    { return nil }
+func (tbl *MyTable) SortKeyCount(_ context.Context, _ []byte) (int64, error) { return 0, nil }
+func (tbl *MyTable) Close() error                                            { return nil }

@@ -115,30 +115,6 @@ ReDownload:
 	return nil
 }
 
-// TODO unused
-func (p *Protocol) downloadBlockFromPeer(height int64, pid peer.ID) (*types.Block, error) {
-	ctx, cancel := context.WithTimeout(p.Ctx, time.Second*10)
-	defer cancel()
-	p.Host.ConnManager().Protect(pid, downloadBlock)
-	defer p.Host.ConnManager().Unprotect(pid, downloadBlock)
-	stream, err := p.Host.NewStream(ctx, pid, downloadBlock)
-	if err != nil {
-		return nil, err
-	}
-	defer stream.Close()
-	blockReq := &types.ReqBlocks{Start: height, End: height}
-	err = protocol.WriteStream(blockReq, stream)
-	if err != nil {
-		return nil, err
-	}
-	var block types.Block
-	err = protocol.ReadStream(&block, stream)
-	if err != nil {
-		return nil, err
-	}
-	return &block, nil
-}
-
 func (p *Protocol) downloadBlockFromPeerOld(height int64, pid peer.ID) (*types.Block, error) {
 	ctx, cancel := context.WithTimeout(p.Ctx, time.Second*10)
 	defer cancel()

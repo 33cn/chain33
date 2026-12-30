@@ -1,3 +1,4 @@
+// Package btc implements the base58 address drivers.
 package btc
 
 import (

@@ -29,7 +29,7 @@ func TestTasksSliceConcurrentAccessBug(t *testing.T) {
 
 	// BUG: concurrent access without mutex causes data race
 	// (detected by -race flag)
-	t.Run("buggy_concurrent_access", func(t *testing.T) {
+	t.Run("buggy_concurrent_access", func(_ *testing.T) {
 		var wg sync.WaitGroup
 
 		// Simulate multiple goroutines reading/writing shared slice

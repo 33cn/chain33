@@ -14,11 +14,9 @@ func init() {
 	RegisterPlugin("txindex", &txindexPlugin{})
 }
 
-type txindexPlugin struct {
-	pluginBase
-}
+type txindexPlugin struct{}
 
-func (p *txindexPlugin) CheckEnable(executor *executor, enable bool) (kvs []*types.KeyValue, ok bool, err error) {
+func (p *txindexPlugin) CheckEnable(_ *executor, enable bool) (kvs []*types.KeyValue, ok bool, err error) {
 	return nil, enable, nil
 }
 
@@ -81,7 +79,7 @@ type txIndex struct {
 }
 
 // 交易中 from/to 的索引
-func getTxIndex(executor *executor, tx *types.Transaction, receipt *types.ReceiptData, index int) *txIndex {
+func getTxIndex(executor *executor, tx *types.Transaction, _ *types.ReceiptData, index int) *txIndex {
 	var txIndexInfo txIndex
 	var txinf types.ReplyTxInfo
 	txinf.Hash = tx.Hash()

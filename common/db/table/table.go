@@ -241,15 +241,6 @@ func (table *Table) findRow(primary []byte) (*Row, bool, error) {
 	return row, false, err
 }
 
-func (table *Table) hasIndex(name string) bool {
-	for _, index := range table.opt.Index {
-		if index == name {
-			return true
-		}
-	}
-	return false
-}
-
 func (table *Table) canGet(name string) bool {
 	row := table.meta.CreateRow()
 	err := table.meta.SetPayload(row.Data)

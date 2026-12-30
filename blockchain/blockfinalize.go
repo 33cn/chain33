@@ -150,7 +150,7 @@ func (f *finalizer) waitFinalizeStartBlock(beginHeight int64) {
 
 }
 
-func (f *finalizer) snowmanPreferBlock(msg *queue.Message) {
+func (f *finalizer) snowmanPreferBlock(_ *queue.Message) {
 }
 
 func (f *finalizer) snowmanAcceptBlock(msg *queue.Message) {

@@ -1,3 +1,4 @@
+// Package metrics defines the metrics interfaces of chain33.
 package metrics
 
 import (

@@ -105,6 +105,10 @@ func (chain *BlockChain) ProcRecvMsg() {
 			//通过区块高度列表+title获取平行链交易
 		case types.EventGetParaTxByTitleAndHeight:
 			go chain.processMsg(msg, reqnum, chain.getParaTxByTitleAndHeight)
+
+			//通过区块高度和title获取平行链跨链交易索引
+		case types.EventGetParaTxIndex:
+			go chain.processMsg(msg, reqnum, chain.getParaTxIndex)
 			// 获取chunk record
 		case types.EventGetChunkRecord:
 			go chain.processMsg(msg, reqnum, chain.getChunkRecord)
@@ -374,7 +378,6 @@ func (chain *BlockChain) addBlockHeaders(msg *queue.Message) {
 		chainlog.Error("addBlockHeaders", "err", err.Error())
 		reply.IsOk = false
 		reply.Msg = []byte(err.Error())
-	} else {
 	}
 	chainlog.Debug("addBlockHeaders", "pid", headerspid.Pid, "success", "ok")
 	msg.Reply(chain.client.NewMessage("p2p", types.EventReply, &reply))
@@ -530,37 +533,6 @@ func (chain *BlockChain) getSeqByHash(msg *queue.Message) {
 	msg.Reply(chain.client.NewMessage("rpc", types.EventGetSeqByHash, &types.Int64{Data: seq}))
 }
 
-// 获取指定地址参与的tx交易计数
-func (chain *BlockChain) localAddrTxCount(msg *queue.Message) {
-	reqkey := (msg.Data).(*types.ReqKey)
-
-	count := types.Int64{}
-	var counts int64
-
-	TxsCount, err := chain.blockStore.db.Get(reqkey.Key)
-	if err != nil && err != types.ErrNotFound {
-		counts = 0
-		chainlog.Error("localAddrTxCount", "err", err.Error())
-		msg.Reply(chain.client.NewMessage("rpc", types.EventLocalReplyValue, &types.Int64{Data: counts}))
-		return
-	}
-	if len(TxsCount) == 0 {
-		counts = 0
-		chainlog.Error("localAddrTxCount", "TxsCount", "0")
-		msg.Reply(chain.client.NewMessage("rpc", types.EventLocalReplyValue, &types.Int64{Data: counts}))
-		return
-	}
-	err = types.Decode(TxsCount, &count)
-	if err != nil {
-		counts = 0
-		chainlog.Error("localAddrTxCount", "types.Decode", err)
-		msg.Reply(chain.client.NewMessage("rpc", types.EventLocalReplyValue, &types.Int64{Data: counts}))
-		return
-	}
-	counts = count.Data
-	msg.Reply(chain.client.NewMessage("rpc", types.EventLocalReplyValue, &types.Int64{Data: counts}))
-}
-
 // GetLastBlockMainSequence 获取最新的block执行序列号
 func (chain *BlockChain) GetLastBlockMainSequence(msg *queue.Message) {
 	var lastSequence types.Int64
@@ -627,6 +599,23 @@ func (chain *BlockChain) getParaTxByTitle(msg *queue.Message) {
 		return
 	}
 	msg.Reply(chain.client.NewMessage("", types.EventReplyParaTxByTitle, reply))
+}
+
+// getParaTxIndex //通过区块高度和title获取平行链跨链交易索引
+func (chain *BlockChain) getParaTxIndex(msg *queue.Message) {
+	req, ok := msg.GetData().(*types.ReqParaTxIndex)
+	if !ok || req == nil {
+		msg.Reply(chain.client.NewMessage("", types.EventReplyParaTxIndex, types.ErrInvalidParam))
+		return
+	}
+	reply, err := chain.GetParaTxIndex(req)
+	if err != nil {
+		//索引缺失是正常的, 调用方会回退到读取区块体, 只记debug日志
+		chainlog.Debug("getParaTxIndex", "req", req, "err", err.Error())
+		msg.Reply(chain.client.NewMessage("", types.EventReplyParaTxIndex, err))
+		return
+	}
+	msg.Reply(chain.client.NewMessage("", types.EventReplyParaTxIndex, reply))
 }
 
 // getHeightByTitle //获取拥有此title交易的区块高度

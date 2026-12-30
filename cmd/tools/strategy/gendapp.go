@@ -34,10 +34,6 @@ func (ad *genDappStrategy) Run() error {
 	return ad.runImpl()
 }
 
-func (ad *genDappStrategy) checkParamValid() bool {
-	return true
-}
-
 func (ad *genDappStrategy) initMember() bool {
 
 	dappName, _ := ad.getParam(types.KeyExecutorName)

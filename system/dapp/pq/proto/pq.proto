@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package types;
+
+option go_package = "../types";
+
+// PQAction is the payload of the CIP-002 pq system executor. Enroll registers a
+// leanSPHINCS public key for an old address, Rotate replaces the registered key
+// with the consent of the currently enrolled PQ key, and Migrate moves native
+// coins from an enrolled old address to a pq-v2 address.
+message PQAction {
+    oneof value {
+        PQEnroll  enroll  = 1;
+        PQMigrate migrate = 2;
+        PQRotate  rotate  = 3;
+    }
+    int32 ty = 4;
+}
+
+// PQEnroll binds pqPubKey (root || P, 32 bytes) to the legacy address that
+// signed the transaction. nonce starts above the address's stored nonce
+// (initially zero), so the first Enroll uses a positive nonce.
+message PQEnroll {
+    bytes  pqPubKey = 1;
+    uint32 algoID   = 2;
+    uint64 nonce    = 3;
+}
+
+// PQRotate replaces the enrolled PQ key. The transaction must be signed by the
+// currently enrolled PQ key (pqPubKey), and the signature covers this payload:
+// oldAddr, pqPubKey, newPQPubKey, algoID and nonce.
+message PQRotate {
+    string oldAddr     = 1;
+    bytes  pqPubKey    = 2;
+    bytes  newPQPubKey = 3;
+    uint32 algoID      = 4;
+    uint64 nonce       = 5;
+}
+
+// PQMigrate moves native coins from oldAddr to a pq-v2 address. The transaction
+// is signed by the PQ key enrolled for oldAddr and consumes its next nonce.
+// When to is empty the coins go to the sender's own pq-v2 address.
+message PQMigrate {
+    string oldAddr = 1;
+    string to      = 2;
+    int64  amount  = 3;
+    uint64 nonce   = 4;
+}
+
+// PQEnrollment is the consensus state stored under mavl-pq-enroll-<oldAddr>.
+// nonce is the last accepted action nonce for this address.
+message PQEnrollment {
+    string oldAddr      = 1;
+    bytes  pqPubKey     = 2;
+    uint32 algoID       = 3;
+    int32  status       = 4;
+    int64  enrollHeight = 5;
+    int64  rotateHeight = 6;
+    uint64 nonce         = 7;
+}
+
+message ReceiptPQEnroll {
+    PQEnrollment enrollment = 1;
+}
+
+message ReceiptPQRotate {
+    PQEnrollment pre = 1;
+    PQEnrollment cur = 2;
+}
+
+message ReceiptPQMigrate {
+    string oldAddr = 1;
+    string to      = 2;
+    int64  amount  = 3;
+    uint64 nonce   = 4;
+}

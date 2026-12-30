@@ -1,3 +1,4 @@
+// Package tss carries TSS messages over the DHT.
 package tss
 
 import (

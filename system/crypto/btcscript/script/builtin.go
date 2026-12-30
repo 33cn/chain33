@@ -1,3 +1,4 @@
+// Package script implements the builtin script operations.
 package script
 
 import (

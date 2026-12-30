@@ -57,7 +57,7 @@ func (t tasks) Size() int {
 }
 
 func (p *Protocol) initJob(pids []string, taskID string) tasks {
-	var JobPeerIds tasks
+	var JobPeerIDs tasks
 	var pIDs []peer.ID
 	for _, pid := range pids {
 		pID, err := peer.Decode(pid)
@@ -86,10 +86,10 @@ func (p *Protocol) initJob(pids []string, taskID string) tasks {
 			job.Latency = time.Second
 		}
 		job.TaskNum = 0
-		JobPeerIds = append(JobPeerIds, &job)
+		JobPeerIDs = append(JobPeerIDs, &job)
 		p.counter.AddTaskInfo(job.ID, job.Pid.String(), job.Latency)
 	}
-	return JobPeerIds
+	return JobPeerIDs
 }
 
 func (p *Protocol) checkTask(taskID string, pids []string, faildJobs map[string]interface{}) {

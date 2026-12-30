@@ -55,17 +55,21 @@ const evmExecName = "evm"
 // 否则历史区块回放会把名单倒查到创世高度。业务名单请一律配在 [mver.blacklist.*] 段。
 var blockedAccounts = []string{}
 
-// blockedAccountSet 黑名单原始 20 字节地址集合。
-// 以原始 20 字节为 key，天然兼容 base58 与 0x 两种地址形态。
-type blockedAccountSet map[[20]byte]struct{}
+// blockedAccountSet 黑名单原始地址集合。
+// 以原始字节串为 key：20 字节兼容 base58 与 0x 两种旧地址形态，
+// 32 字节为 CIP-002 pq-v2 地址 hash；长度不同的 key 不会互相碰撞。
+type blockedAccountSet map[string]struct{}
+
+// validBlockedRawLen 黑名单接受的原始地址长度：旧格式 20 字节，pq-v2 32 字节
+func validBlockedRawLen(n int) bool {
+	return n == 20 || n == 32
+}
 
 func (s blockedAccountSet) hasRaw(raw []byte) bool {
-	if len(raw) != 20 || len(s) == 0 {
+	if !validBlockedRawLen(len(raw)) || len(s) == 0 {
 		return false
 	}
-	var key [20]byte
-	copy(key[:], raw)
-	_, ok := s[key]
+	_, ok := s[string(raw)]
 	return ok
 }
 
@@ -281,7 +285,7 @@ func lastVersionNotAfter(versions []*blacklistVersion, height int64) *blacklistV
 	return versions[0]
 }
 
-// parseBlockedAccounts 将名单统一解析为 20 字节原始地址集合。
+// parseBlockedAccounts 将名单统一解析为原始地址集合（20 字节旧地址或 32 字节 pq-v2 hash）。
 // 任一地址解析失败直接 panic，防止错别字地址在上线时静默漏放。
 func parseBlockedAccounts(source string, addrs []string) blockedAccountSet {
 	set := make(blockedAccountSet, len(addrs))
@@ -290,27 +294,31 @@ func parseBlockedAccounts(source string, addrs []string) blockedAccountSet {
 		if err != nil {
 			panic(fmt.Sprintf("invalid blocked account address %s in %s: %v", addr, source, err))
 		}
-		if len(raw) != 20 {
-			panic(fmt.Sprintf("invalid blocked account address %s in %s: raw length %d != 20", addr, source, len(raw)))
+		if !validBlockedRawLen(len(raw)) {
+			panic(fmt.Sprintf("invalid blocked account address %s in %s: raw length %d not in {20,32}", addr, source, len(raw)))
 		}
-		var key [20]byte
-		copy(key[:], raw)
-		set[key] = struct{}{}
+		set[string(raw)] = struct{}{}
 	}
 	return set
 }
 
 // parseBlockedAccount 解析单个地址：0x 十六进制地址按 hex 解码取 20 字节，
-// 其余按 base58 比特币格式地址解析取 hash160。
+// base58 比特币格式地址取 hash160；均失败时按 pq-v2 地址解析取 32 字节 hash。
+// pq-v2 驱动按 -1 高度加载（忽略启用高度），名单在启动时即需完整解析。
 func parseBlockedAccount(addr string) ([]byte, error) {
 	if address.IsEthAddress(addr) {
 		return common.FromHex(addr)
 	}
 	btcAddr, err := address.NewBtcAddress(addr)
-	if err != nil {
-		return nil, err
+	if err == nil {
+		return btcAddr.Hash160[:], nil
 	}
-	return btcAddr.Hash160[:], nil
+	if d, derr := address.LoadDriver(PQAddressID, -1); derr == nil {
+		if raw, perr := d.FromString(addr); perr == nil {
+			return raw, nil
+		}
+	}
+	return nil, err
 }
 
 // initAccountBlacklist 构建黑名单快照，需在分叉高度与 mver 全部就绪后调用。
@@ -427,7 +435,10 @@ func checkTxBlockedAccount(version *blacklistVersion, height int64, tx *Transact
 	if realTo := tx.GetRealToAddr(); realTo != tx.GetTo() && isBlockedAccount(version, realTo) {
 		return hit("realTo", realTo)
 	}
-	return checkEVMTxBlockedTarget(version, tx, hit)
+	if err := checkEVMTxBlockedTarget(version, tx, hit); err != nil {
+		return err
+	}
+	return checkPQTxBlockedTarget(version, tx, hit)
 }
 
 // checkEVMTxBlockedTarget 解析 EVM 交易 payload 中的真实目标地址。

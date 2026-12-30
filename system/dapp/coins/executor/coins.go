@@ -78,7 +78,7 @@ func (c *Coins) GetDriverName() string {
 }
 
 // CheckTx check transaction amount 必须不能为负数
-func (c *Coins) CheckTx(tx *types.Transaction, index int) error {
+func (c *Coins) CheckTx(tx *types.Transaction, _ int) error {
 
 	//TODO 数额在账户操作中会做检测, 此处不需要(提升性能), 需要确认在现有链中是否有分叉
 	if !subCfg.DisableCheckTxAmount {
@@ -109,6 +109,19 @@ func (c *Coins) IsFriend(myexec, writekey []byte, othertx *types.Transaction) bo
 				return true
 			}
 		}
+	}
+
+	// CIP-002: the pq executor's Migrate action moves native coins from an
+	// enrolled old address to a pq-v2 address. The executor validates the
+	// enrollment and the PQ signature; the coin account writes it produces are
+	// allowed only for a canonical PQ-signed Migrate transaction. This is a
+	// separate activation from the legacy ForkFriendExecer gate below.
+	if cfg.IsFork(c.GetHeight(), types.ForkQuantumV1) &&
+		types.ExtractCryptoID(othertx.GetSignature().GetTy()) == types.PQCryptoID &&
+		cfg.ExecName("pq") == string(othertx.GetExecer()) &&
+		othertx.ActionName() == "migrate" &&
+		bytes.HasPrefix(writekey, []byte("mavl-coins-")) {
+		return true
 	}
 
 	if !cfg.IsDappFork(c.GetHeight(), c.GetDriverName(), dtypes.ForkFriendExecerKey) {

@@ -42,9 +42,9 @@ func (c *CreateFileFromStrTemplateTask) Execute() error {
 		return err
 	}
 	util.DeleteFile(c.OutputFile)
-	len, err := util.WriteStringToFile(c.OutputFile, c.fileContent)
+	n, err := util.WriteStringToFile(c.OutputFile, c.fileContent)
 	if err == nil {
-		mlog.Info("Create file success.", "file", c.OutputFile, "file len", len)
+		mlog.Info("Create file success.", "file", c.OutputFile, "file len", n)
 	} else {
 		mlog.Info("Create file falied.", "error", err)
 	}

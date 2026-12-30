@@ -92,18 +92,18 @@ func (pt *pubsubTracer) UndeliverableMessage(msg *pubsub.Message) {
 
 type blankTracer struct{}
 
-func (*blankTracer) UndeliverableMessage(msg *pubsub.Message)         {}
-func (*blankTracer) DeliverMessage(msg *pubsub.Message)               {}
-func (*blankTracer) RejectMessage(msg *pubsub.Message, reason string) {}
-func (*blankTracer) ValidateMessage(msg *pubsub.Message)              {}
-func (*blankTracer) AddPeer(p peer.ID, proto protocol.ID)             {}
-func (*blankTracer) RemovePeer(p peer.ID)                             {}
-func (*blankTracer) Join(topic string)                                {}
-func (*blankTracer) Leave(topic string)                               {}
-func (*blankTracer) Graft(p peer.ID, topic string)                    {}
-func (*blankTracer) Prune(p peer.ID, topic string)                    {}
-func (*blankTracer) DuplicateMessage(msg *pubsub.Message)             {}
-func (*blankTracer) RecvRPC(rpc *pubsub.RPC)                          {}
-func (*blankTracer) SendRPC(rpc *pubsub.RPC, p peer.ID)               {}
-func (*blankTracer) DropRPC(rpc *pubsub.RPC, p peer.ID)               {}
-func (*blankTracer) ThrottlePeer(p peer.ID)                           {}
+func (*blankTracer) UndeliverableMessage(_ *pubsub.Message)    {}
+func (*blankTracer) DeliverMessage(_ *pubsub.Message)          {}
+func (*blankTracer) RejectMessage(_ *pubsub.Message, _ string) {}
+func (*blankTracer) ValidateMessage(_ *pubsub.Message)         {}
+func (*blankTracer) AddPeer(_ peer.ID, _ protocol.ID)          {}
+func (*blankTracer) RemovePeer(_ peer.ID)                      {}
+func (*blankTracer) Join(_ string)                             {}
+func (*blankTracer) Leave(_ string)                            {}
+func (*blankTracer) Graft(_ peer.ID, _ string)                 {}
+func (*blankTracer) Prune(_ peer.ID, _ string)                 {}
+func (*blankTracer) DuplicateMessage(_ *pubsub.Message)        {}
+func (*blankTracer) RecvRPC(_ *pubsub.RPC)                     {}
+func (*blankTracer) SendRPC(_ *pubsub.RPC, _ peer.ID)          {}
+func (*blankTracer) DropRPC(_ *pubsub.RPC, _ peer.ID)          {}
+func (*blankTracer) ThrottlePeer(_ peer.ID)                    {}

@@ -8,7 +8,6 @@ package client
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/33cn/chain33/rpc/grpcclient"
@@ -109,12 +108,6 @@ func (q *QueueProtocol) NewMessage(topic string, msgid int64, data interface{}) 
 	return q.client.NewMessage(topic, msgid, data)
 }
 
-func (q *QueueProtocol) setOption(option *QueueProtocolOption) {
-	if option != nil {
-		q.option = *option
-	}
-}
-
 // Send2Mempool send transaction to mempool
 func (q *QueueProtocol) Send2Mempool(param *types.Transaction) (*types.Reply, error) {
 	if param == nil {
@@ -132,7 +125,7 @@ func (q *QueueProtocol) Send2Mempool(param *types.Transaction) (*types.Reply, er
 			reply.Msg = param.Hash()
 		} else {
 			msg := string(reply.Msg)
-			err = fmt.Errorf(msg)
+			err = errors.New(msg)
 			reply = nil
 		}
 	} else {
@@ -1096,6 +1089,24 @@ func (q *QueueProtocol) GetParaTxByHeight(param *types.ReqParaTxByHeight) (*type
 	}
 	if reply, ok := msg.GetData().(*types.ParaTxDetails); ok {
 
+		return reply, nil
+	}
+	return nil, types.ErrTypeAsset
+}
+
+// GetParaTxIndex //通过区块高度和title获取平行链跨链交易索引
+func (q *QueueProtocol) GetParaTxIndex(param *types.ReqParaTxIndex) (*types.HeightParaIndex, error) {
+	if param == nil {
+		err := types.ErrInvalidParam
+		log.Error("GetParaTxIndex", "Error", err)
+		return nil, err
+	}
+	msg, err := q.send(blockchainKey, types.EventGetParaTxIndex, param)
+	if err != nil {
+		log.Error("GetParaTxIndex", "Error", err.Error())
+		return nil, err
+	}
+	if reply, ok := msg.GetData().(*types.HeightParaIndex); ok {
 		return reply, nil
 	}
 	return nil, types.ErrTypeAsset
