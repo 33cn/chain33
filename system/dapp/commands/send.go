@@ -27,7 +27,7 @@ func OneStepSendCmd() *cobra.Command {
 			oneStepSend(cmd, os.Args[0], args)
 		},
 	}
-	cmd.Flags().StringP("key", "k", "", "private key or from address for sign tx")
+	cmd.Flags().StringP("key", "k", "", "private key or from address for sign tx (ETH raw tx requires private key)")
 	cmd.Flags().Int32P("signAddrType", "", -1, "sign address type ID, btc(0), btcMultiSign(1), eth(2)")
 	return cmd
 }
@@ -182,6 +182,10 @@ Usage:
 Examples:
 cli send coins transfer -a 1 -n note -t toAddr -k [privateKey | fromAddr]
 
+Note:
+-k <address> uses wallet address signing and is not supported for ETH raw transactions
+(such as coins transfer_eth); use -k <privateKey> for ETH raw transactions.
+
 equivalent to three steps: 
 1. cli coins transfer -a 1 -n note -t toAddr   //create raw tx
 2. cli wallet sign -d rawTx -k privateKey      //sign raw tx
@@ -189,7 +193,7 @@ equivalent to three steps:
 
 Flags:
   -h, --help                 help for send
-  -k, --key string           address or private key for sign tx, required
+  -k, --key string           private key or from address for sign tx (ETH raw tx requires private key), required
       --rpc_laddr string     rpc used to build/sign tx (local node)
       --send_rpc_addr string rpc used only to broadcast the signed tx (remote node)
       --signAddrType int32   sign address type ID, btc(0), btcMultiSign(1), eth(2)`

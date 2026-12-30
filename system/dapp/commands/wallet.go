@@ -324,8 +324,8 @@ func addSignRawTxFlags(cmd *cobra.Command) {
 	cmd.MarkFlagRequired("data")
 
 	cmd.Flags().Int32P("index", "i", 0, "transaction index to be signed")
-	cmd.Flags().StringP("key", "k", "", "private key (optional)")
-	cmd.Flags().StringP("addr", "a", "", "account address (optional)")
+	cmd.Flags().StringP("key", "k", "", "private key (optional; required for eth raw transactions)")
+	cmd.Flags().StringP("addr", "a", "", "account address (optional; not supported for eth raw transactions)")
 	cmd.Flags().StringP("expire", "e", "120s", "transaction expire time")
 	cmd.Flags().Float64P("fee", "f", 0, "transaction fee (optional), auto set proper fee if not set or zero fee")
 	cmd.Flags().StringP("to", "t", "", "new to addr (optional)")
@@ -427,6 +427,10 @@ func signRawTx(cmd *cobra.Command, _ []string) {
 	ethTx := new(ethtypes.Transaction)
 	if ethTx.UnmarshalBinary(common.FromHex(data)) == nil {
 		//eth tx
+		if key == "" {
+			fmt.Fprintln(os.Stderr, "eth raw transaction signing requires -k/--key private key; address signing (-a/--addr, including send -k <address>) is not supported")
+			return
+		}
 		signer := ethtypes.NewEIP155Signer(big.NewInt(int64(chainID)))
 		signKey, err := crypto.ToECDSA(common.FromHex(key))
 		if err != nil {
