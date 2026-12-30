@@ -239,3 +239,13 @@ message ReqPrivkeysFile {
     string fileName = 1;
     string passwd   = 2;
 }
+
+// PQ 签名用量；unknown 为 true 时，count 不能作为已用次数的依据。
+message ReplyPQSignUsage {
+    string addr           = 1;
+    uint64 count          = 2;
+    uint64 limit          = 3;
+    uint64 warnThreshold  = 4;
+    bool   rotationNeeded = 5;
+    bool   unknown        = 6;
+}

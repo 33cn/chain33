@@ -10,6 +10,7 @@
 package wallet
 
 import (
+	"github.com/33cn/chain33/common/address"
 	"github.com/33cn/chain33/queue"
 	"github.com/33cn/chain33/types"
 	wcom "github.com/33cn/chain33/wallet/common"
@@ -223,6 +224,26 @@ func (wallet *Wallet) On_SaveSeed(req *types.SaveSeedByPw) (types.Message, error
 		reply.Msg = []byte(err.Error())
 	}
 	return reply, nil
+}
+
+// On_GetPQSignUsage 查询 PQ 地址的签名用量及密钥轮换提醒。
+func (wallet *Wallet) On_GetPQSignUsage(req *types.ReqString) (types.Message, error) {
+	addr := req.GetData()
+	driver, err := address.LoadDriver(types.PQAddressID, -1)
+	if err != nil {
+		return nil, err
+	}
+	if err := driver.ValidateAddr(addr); err != nil {
+		return nil, types.ErrInvalidAddress
+	}
+	usage, err := wallet.GetPQSignUsage(addr)
+	if err != nil {
+		return nil, err
+	}
+	return &types.ReplyPQSignUsage{
+		Addr: usage.Addr, Count: usage.Count, Limit: usage.Limit,
+		WarnThreshold: usage.WarnThreshold, RotationNeeded: usage.RotationNeeded, Unknown: usage.Unknown,
+	}, nil
 }
 
 // On_GetWalletStatus 处理获取钱包状态
