@@ -4,6 +4,8 @@ import (
 	"encoding/hex"
 	"testing"
 
+	"github.com/33cn/chain33/common/address"
+	"github.com/33cn/chain33/system/address/eth"
 	"github.com/33cn/chain33/types"
 	"github.com/stretchr/testify/assert"
 )
@@ -112,5 +114,50 @@ func TestGetSLIP0044CoinType(t *testing.T) {
 	for k, v := range coinNameType {
 		v1 := GetSLIP0044CoinType(k)
 		assert.Equal(t, v, v1)
+	}
+}
+
+// TestEthAddressFromMnemonicMatchesStandardWallet 使用标准钱包公开的测试向量
+// (Hardhat 默认助记词、MetaMask 测试助记词) 校验 m/44'/60'/0'/0/index 的派生结果。
+func TestEthAddressFromMnemonicMatchesStandardWallet(t *testing.T) {
+	cases := []struct {
+		name     string
+		mnemonic string
+		index    uint32
+		priv     string
+		addr     string
+	}{
+		{
+			name:     "hardhat",
+			mnemonic: "test test test test test test test test test test test junk",
+			index:    0,
+			priv:     "ac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80",
+			addr:     "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+		},
+		{
+			name:     "metamask",
+			mnemonic: "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+			index:    0,
+			priv:     "1ab42cc412b618bdea3a599e3c9bae199ebf030895b039e9db1e30dafb12b727",
+			addr:     "0x9858effd232b4033e47d90003d41ec34ecaeda94",
+		},
+		{
+			name:     "metamask-index1",
+			mnemonic: "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+			index:    1,
+			priv:     "9a983cb3d832fbde5ab49d692b7a8bf5b5d232479c99333d0fc8e1d21f1b55b6",
+			addr:     "0x6fac4d18c912343bf86fa7049364dd4e424ab9c0",
+		},
+	}
+	for _, c := range cases {
+		wallet, err := NewWalletFromMnemonic(TypeEther, types.SECP256K1, c.mnemonic)
+		assert.Nil(t, err, c.name)
+		if err != nil {
+			continue
+		}
+		priv, pub, err := wallet.NewKeyPair(c.index)
+		assert.Nil(t, err, c.name)
+		assert.Equal(t, c.priv, hex.EncodeToString(priv), c.name)
+		assert.Equal(t, c.addr, address.PubKeyToAddr(eth.ID, pub), c.name)
 	}
 }
