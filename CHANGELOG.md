@@ -1,5 +1,26 @@
 changelog
 
+# [1.80.0](https://github.com/33cn/chain33/compare/v1.79.0...v1.80.0) (2026-12-30)
+
+
+### Bug Fixes
+
+* **executor,types:** cover pq migrate on custom coinExec and reject pq before V1 ([9fd8751](https://github.com/33cn/chain33/commit/9fd8751ef8dfdb63b25aefb86093b7b0be04be09))
+* **types,dapp,wallet:** address CIP-002 stage B review findings ([1b665e5](https://github.com/33cn/chain33/commit/1b665e5de59135616a668d7969c4b1b2db716963))
+* **types,executor:** finish CIP-002 fork review follow-ups ([b23fde6](https://github.com/33cn/chain33/commit/b23fde6aa0103f3614579c5e3e3a05a72a88b3d0))
+* **types,wallet,pq:** close account blacklist bypass and review gaps ([e148b95](https://github.com/33cn/chain33/commit/e148b95d2d221caf503eeab463d0675c80d3708b))
+* **types:** keep pq in AllowUserExec when ForkQuantumV1 is active ([bb678a7](https://github.com/33cn/chain33/commit/bb678a7488d823546e05640b09c419edb26977bb))
+
+
+### Features
+
+* **crypto:** add PQVERIFY precompile input verifier ([a98cab4](https://github.com/33cn/chain33/commit/a98cab4e0922870b62ff3bf9fe7e9e880d33805e))
+* **types,crypto:** detect quantum-safe signatures by driver capability ([3c16773](https://github.com/33cn/chain33/commit/3c1677304c9050b5c7284cdbe19f2bfc9e6a21c5))
+* **types,dapp:** add CIP-002 stage B pq executor and sunset ([3afc2e2](https://github.com/33cn/chain33/commit/3afc2e2f92285e33a0923f874ca90df6baa02810))
+* **types:** activate PQ drivers from ForkQuantumV1 ([46f5d57](https://github.com/33cn/chain33/commit/46f5d57f95b93897fbca71e95445e1568de5a814))
+* **types:** support pq-v2 32-byte addresses in account blacklist ([5805ef6](https://github.com/33cn/chain33/commit/5805ef6c67cc9945159abb415eaf5780abfe940a))
+* **wallet:** persist leanSPHINCS signature usage and warn on rotation ([8243d31](https://github.com/33cn/chain33/commit/8243d314878cc0a2b5525ce2dac03690c71ea5af))
+
 # [1.79.0](https://github.com/33cn/chain33/compare/v1.78.0...v1.79.0) (2026-12-30)
 
 
