@@ -192,6 +192,18 @@ func (chain *BlockChain) reIndexForTableOne(index int64, lastindex int64, isSeq 
 				newbatch.Delete(kv.GetKey())
 			}
 		}
+		// Replaying a del record deletes the index of this height too; otherwise
+		// re-executing the same height after rollback would read the stale index.
+		delIndexKvs, err := delParaTxIndexTable(chain.blockStore.db, height)
+		if err != nil {
+			chainlog.Error("reindex:delParaTxIndexTable", "height", height, "err", err)
+			return err
+		}
+		for _, kv := range delIndexKvs {
+			if len(kv.GetKey()) != 0 && kv.GetValue() == nil {
+				newbatch.Delete(kv.GetKey())
+			}
+		}
 		// 精简localdb，为了提升效率，所有索引tx均生成，而不从数据库中读取，因此需要删除侧链生成的tx
 		if chain.client.GetConfig().IsEnable("reduceLocaldb") && curHeight-SafetyReduceHeight > height {
 			chain.deleteTx(newbatch, blockdetail.GetBlock())
