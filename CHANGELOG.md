@@ -1,5 +1,18 @@
 changelog
 
+# [1.79.0](https://github.com/33cn/chain33/compare/v1.78.0...v1.79.0) (2026-12-30)
+
+
+### Bug Fixes
+
+* **cli:** reject address signing for eth raw transactions ([262c40c](https://github.com/33cn/chain33/commit/262c40c1a62c9789791681d8024e2f3d625a289f))
+
+
+### Features
+
+* **cli:** add send_rpc_addr for local signing and remote broadcast ([0666f69](https://github.com/33cn/chain33/commit/0666f69ff30eabe28183e13ae7872edf0ff06c99))
+* **wallet:** support configurable seed bitsize ([75101eb](https://github.com/33cn/chain33/commit/75101eb2d9c07e5a8b32cf89a08a5a878f362a46))
+
 # [1.78.0](https://github.com/33cn/chain33/compare/v1.77.1...v1.78.0) (2026-12-23)
 
 
