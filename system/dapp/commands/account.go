@@ -372,14 +372,17 @@ func NewRandAccountCmd() *cobra.Command {
 }
 func addRandAccountFlags(cmd *cobra.Command) {
 	cmd.Flags().Int32P("lang", "l", 0, "seed language(0:English, 1:简体中文)")
+	cmd.Flags().Int32P("bitsize", "b", 0, "entropy bitsize(0:default 160/15 words, 128:12 words, 256:24 words)")
 	cmd.MarkFlagRequired("lang")
 }
 func getRandAccount(cmd *cobra.Command, _ []string) {
 	rpcLaddr, _ := cmd.Flags().GetString("rpc_laddr")
 	lang, _ := cmd.Flags().GetInt32("lang")
+	bitsize, _ := cmd.Flags().GetInt32("bitsize")
 
 	params := types.GenSeedLang{
-		Lang: lang,
+		Lang:    lang,
+		Bitsize: bitsize,
 	}
 	var res types.AccountInfo
 	ctx := jsonclient.NewRPCCtx(rpcLaddr, "Chain33.NewRandAccount", &params, &res)

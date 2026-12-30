@@ -463,7 +463,7 @@ func (wallet *Wallet) ProcNewRandAccount(req *types.GenSeedLang) (*types.Account
 	wallet.mtx.Lock()
 	defer wallet.mtx.Unlock()
 
-	seed, err := wallet.genSeed(req.Lang)
+	seed, err := wallet.genSeed(req.Lang, req.Bitsize)
 	if err != nil {
 		return nil, errors.Wrapf(err, "genSeed")
 	}
@@ -1389,10 +1389,10 @@ func (wallet *Wallet) GetTxDetailByHashs(ReqHashes *types.ReqHashes) {
 }
 
 // 生成一个随机的seed种子, 目前支持英文单词和简体中文
-func (wallet *Wallet) genSeed(lang int32) (*types.ReplySeed, error) {
-	seed, err := CreateSeed("", lang)
+func (wallet *Wallet) genSeed(lang, bitsize int32) (*types.ReplySeed, error) {
+	seed, err := CreateSeedWithBitsize("", lang, bitsize)
 	if err != nil {
-		walletlog.Error("genSeed", "CreateSeed err", err)
+		walletlog.Error("genSeed", "CreateSeedWithBitsize err", err)
 		return nil, err
 	}
 	wallet.rememberGeneratedSeed(seed)
@@ -1426,7 +1426,7 @@ func (wallet *Wallet) takeGeneratedSeed(seed string) bool {
 
 // GenSeed 获取随机种子
 func (wallet *Wallet) GenSeed(lang int32) (*types.ReplySeed, error) {
-	return wallet.genSeed(lang)
+	return wallet.genSeed(lang, 0)
 }
 
 // GetSeed 获取seed种子, 通过钱包密码
