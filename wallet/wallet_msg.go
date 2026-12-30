@@ -192,7 +192,7 @@ func (wallet *Wallet) On_DelBlock(block *types.BlockDetail) (types.Message, erro
 
 // On_GenSeed 处理创建SEED
 func (wallet *Wallet) On_GenSeed(req *types.GenSeedLang) (types.Message, error) {
-	reply, err := wallet.genSeed(req.Lang)
+	reply, err := wallet.genSeed(req.Lang, req.Bitsize)
 	if err != nil {
 		walletlog.Error("genSeed", "err", err.Error())
 	}

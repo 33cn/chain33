@@ -90,7 +90,8 @@ message WalletUnLock {
 }
 
 message GenSeedLang {
-    int32 lang = 1;
+    int32 lang    = 1;
+    int32 bitsize = 2; // 熵长度, 0 表示默认 160 (15 词); 128 表示 12 词
 }
 
 message GetSeedByPw {

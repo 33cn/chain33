@@ -53,10 +53,20 @@ const BACKUPKEYINDEX = "backupkeyindex"
 // lang = 0 通过英语单词生成种子
 // lang = 1 通过中文生成种子
 // bitsize=128 返回12个单词或者汉子，bitsize+32=160  返回15个单词或者汉子，bitszie=256 返回24个单词或者汉子
-func CreateSeed(_ string, lang int32) (string, error) {
-	mnem, err := bipwallet.NewMnemonicString(int(lang), 160)
+func CreateSeed(folderpath string, lang int32) (string, error) {
+	return CreateSeedWithBitsize(folderpath, lang, 160)
+}
+
+// CreateSeedWithBitsize 通过指定语言类型和熵长度生成seed种子
+// lang = 0 通过英语单词生成种子，lang = 1 通过中文生成种子
+// bitsize = 0 时默认 160 (15 词)，128 返回 12 词，256 返回 24 词
+func CreateSeedWithBitsize(_ string, lang, bitsize int32) (string, error) {
+	if bitsize == 0 {
+		bitsize = 160
+	}
+	mnem, err := bipwallet.NewMnemonicString(int(lang), int(bitsize))
 	if err != nil {
-		seedlog.Error("CreateSeed", "NewMnemonicString err", err)
+		seedlog.Error("CreateSeedWithBitsize", "NewMnemonicString err", err)
 		return "", err
 	}
 	return mnem, nil
