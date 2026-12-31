@@ -357,10 +357,35 @@ func TestLocallyGeneratedSeedPQAccountStartsFresh(t *testing.T) {
 		AddressID: types.PQAddressID,
 	})
 	require.NoError(t, err)
-	usage, err := w.GetPQSignUsage(acc.Acc.Addr)
-	require.NoError(t, err)
-	require.Equal(t, uint64(0), usage.Count)
-	require.False(t, usage.RotationNeeded)
+	addr := acc.Acc.Addr
+	checkUsage := func(wallet *Wallet, want uint64) {
+		t.Helper()
+		msg, err := wallet.On_GetPQSignUsage(&types.ReqString{Data: addr})
+		require.NoError(t, err)
+		usage := msg.(*types.ReplyPQSignUsage)
+		require.Equal(t, want, usage.Count)
+		require.False(t, usage.Unknown)
+		require.False(t, usage.RotationNeeded)
+		t.Logf("PQ signatures: %d, unknown: %t", usage.Count, usage.Unknown)
+	}
+	checkUsage(w, 0)
+	api.On("GetProperFee", mock.Anything).Return(&types.ReplyProperFee{ProperFee: 100000}, nil)
+	for nonce := int64(1); nonce <= 2; nonce++ {
+		tx := &types.Transaction{Execer: []byte("coins"), Nonce: nonce, ChainID: cfg.GetChainID()}
+		signedHex, err := w.ProcSignRawTx(&types.ReqSignRawTx{
+			Addr: addr, TxHex: hex.EncodeToString(types.Encode(tx)), Expire: "0", AddressID: types.PQAddressID,
+		})
+		require.NoError(t, err)
+		raw, err := common.FromHex(signedHex)
+		require.NoError(t, err)
+		var signed types.Transaction
+		require.NoError(t, types.Decode(raw, &signed))
+		require.Equal(t, types.EncodeSignID(types.PQCryptoID, types.PQAddressID), signed.Signature.Ty)
+		require.Equal(t, addr, signed.From())
+		require.True(t, signed.CheckSign(-1))
+		checkUsage(w, uint64(nonce))
+	}
+	checkUsage(&Wallet{walletStore: newStore(w.walletStore.GetDB())}, 2)
 }
 
 func TestKnownBackupDoesNotDowngradeUnknownExistingPQUsage(t *testing.T) {
