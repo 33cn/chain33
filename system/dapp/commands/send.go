@@ -28,7 +28,7 @@ func OneStepSendCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringP("key", "k", "", "private key or from address for sign tx (ETH raw tx requires private key)")
-	cmd.Flags().Int32P("signAddrType", "", -1, "sign address type ID, btc(0), btcMultiSign(1), eth(2)")
+	cmd.Flags().Int32P("signAddrType", "", -1, "sign "+addressTypeHelp)
 	return cmd
 }
 
@@ -196,6 +196,6 @@ Flags:
   -k, --key string           private key or from address for sign tx (ETH raw tx requires private key), required
       --rpc_laddr string     rpc used to build/sign tx (local node)
       --send_rpc_addr string rpc used only to broadcast the signed tx (remote node)
-      --signAddrType int32   sign address type ID, btc(0), btcMultiSign(1), eth(2)`
+      --signAddrType int32   sign ` + addressTypeHelp
 	fmt.Println(help)
 }

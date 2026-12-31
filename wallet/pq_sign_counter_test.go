@@ -5,6 +5,8 @@
 package wallet
 
 import (
+	"encoding/json"
+	"reflect"
 	"strconv"
 	"testing"
 
@@ -14,6 +16,45 @@ import (
 	"github.com/33cn/chain33/types"
 	"github.com/stretchr/testify/require"
 )
+
+func TestGetPQSignUsageQuery(t *testing.T) {
+	wallet, _, _ := newPQTestWallet(t, types.NewChain33Config(types.GetDefaultCfgstring()))
+	queries := types.NewQueryData("On_")
+	queries.Register("wallet", wallet)
+	queries.SetThis("wallet", reflect.ValueOf(wallet))
+	query := func(addr string) (types.Message, error) {
+		t.Helper()
+		payload, err := json.Marshal(&types.ReqString{Data: addr})
+		require.NoError(t, err)
+		req, err := queries.DecodeJSON("wallet", "GetPQSignUsage", json.RawMessage(payload))
+		require.NoError(t, err)
+		return queries.Call("wallet", "GetPQSignUsage", req)
+	}
+	for _, invalid := range []string{"", "invalid", "1L1zEgVcjqdM2KkQixENd7SZTaudKkcyDu"} {
+		_, err := query(invalid)
+		require.ErrorIs(t, err, types.ErrInvalidAddress)
+	}
+	addr := address.PubKeyToAddr(types.PQAddressID, make([]byte, leansphincs.PubKeySize))
+	for _, tc := range []struct {
+		stored          string
+		count           uint64
+		unknown, rotate bool
+	}{
+		{"", 0, true, true},
+		{"42", 42, false, false},
+		{strconv.FormatUint(pqSignWarnThreshold, 10), pqSignWarnThreshold, false, true},
+	} {
+		if tc.stored != "" {
+			require.NoError(t, wallet.walletStore.Set(CalcPQSignCountKey(addr), []byte(tc.stored)))
+		}
+		msg, err := query(addr)
+		require.NoError(t, err)
+		require.Equal(t, &types.ReplyPQSignUsage{
+			Addr: addr, Count: tc.count, Limit: leansphincs.MaxSignatures,
+			WarnThreshold: pqSignWarnThreshold, Unknown: tc.unknown, RotationNeeded: tc.rotate,
+		}, msg)
+	}
+}
 
 func TestPQSignCounterPersistsPerAddress(t *testing.T) {
 	cfg := types.NewChain33Config(types.GetDefaultCfgstring())

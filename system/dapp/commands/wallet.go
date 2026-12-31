@@ -329,7 +329,7 @@ func addSignRawTxFlags(cmd *cobra.Command) {
 	cmd.Flags().StringP("expire", "e", "120s", "transaction expire time")
 	cmd.Flags().Float64P("fee", "f", 0, "transaction fee (optional), auto set proper fee if not set or zero fee")
 	cmd.Flags().StringP("to", "t", "", "new to addr (optional)")
-	cmd.Flags().Int32P("addressType", "p", -1, "address type ID, btc(0), btcMultiSign(1), eth(2)")
+	cmd.Flags().Int32P("addressType", "p", -1, addressTypeHelp)
 	cmd.Flags().Int32P("chainID", "c", 0, "for eth signn (optional)")
 	cmd.Flags().StringP("out", "o", "sign.out", "output file, default sign.out")
 	// A duration string is a possibly signed sequence of

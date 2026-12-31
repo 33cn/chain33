@@ -1991,6 +1991,94 @@ func (x *ReqPrivkeysFile) GetPasswd() string {
 	return ""
 }
 
+// PQ 签名用量；unknown 为 true 时，count 不能作为已用次数的依据。
+type ReplyPQSignUsage struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	Addr           string `protobuf:"bytes,1,opt,name=addr,proto3" json:"addr,omitempty"`
+	Count          uint64 `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	Limit          uint64 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	WarnThreshold  uint64 `protobuf:"varint,4,opt,name=warnThreshold,proto3" json:"warnThreshold,omitempty"`
+	RotationNeeded bool   `protobuf:"varint,5,opt,name=rotationNeeded,proto3" json:"rotationNeeded,omitempty"`
+	Unknown        bool   `protobuf:"varint,6,opt,name=unknown,proto3" json:"unknown,omitempty"`
+}
+
+func (x *ReplyPQSignUsage) Reset() {
+	*x = ReplyPQSignUsage{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_wallet_proto_msgTypes[31]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *ReplyPQSignUsage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReplyPQSignUsage) ProtoMessage() {}
+
+func (x *ReplyPQSignUsage) ProtoReflect() protoreflect.Message {
+	mi := &file_wallet_proto_msgTypes[31]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReplyPQSignUsage.ProtoReflect.Descriptor instead.
+func (*ReplyPQSignUsage) Descriptor() ([]byte, []int) {
+	return file_wallet_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ReplyPQSignUsage) GetAddr() string {
+	if x != nil {
+		return x.Addr
+	}
+	return ""
+}
+
+func (x *ReplyPQSignUsage) GetCount() uint64 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *ReplyPQSignUsage) GetLimit() uint64 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ReplyPQSignUsage) GetWarnThreshold() uint64 {
+	if x != nil {
+		return x.WarnThreshold
+	}
+	return 0
+}
+
+func (x *ReplyPQSignUsage) GetRotationNeeded() bool {
+	if x != nil {
+		return x.RotationNeeded
+	}
+	return false
+}
+
+func (x *ReplyPQSignUsage) GetUnknown() bool {
+	if x != nil {
+		return x.Unknown
+	}
+	return false
+}
+
 var File_wallet_proto protoreflect.FileDescriptor
 
 var file_wallet_proto_rawDesc = []byte{
@@ -2181,9 +2269,21 @@ var file_wallet_proto_rawDesc = []byte{
 	0x1a, 0x0a, 0x08, 0x66, 0x69, 0x6c, 0x65, 0x4e, 0x61, 0x6d, 0x65, 0x18, 0x01, 0x20, 0x01, 0x28,
 	0x09, 0x52, 0x08, 0x66, 0x69, 0x6c, 0x65, 0x4e, 0x61, 0x6d, 0x65, 0x12, 0x16, 0x0a, 0x06, 0x70,
 	0x61, 0x73, 0x73, 0x77, 0x64, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x06, 0x70, 0x61, 0x73,
-	0x73, 0x77, 0x64, 0x42, 0x1f, 0x5a, 0x1d, 0x67, 0x69, 0x74, 0x68, 0x75, 0x62, 0x2e, 0x63, 0x6f,
-	0x6d, 0x2f, 0x33, 0x33, 0x63, 0x6e, 0x2f, 0x63, 0x68, 0x61, 0x69, 0x6e, 0x33, 0x33, 0x2f, 0x74,
-	0x79, 0x70, 0x65, 0x73, 0x62, 0x06, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x33,
+	0x73, 0x77, 0x64, 0x22, 0xba, 0x01, 0x0a, 0x10, 0x52, 0x65, 0x70, 0x6c, 0x79, 0x50, 0x51, 0x53,
+	0x69, 0x67, 0x6e, 0x55, 0x73, 0x61, 0x67, 0x65, 0x12, 0x12, 0x0a, 0x04, 0x61, 0x64, 0x64, 0x72,
+	0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x04, 0x61, 0x64, 0x64, 0x72, 0x12, 0x14, 0x0a, 0x05,
+	0x63, 0x6f, 0x75, 0x6e, 0x74, 0x18, 0x02, 0x20, 0x01, 0x28, 0x04, 0x52, 0x05, 0x63, 0x6f, 0x75,
+	0x6e, 0x74, 0x12, 0x14, 0x0a, 0x05, 0x6c, 0x69, 0x6d, 0x69, 0x74, 0x18, 0x03, 0x20, 0x01, 0x28,
+	0x04, 0x52, 0x05, 0x6c, 0x69, 0x6d, 0x69, 0x74, 0x12, 0x24, 0x0a, 0x0d, 0x77, 0x61, 0x72, 0x6e,
+	0x54, 0x68, 0x72, 0x65, 0x73, 0x68, 0x6f, 0x6c, 0x64, 0x18, 0x04, 0x20, 0x01, 0x28, 0x04, 0x52,
+	0x0d, 0x77, 0x61, 0x72, 0x6e, 0x54, 0x68, 0x72, 0x65, 0x73, 0x68, 0x6f, 0x6c, 0x64, 0x12, 0x26,
+	0x0a, 0x0e, 0x72, 0x6f, 0x74, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x4e, 0x65, 0x65, 0x64, 0x65, 0x64,
+	0x18, 0x05, 0x20, 0x01, 0x28, 0x08, 0x52, 0x0e, 0x72, 0x6f, 0x74, 0x61, 0x74, 0x69, 0x6f, 0x6e,
+	0x4e, 0x65, 0x65, 0x64, 0x65, 0x64, 0x12, 0x18, 0x0a, 0x07, 0x75, 0x6e, 0x6b, 0x6e, 0x6f, 0x77,
+	0x6e, 0x18, 0x06, 0x20, 0x01, 0x28, 0x08, 0x52, 0x07, 0x75, 0x6e, 0x6b, 0x6e, 0x6f, 0x77, 0x6e,
+	0x42, 0x1f, 0x5a, 0x1d, 0x67, 0x69, 0x74, 0x68, 0x75, 0x62, 0x2e, 0x63, 0x6f, 0x6d, 0x2f, 0x33,
+	0x33, 0x63, 0x6e, 0x2f, 0x63, 0x68, 0x61, 0x69, 0x6e, 0x33, 0x33, 0x2f, 0x74, 0x79, 0x70, 0x65,
+	0x73, 0x62, 0x06, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x33,
 }
 
 var (
@@ -2198,7 +2298,7 @@ func file_wallet_proto_rawDescGZIP() []byte {
 	return file_wallet_proto_rawDescData
 }
 
-var file_wallet_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_wallet_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_wallet_proto_goTypes = []interface{}{
 	(*WalletTxDetail)(nil),           // 0: types.WalletTxDetail
 	(*WalletTxDetails)(nil),          // 1: types.WalletTxDetails
@@ -2231,16 +2331,17 @@ var file_wallet_proto_goTypes = []interface{}{
 	(*Int32)(nil),                    // 28: types.Int32
 	(*ReqAccountList)(nil),           // 29: types.ReqAccountList
 	(*ReqPrivkeysFile)(nil),          // 30: types.ReqPrivkeysFile
-	(*Transaction)(nil),              // 31: types.Transaction
-	(*ReceiptData)(nil),              // 32: types.ReceiptData
-	(*Account)(nil),                  // 33: types.Account
+	(*ReplyPQSignUsage)(nil),         // 31: types.ReplyPQSignUsage
+	(*Transaction)(nil),              // 32: types.Transaction
+	(*ReceiptData)(nil),              // 33: types.ReceiptData
+	(*Account)(nil),                  // 34: types.Account
 }
 var file_wallet_proto_depIdxs = []int32{
-	31, // 0: types.WalletTxDetail.tx:type_name -> types.Transaction
-	32, // 1: types.WalletTxDetail.receipt:type_name -> types.ReceiptData
+	32, // 0: types.WalletTxDetail.tx:type_name -> types.Transaction
+	33, // 1: types.WalletTxDetail.receipt:type_name -> types.ReceiptData
 	0,  // 2: types.WalletTxDetails.txDetails:type_name -> types.WalletTxDetail
 	6,  // 3: types.WalletAccounts.wallets:type_name -> types.WalletAccount
-	33, // 4: types.WalletAccount.acc:type_name -> types.Account
+	34, // 4: types.WalletAccount.acc:type_name -> types.Account
 	5,  // [5:5] is the sub-list for method output_type
 	5,  // [5:5] is the sub-list for method input_type
 	5,  // [5:5] is the sub-list for extension type_name
@@ -2628,6 +2729,18 @@ func file_wallet_proto_init() {
 				return nil
 			}
 		}
+		file_wallet_proto_msgTypes[31].Exporter = func(v interface{}, i int) interface{} {
+			switch v := v.(*ReplyPQSignUsage); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -2635,7 +2748,7 @@ func file_wallet_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: file_wallet_proto_rawDesc,
 			NumEnums:      0,
-			NumMessages:   31,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

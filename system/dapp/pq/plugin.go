@@ -7,6 +7,7 @@ package pq
 
 import (
 	"github.com/33cn/chain33/pluginmgr"
+	"github.com/33cn/chain33/system/dapp/pq/commands"
 	"github.com/33cn/chain33/system/dapp/pq/executor"
 	pqty "github.com/33cn/chain33/system/dapp/pq/types"
 )
@@ -16,7 +17,7 @@ func init() {
 		Name:     pqty.PQX,
 		ExecName: executor.GetName(),
 		Exec:     executor.Init,
-		Cmd:      nil,
+		Cmd:      commands.PQCmd,
 		RPC:      nil,
 	})
 }
